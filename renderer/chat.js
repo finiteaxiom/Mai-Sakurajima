@@ -786,10 +786,10 @@ function setConnection(config) {
     : null;
   const providerAvailable = activeProvider?.available !== false;
   connectionDot.classList.toggle('connection-dot--online', config.configured && providerAvailable);
-  const modelLabel = config.provider === 'local' ? (config.model || 'Ollama') : config.model === 'deepseek-v4-pro' ? 'V4 Pro' : 'V4 Flash';
+  const modelLabel = config.provider === 'embedded' ? config.model : config.provider === 'local' ? (config.model || 'Ollama') : config.model === 'deepseek-v4-pro' ? 'V4 Pro' : 'V4 Flash';
   connectionLabel.textContent = config.configured && providerAvailable
     ? `已配置 · ${modelLabel} · ${PERSONALITY_LABELS[config.personality] || PERSONALITY_LABELS.classic}`
-    : config.provider === 'local' ? '请在设置中选择本地模型' : '尚未设置 DeepSeek API Key';
+    : config.provider === 'embedded' ? '内置模型文件缺失，请重新安装离线套件' : config.provider === 'local' ? '请在设置中选择本地模型' : '尚未设置 DeepSeek API Key';
   clearKeyButton.disabled = !(config.cloudConfigured ?? config.configured);
   renderCompanionWorkspace();
 }
@@ -1005,19 +1005,22 @@ function hideNotice() {
 
 function renderModelSettings() {
   const local = modelProviderSelect.value === 'local';
-  document.getElementById('cloud-key-field').hidden = local;
-  clearKeyButton.hidden = local;
+  const embedded = modelProviderSelect.value === 'embedded';
+  const builtin = chatConfig.providers?.find(item => item.id === 'embedded');
+  modelProviderSelect.querySelector('[value="embedded"]').disabled = !builtin?.available;
+  document.getElementById('cloud-key-field').hidden = local || embedded;
+  clearKeyButton.hidden = local || embedded;
   refreshLocalModelsButton.hidden = !local;
-  document.getElementById('model-endpoint').textContent = local ? 'http://127.0.0.1:11434' : 'https://api.deepseek.com/chat/completions';
-  modelProviderHint.textContent = local ? (localModelsSnapshot?.reason || '请启动 Ollama，刷新并选择已下载的模型。') : '使用 DeepSeek 云端 API；密钥只保存在本机。';
-  const models = local ? (localModelsSnapshot?.models || chatConfig.providers?.find(item => item.id === 'local')?.models || []) : ['deepseek-v4-flash', 'deepseek-v4-pro'];
+  document.getElementById('model-endpoint').textContent = embedded ? '本机 · Mai 推理引擎' : local ? 'http://127.0.0.1:11434' : 'https://api.deepseek.com/chat/completions';
+  modelProviderHint.textContent = embedded ? builtin.reason : local ? (localModelsSnapshot?.reason || '请启动 Ollama，刷新并选择已下载的模型。') : '使用 DeepSeek 云端 API；密钥只保存在本机。';
+  const models = embedded ? builtin.models : local ? (localModelsSnapshot?.models || chatConfig.providers?.find(item => item.id === 'local')?.models || []) : ['deepseek-v4-flash', 'deepseek-v4-pro'];
   const wanted = modelDrafts[modelProviderSelect.value] || '';
   modelSelect.replaceChildren();
   const add = (value, label) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modelSelect.appendChild(option); };
   if (local) add('', models.length ? '请选择本地模型' : '请刷新本机模型');
-  for (const model of models) add(model, local ? model : model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : 'DeepSeek V4 Flash');
+  for (const model of models) add(model, (local || embedded) ? model : model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : 'DeepSeek V4 Flash');
   if (local && wanted && !models.includes(wanted)) add(wanted, `${wanted}（尚未确认可用）`);
-  modelSelect.value = wanted || (local ? '' : 'deepseek-v4-flash');
+  modelSelect.value = embedded ? models[0] : wanted || (local ? '' : 'deepseek-v4-flash');
 }
 
 async function refreshLocalModels() {
@@ -1043,7 +1046,7 @@ function populateSettings() {
   window.maiSettingsView?.clean();
   apiKeyInput.value = '';
   modelProviderSelect.value = chatConfig.provider || 'deepseek';
-  modelDrafts = { deepseek: chatConfig.cloudModel || (chatConfig.provider !== 'local' ? chatConfig.model : 'deepseek-v4-flash'), local: chatConfig.localModel || (chatConfig.provider === 'local' ? chatConfig.model : '') };
+  modelDrafts = { deepseek: chatConfig.cloudModel || (chatConfig.provider === 'deepseek' ? chatConfig.model : 'deepseek-v4-flash'), local: chatConfig.localModel || (chatConfig.provider === 'local' ? chatConfig.model : '') };
   renderModelSettings();
   personalitySelect.value = chatConfig.personality || 'classic';
   customPromptInput.value = chatConfig.customPrompt || '';
@@ -1706,7 +1709,8 @@ function renderCompanionWorkspace() {
   const title = activeSession?.title || '新对话';
   activeSessionTitle.textContent = title;
   workspaceLocation.textContent = title;
-  conversationModelBadge.textContent = chatConfig.provider === 'local'
+  conversationModelBadge.textContent = chatConfig.provider === 'embedded' ? `内置 · ${chatConfig.model}`
+    : chatConfig.provider === 'local'
     ? `Ollama · ${chatConfig.model || '未选择'}`
     : (chatConfig.model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : 'DeepSeek V4 Flash');
   conversationMemoryBadge.textContent = chatConfig.memoryEnabled === false ? '记忆已关闭' : '记忆已开启';

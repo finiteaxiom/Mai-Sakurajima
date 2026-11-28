@@ -1,4 +1,6 @@
 ﻿node_modules/
+/.mai-embedded/
+/.mai-build-cache/
 dist/
 out/
 release/

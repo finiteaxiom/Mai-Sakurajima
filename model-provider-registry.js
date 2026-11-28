@@ -2,6 +2,7 @@
 
 const PROVIDER_IDS = Object.freeze({
   DEEPSEEK: 'deepseek',
+  EMBEDDED: 'embedded',
   LOCAL: 'local'
 });
 

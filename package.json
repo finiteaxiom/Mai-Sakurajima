@@ -7,7 +7,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-embedded.ps1 -Build",
+    "model:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-embedded.ps1",
     "diagnostics:summary": "node scripts/llm-diagnostic-summary.js",
     "diagnostics:json-mode-smoke": "node scripts/deepseek-json-mode-smoke.js",
     "diagnostics:real-mai-smoke": "node scripts/deepseek-real-mai-incremental-smoke.js",
@@ -57,6 +58,7 @@
       "model-gateway.js",
       "model-provider-registry.js",
       "local-model-provider.js",
+      "embedded-model-provider.js",
       "deepseek-provider.js",
       "deepseek-incremental-smoke.js",
       "smoke-diagnostics.js",
@@ -88,6 +90,9 @@
       "assets/spritesheet-original.png",
       "package.json"
     ],
+    "extraResources": [
+      { "from": ".mai-embedded", "to": "mai-embedded", "filter": ["ggml.dll", "ggml-base.dll", "ggml-cpu-*.dll", "ggml-vulkan.dll", "libomp.dll", "llama.dll", "llama-common.dll", "llama-completion.exe", "llama-completion-impl.dll", "mtmd.dll", "LICENSE*"] }
+    ],
     "directories": {
       "output": "dist"
     },
@@ -103,6 +108,7 @@
       ]
     },
     "nsis": {
+      "include": "scripts/embedded-installer.nsh",
       "artifactName": "Mai-Sakurajima-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": false,

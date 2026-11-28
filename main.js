@@ -130,6 +130,7 @@ const { createLlmCacheDiagnosticLogger } = require('./llm-cache-diagnostics');
 const { runConversationMessageBisect, runConversationMessageShapeAudit, runIncrementalSmoke } = require('./deepseek-incremental-smoke');
 const { ModelGateway } = require('./model-gateway');
 const { ModelProviderRegistry, PROVIDER_IDS } = require('./model-provider-registry');
+const { EmbeddedModelProvider, MODEL: EMBEDDED_MODEL } = require('./embedded-model-provider');
 const { LocalModelProvider, normalizeLocalModel, OLLAMA_ENDPOINT } = require('./local-model-provider');
 const {
   DEEPSEEK_ENDPOINT,
@@ -266,7 +267,13 @@ const workStore = new WorkStore({
   beforeSave: assertProductDataWritable
 });
 let legacyAgentWorkspacePath = '';
+const embeddedProvider = new EmbeddedModelProvider(
+  app.isPackaged ? path.join(process.resourcesPath, 'mai-embedded') : path.join(__dirname, '.mai-embedded'),
+  estimateTokenCount
+);
+app.on('will-quit', () => embeddedProvider.stop());
 const modelProviders = new ModelProviderRegistry()
+  .register(embeddedProvider)
   .register(new DeepSeekProvider({
     getApiKey: () => getDeepSeekApiKey(),
     getModel: () => settings?.deepseek?.model,
@@ -529,7 +536,7 @@ let settings = {
     knowledgeAutoRefresh: true
   },
   model: {
-    provider: PROVIDER_IDS.DEEPSEEK,
+    provider: (app.isPackaged || embeddedProvider.isConfigured()) ? PROVIDER_IDS.EMBEDDED : PROVIDER_IDS.DEEPSEEK,
     localModel: ''
   },
   agent: {
@@ -906,7 +913,7 @@ function loadSettings() {
     model: {
       ...settings.model,
       ...(stored.model || {}),
-      provider: stored.model?.provider === PROVIDER_IDS.LOCAL ? PROVIDER_IDS.LOCAL : PROVIDER_IDS.DEEPSEEK,
+      provider: modelProviders.get(stored.model?.provider)?.id || PROVIDER_IDS.DEEPSEEK,
       localModel: normalizeLocalModel(stored.model?.localModel)
     },
     agent: normalizeActionConfiguration({
@@ -1501,9 +1508,10 @@ function publicDeepSeekSettings() {
     credentialStorageWarning: legacyPlaintextKeyNeedsSecureStorage
       ? '检测到旧版明文 API Key。系统安全存储不可用，因此已保留本机旧值并排除在所有备份和导出之外；请重新启用 Windows 安全存储后再保存 Key。'
       : '',
-    model: settings.model.provider === PROVIDER_IDS.LOCAL ? settings.model.localModel
+    model: settings.model.provider === PROVIDER_IDS.EMBEDDED ? EMBEDDED_MODEL
+      : settings.model.provider === PROVIDER_IDS.LOCAL ? settings.model.localModel
       : (DEEPSEEK_MODELS.has(settings.deepseek.model) ? settings.deepseek.model : 'deepseek-v4-flash'),
-    endpoint: settings.model.provider === PROVIDER_IDS.LOCAL ? OLLAMA_ENDPOINT : DEEPSEEK_ENDPOINT,
+    endpoint: settings.model.provider === PROVIDER_IDS.EMBEDDED ? '' : settings.model.provider === PROVIDER_IDS.LOCAL ? OLLAMA_ENDPOINT : DEEPSEEK_ENDPOINT,
     personality: PERSONALITY_PROMPTS[settings.deepseek.personality]
       ? settings.deepseek.personality
       : 'classic',
@@ -2313,7 +2321,7 @@ async function restoreUserBackup() {
   };
   const restoredSettings = {
     ...plan.settings,
-    model: { ...plan.settings.model, provider: plan.settings.model?.provider === PROVIDER_IDS.LOCAL ? PROVIDER_IDS.LOCAL : PROVIDER_IDS.DEEPSEEK, localModel: normalizeLocalModel(plan.settings.model?.localModel) },
+    model: { ...plan.settings.model, provider: modelProviders.get(plan.settings.model?.provider)?.id || PROVIDER_IDS.DEEPSEEK, localModel: normalizeLocalModel(plan.settings.model?.localModel) },
     appearance: normalizeAppearanceSettings(appearanceForNormalization)
   };
   if (requestedAppearance.wallpaper === CUSTOM_WALLPAPER_ID && hasWallpaper) {
@@ -4598,6 +4606,34 @@ async function runUiSmoke(outputPath) {
       wait();
     })`);
 
+    if (process.env.MAI_EMBEDDED_SMOKE === '1') {
+      let networkAttempts = 0;
+      globalThis.fetch = async () => { networkAttempts++; throw new Error('Offline smoke blocked fetch'); };
+      const report = await contents.executeJavaScript(`(async () => {
+        const api = window.maiPet;
+        const config = await api.getChatConfig();
+        if (config.provider !== 'embedded' || !config.configured || config.cloudConfigured) throw new Error('Unexpected first-run configuration');
+        document.getElementById('settings-button').click();
+        document.getElementById('settings-nav-model').click();
+        if (document.getElementById('model-provider').value !== 'embedded' || !document.getElementById('cloud-key-field').hidden) throw new Error('Incorrect embedded settings');
+        const cloud = await api.saveChatConfig({ ...config, provider: 'deepseek', model: 'deepseek-v4-pro' });
+        const offline = await api.saveChatConfig({ ...cloud, provider: 'embedded', model: config.model });
+        if (offline.cloudModel !== 'deepseek-v4-pro' || offline.model !== config.model) throw new Error('Switching providers lost model settings');
+        const before = await api.getChatState();
+        const previous = before.messages.filter(item => item.role === 'assistant').map(item => item.content);
+        const question = '请用一句中文说你好。';
+        const reply = await api.sendChat({ sessionId: before.activeSessionId, messages: [{ role: 'user', content: question }] });
+        if (!reply.content?.trim() || reply.content.includes('"reply"') || reply.content.includes(String.fromCharCode(27)) || reply.content.trim().startsWith('{')) throw new Error('Missing visible reply');
+        const saved = await api.getChatState();
+        if (!saved.messages.some(item => item.role === 'assistant' && item.content === reply.content)) throw new Error('Reply was not persisted');
+        return { previous, reply: reply.content, provider: config.provider };
+      })()`);
+      if (networkAttempts) throw new Error('Offline Chat attempted a network request');
+      writeSmokeReport(outputPath, { ok: true, ...report, networkAttempts });
+      app.exit(0);
+      return;
+    }
+
     // Exercise the real settings IPC with legacy voice data still on disk.
     const legacyVoiceBefore = JSON.stringify(settings.voice);
     await contents.executeJavaScript(`(async () => {
@@ -5536,7 +5572,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('chat:save-config', (_event, input) => {
-    const apiKey = input?.provider !== PROVIDER_IDS.LOCAL && typeof input?.apiKey === 'string' ? input.apiKey.trim() : '';
+    const apiKey = (!input?.provider || input.provider === PROVIDER_IDS.DEEPSEEK) && typeof input?.apiKey === 'string' ? input.apiKey.trim() : '';
     const nextSettings = structuredClone(settings);
     const provider = modelProviders.get(input?.provider) || modelProviders.require(PROVIDER_IDS.DEEPSEEK);
     if (provider.metadata?.().available === false) {
@@ -5560,7 +5596,7 @@ function registerIpc() {
     }
     nextSettings.model.provider = provider.id;
     if (provider.id === PROVIDER_IDS.LOCAL) nextSettings.model.localModel = model;
-    else nextSettings.deepseek.model = model;
+    else if (provider.id === PROVIDER_IDS.DEEPSEEK) nextSettings.deepseek.model = model;
     nextSettings.deepseek.personality = personality;
     nextSettings.deepseek.customPrompt = customPrompt;
     if (input?.appearance && typeof input.appearance === 'object') {
@@ -6389,7 +6425,7 @@ if (!gotLock) {
       app.quit();
       return;
     }
-    applyLoginSetting(settings.openAtLogin);
+    if (process.env.MAI_EMBEDDED_SMOKE !== '1' || process.env.MAI_UI_SMOKE !== '1') applyLoginSetting(settings.openAtLogin);
     registerIpc();
     runtimeDiagnostics.record('app', 'startup', 'completed');
     smokeDiagnostics?.checkpoint('services_initialized');

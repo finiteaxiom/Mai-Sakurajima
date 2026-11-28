@@ -615,7 +615,7 @@
      模型连接
     </h3>
     <p class="settings-description">
-     本地模式将聊天上下文发送到本机 Ollama，不会自动回退云端。Work 仍单独使用 DeepSeek；天气等已开启的联网功能不受此选择影响。
+     内置模型可离线聊天。Work 使用独立的 DeepSeek 连接，天气等联网功能按各自设置运行。
     </p>
     <label class="field" id="cloud-key-field">
      <span>
@@ -634,12 +634,13 @@
       <option value="deepseek">
        DeepSeek 云端 API
       </option>
+      <option value="embedded">Mai 内置模型（离线）</option>
       <option value="local">
        Ollama 本地模型
       </option>
      </select>
      <small id="model-provider-hint">
-      云端使用 DeepSeek；本地连接本机 Ollama。
+      选择普通聊天使用的模型来源。
      </small>
     </label>
     <label class="field">
@@ -657,7 +658,7 @@
     </label>
     <div class="endpoint">
      <span>
-      接口地址
+      运行位置
      </span>
      <code id="model-endpoint">
       https://api.deepseek.com/chat/completions

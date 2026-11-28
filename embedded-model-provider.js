@@ -1,0 +1,130 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const net = require('node:net');
+const { randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { extractStreamingReply } = require('./deepseek-stream');
+
+const MODEL = 'Qwen3.5-4B';
+const PROMPT_LIMIT = 12000;
+const END = ' [end of text]';
+function failure(code, message) { return Object.assign(new Error(message), { code }); }
+
+// 消息边界由适配器写入。正文中的特殊 token 作为普通文本展示给模型。
+function formatPrompt(messages) {
+  const turns = messages.filter(message => ['system', 'user', 'assistant'].includes(message?.role));
+  return turns.map(({ role, content }) => '<|im_start|>' + role + '\n'
+    + String(content || '').replaceAll('<|', '＜|').replaceAll('\0', '') + '<|im_end|>\n').join('')
+    + '<|im_start|>assistant\n<think>\n\n</think>\n\n';
+}
+
+class EmbeddedModelProvider {
+  constructor(root, estimateTokens) {
+    this.id = 'embedded';
+    this.root = root;
+    this.runner = path.join(root, 'llama-completion.exe');
+    this.weights = path.join(root, 'model.gguf');
+    this.estimateTokens = estimateTokens;
+    this.active = null;
+  }
+
+  isConfigured() {
+    try {
+      return process.platform === 'win32' && fs.statSync(this.runner).isFile()
+        && fs.statSync(this.weights).size === 2648593216;
+    } catch { return false; }
+  }
+
+  metadata() {
+    const available = this.isConfigured();
+    return { label: 'Mai 内置模型', local: true, streaming: true, cancellation: true,
+      available, models: [MODEL], reason: available ? '在本机直接推理，首次回复需要加载模型。' : '请使用含模型文件的 Mai 离线安装套件。' };
+  }
+
+  requestConfiguration() {
+    return { model: MODEL, maxPromptTokens: PROMPT_LIMIT, maxContextMessages: 40, maxMessageTokens: 2000 };
+  }
+
+  stop() { this.active?.(); }
+
+  async complete(options = {}) {
+    if (options.signal?.aborted) throw options.signal.reason;
+    if (!this.isConfigured()) throw failure('embedded_missing', this.metadata().reason);
+    if (this.active) throw failure('embedded_busy', '内置模型正在生成回复，请在完成后重试。');
+    const prompt = formatPrompt(options.messages || []);
+    if (this.estimateTokens(prompt) > PROMPT_LIMIT) throw failure('local_context_too_large', '本轮内容超过内置模型的上下文预算，请缩短消息。');
+    const pipeName = '\\\\.\\pipe\\mai-inference-' + randomUUID();
+    const limit = Math.max(16, Math.min(4096, Math.trunc(options.maxTokens) || 700));
+    const args = ['--offline', '-m', this.weights, '--file', pipeName, '--no-conversation', '--no-display-prompt',
+      '--color', 'off', '--simple-io', '--no-escape', '--no-warmup', '--no-context-shift', '-c', '16384', '-n', String(limit)];
+    if (options.structured !== false) args.push('--json-schema', '{"type":"object","additionalProperties":true}');
+
+    return new Promise((resolve, reject) => {
+      let child, client, stopped, raw = '', visible = '', finished = false;
+      const pipe = net.createServer(socket => {
+        client = socket;
+        pipe.close();
+        socket.on('error', () => stop(failure('embedded_input', '内置模型未能读取本轮输入。')));
+        socket.end(prompt);
+      });
+      const finish = (error, value) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (pipe.listening) pipe.close();
+        client?.destroy();
+        options.signal?.removeEventListener('abort', abort);
+        this.active = null;
+        if (error) reject(error); else resolve(value);
+      };
+      const stop = error => {
+        if (finished) return;
+        stopped = error;
+        if (child) child.kill(); else finish(error);
+      };
+      const abort = () => stop(options.signal?.reason || failure('request_cancelled', '内置模型请求已取消。'));
+      this.active = abort;
+      const timer = setTimeout(() => stop(failure('request_timeout', '内置模型生成超时，请缩短消息后重试。')), options.timeoutMs || 300000);
+      options.signal?.addEventListener('abort', abort, { once: true });
+      pipe.once('error', () => stop(failure('embedded_pipe', '无法建立本机推理管道。')));
+      pipe.listen(pipeName, () => {
+        if (finished) { pipe.close(); return; }
+        // 仅继承 Windows 加载器和显卡驱动所需的环境，不传递凭据或 llama.cpp 环境参数。
+        const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
+          LOCALAPPDATA: process.env.LOCALAPPDATA, PATH: path.join(process.env.SystemRoot, 'System32') };
+        child = spawn(this.runner, args, { cwd: this.root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        child.once('error', () => finish(failure('embedded_launch', '无法启动推理引擎，请重新安装离线套件。')));
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', chunk => {
+          if (finished || stopped) return;
+          raw += chunk;
+          if (raw.length > 256 * 1024) { stop(failure('embedded_output_limit', '内置模型输出超过限制。')); return; }
+          if (options.stream && options.onDelta && options.structured !== false) {
+            const next = extractStreamingReply(raw, true).text;
+            if (next.length > visible.length) {
+              try { options.onDelta(next.slice(visible.length), next); visible = next; }
+              catch (error) { stop(error); }
+            }
+          }
+        });
+        child.once('close', code => {
+          if (stopped) return finish(stopped);
+          if (code !== 0) return finish(failure('embedded_inference', '内置模型运行失败，请检查安装文件及可用内存。'));
+          const output = raw.trimEnd();
+          if (!output.endsWith(END)) return finish(failure('embedded_truncated', '内置模型未生成完整回复，请缩短问题后重试。'));
+          const rawContent = output.slice(0, -END.length).trim();
+          if (!rawContent) return finish(failure('embedded_empty', '内置模型返回了空回复。'));
+          if (options.stream && options.structured === false) {
+            try { options.onDelta?.(rawContent, rawContent); }
+            catch (error) { return finish(error); }
+          }
+          finish(null, { rawContent, message: { role: 'assistant', content: rawContent }, model: MODEL, finishReason: 'stop' });
+        });
+      });
+    });
+  }
+}
+
+module.exports = { EmbeddedModelProvider, MODEL, formatPrompt };
