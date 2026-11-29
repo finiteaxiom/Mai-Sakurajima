@@ -2,12 +2,17 @@
 !macro customInit
   InitPluginsDir
   ; Stage and authenticate the exact bytes before electron-builder removes an older install.
-  System::Call 'kernel32::CopyFileW(w "$EXEDIR\mai-qwen3.5-4b.gguf", w "$PLUGINSDIR\mai-model.gguf", i 0)i.r0'
-  StrCmp $0 0 invalidModel
+  ClearErrors
+  SetCompress off
+  File "/oname=$PLUGINSDIR\mai-model.gguf" "${PROJECT_DIR}\.mai-embedded\model.gguf"
+  !ifdef COMPRESS
+    SetCompress ${COMPRESS}
+  !endif
+  IfErrors invalidModel
   ${StdUtils.HashFile} $0 "SHA2-256" "$PLUGINSDIR\mai-model.gguf"
   StrCmp $0 "${MAI_MODEL_SHA}" modelReady
   invalidModel:
-    MessageBox MB_ICONSTOP "Keep mai-qwen3.5-4b.gguf beside the installer. Check the file and available disk space, then retry." /SD IDOK
+    MessageBox MB_ICONSTOP "Cannot extract or verify the built-in model. Check temporary disk space and the installer, then retry." /SD IDOK
     SetErrorLevel 2
     Abort
   modelReady:

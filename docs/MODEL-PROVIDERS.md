@@ -32,7 +32,7 @@ Work 不通过 `ModelGateway` 取得工具调用。`agent/deepseek-agent-adapter
 
 开发环境执行 `npm run model:prepare` 准备引擎、许可证与权重，再执行 `npm start`。构建机需要网络或已缓存的固定版本文件。脚本可复用本机 Ollama 缓存，按 SHA-256 校验。引擎来自 [llama.cpp b12823](https://github.com/ggml-org/llama.cpp/releases/tag/b12823)，模型来自 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 的 [Ollama 量化分发](https://ollama.com/library/qwen3.5:4b)。引擎、OpenMP 和权重的许可证随安装分发。
 
-`npm run dist` 生成 Windows x64 NSIS 离线套件。分发 `dist/Mai-<版本>-offline-x64/` 中的两个文件。安装端无需网络、Ollama 或 API Key。安装程序先暂存并核对相邻的 `mai-qwen3.5-4b.gguf`（约 2.65 GB），再安装到 `resources/mai-embedded/model.gguf`。请为临时目录和安装目录各留足空间。安装完成后无需保留安装介质。源码克隆不含大文件，推理过程中也不会自动下载权重。本版支持文字输入。
+`npm run dist` 使用固定版本并校验摘要的 NSISBI 编译器，生成 Windows x64 单文件离线安装程序。将 `dist/Mai-<版本>-single-exe-x64/` 中的 EXE 复制到目标电脑，双击即可安装。安装端无需网络、Ollama 或 API Key。安装程序先从自身解出约 2.65 GB 的 GGUF 权重，在处理旧安装前核对 SHA-256，再将模型安装到 `resources/mai-embedded/model.gguf`。除了保存 EXE 所需空间，请为系统临时目录和安装目录各留足空间。本版支持文字输入。
 
 ## Local
 

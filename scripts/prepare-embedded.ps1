@@ -45,9 +45,12 @@ if ($Build) {
     & (Join-Path (Get-Location) 'node_modules/.bin/electron-builder.cmd') --win nsis --x64
     if ($LASTEXITCODE) { throw 'NSIS build failed' }
     $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
-    $kit = (New-Item -Force -ItemType Directory "dist/Mai-$version-offline-x64").FullName
-
-    Copy-Item (Join-Path $payload 'model.gguf') (Join-Path $kit 'mai-qwen3.5-4b.gguf') -Force
-    Move-Item -LiteralPath "dist/Mai-Sakurajima-Setup-$version-x64.exe" -Destination (Join-Path $kit "Mai-Sakurajima-Setup-$version-x64.exe") -Force
-    Write-Output "Offline installer and required model: $kit"
+    $installer = Get-Item -LiteralPath "dist/Mai-Sakurajima-Setup-$version-x64.exe"
+    # The GGUF is stored uncompressed. Reject a split or incomplete build.
+    if ($installer.Length -le (Get-Item (Join-Path $payload 'model.gguf')).Length -or $installer.Length -ge 4GB) {
+        throw 'The build did not produce a self-contained installer.'
+    }
+    $kit = (New-Item -Force -ItemType Directory "dist/Mai-$version-single-exe-x64").FullName
+    Move-Item -LiteralPath $installer.FullName -Destination (Join-Path $kit $installer.Name) -Force
+    Write-Output "Offline installer: $(Join-Path $kit $installer.Name)"
 }

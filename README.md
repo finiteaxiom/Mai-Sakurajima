@@ -26,7 +26,7 @@ npm run dist
 ## 当前能力与限制
 
 - Chat 支持连续会话、流式回复、记忆修正与长期陪伴上下文；
-- 全新离线安装默认使用内置 Qwen3.5-4B 进行文字聊天。将 `dist/Mai-7.1.0-offline-x64/` 中的安装程序和 GGUF 一起分发，放在同一目录后运行安装程序即可。已有用户可在「设置 → 模型连接」切换。详见[模型提供方与离线安装](docs/MODEL-PROVIDERS.md)。Chat 也可手动选择 DeepSeek 或 [Ollama](docs/OLLAMA.md)。
+- 全新离线安装默认使用内置 Qwen3.5-4B 进行文字聊天。双击 `dist/Mai-7.1.0-single-exe-x64/` 中的 EXE 即可安装应用、推理引擎和模型。已有用户可在「设置 → 模型连接」切换。详见[模型提供方与离线安装](docs/MODEL-PROVIDERS.md)。Chat 也可手动选择 DeepSeek 或 [Ollama](docs/OLLAMA.md)。
 - 桌宠、生活助手、知识资料和主动关心均在受控 Main Process 与窄 IPC 边界内运行；不再提供语音输入、朗读或通话；
 - 知识资料只在用户明确选择文件后导入；前台应用感知默认关闭；
 - Chat 不会访问任意本地文件、执行命令或控制系统。

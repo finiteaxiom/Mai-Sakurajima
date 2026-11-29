@@ -108,6 +108,11 @@
       ]
     },
     "nsis": {
+      "customNsisBinary": {
+        "url": "https://github.com/SoundSafari/NSISBI-ElectronBuilder/releases/download/1.0.0/nsisbi-electronbuilder-3.10.3.7z",
+        "checksum": "374cfc092fd1bd1898472df627549ecc165b0d6ba88e82deba085673aec95336"
+      },
+      "differentialPackage": false,
       "include": "scripts/embedded-installer.nsh",
       "artifactName": "Mai-Sakurajima-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
