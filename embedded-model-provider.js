@@ -5,6 +5,7 @@ const path = require('node:path');
 const net = require('node:net');
 const { randomUUID } = require('node:crypto');
 const { spawn } = require('node:child_process');
+const { EventEmitter, once } = require('node:events');
 const { extractStreamingReply } = require('./deepseek-stream');
 
 const MODEL = 'Qwen3.5-4B';
@@ -28,6 +29,8 @@ class EmbeddedModelProvider {
     this.weights = path.join(root, 'model.gguf');
     this.estimateTokens = estimateTokens;
     this.active = null;
+    this.events = new EventEmitter();
+    this.waiter = null;
   }
 
   isConfigured() {
@@ -47,12 +50,31 @@ class EmbeddedModelProvider {
     return { model: MODEL, maxPromptTokens: PROMPT_LIMIT, maxContextMessages: 40, maxMessageTokens: 2000 };
   }
 
-  stop() { this.active?.(); }
+  stop() {
+    this.waiter?.abort(failure('request_cancelled', '内置模型请求已取消。'));
+    this.active?.();
+  }
 
   async complete(options = {}) {
     if (options.signal?.aborted) throw options.signal.reason;
     if (!this.isConfigured()) throw failure('embedded_missing', this.metadata().reason);
-    if (this.active) throw failure('embedded_busy', '内置模型正在生成回复，请在完成后重试。');
+    // 主动问候等后台生成可能与用户发送重叠，允许一轮等待引擎释放。
+    if (this.active || this.waiter) {
+      if (this.waiter) throw failure('embedded_busy', '内置模型正在处理其他消息，请稍后再发。');
+      const controller = new AbortController();
+      this.waiter = controller;
+      const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
+      const timer = setTimeout(() => controller.abort(failure('embedded_busy', '等待内置模型超时，请稍后再次发送。')), 30000);
+      try {
+        await once(this.events, 'idle', { signal });
+        signal.throwIfAborted();
+      } catch (error) {
+        throw signal.reason || error;
+      } finally {
+        clearTimeout(timer);
+        this.waiter = null;
+      }
+    }
     const prompt = formatPrompt(options.messages || []);
     if (this.estimateTokens(prompt) > PROMPT_LIMIT) throw failure('local_context_too_large', '本轮内容超过内置模型的上下文预算，请缩短消息。');
     const pipeName = '\\\\.\\pipe\\mai-inference-' + randomUUID();
@@ -77,6 +99,7 @@ class EmbeddedModelProvider {
         client?.destroy();
         options.signal?.removeEventListener('abort', abort);
         this.active = null;
+        this.events.emit('idle');
         if (error) reject(error); else resolve(value);
       };
       const stop = error => {

@@ -82,7 +82,7 @@ getChatState: async () =>`);
     await check('rejected cancellation refreshes rather than claims stopped',`notice.textContent.includes('已更新对话记录') && !notice.textContent.includes('本次回复已停止')`);
     await wait(650);
     await run(`feedbackTest.sendDelay(450);window.maiUiTest.failNextChat();messageInput.value='失败的消息';void sendMessage();messageInput.value='后来输入的新草稿';`);await wait(550);
-    await check('error never overwrites newer draft or exposes raw details',`messageInput.value==='后来输入的新草稿' && notice.textContent.includes('本次回复未完成') && !notice.textContent.includes('fixture:') && notice.querySelectorAll('button').length===3`);
+    await check('error never overwrites newer draft or exposes raw details',`messageInput.value==='后来输入的新草稿' && notice.textContent.includes('本次回复未完成') && !notice.textContent.includes('fixture:') && !notice.textContent.includes('模型连接') && notice.querySelectorAll('button').length===2`);
     await capture('chat-failed');
     await run(`feedbackTest.sendDelay(0);window.maiUiTest.failNextChat();messageInput.value='可重试原文';sendMessage()`);
     await check('failed message restored without auto retry',`messageInput.value==='可重试原文'`);
@@ -114,6 +114,9 @@ getChatState: async () =>`);
       })()`);
       await capture(`reading-${theme}`);
     }
+    await run(`(async () => { await revokeChatWorkspaceCapability(); messageInput.value='读取 README.md'; await sendMessage(); })()`);
+    await check('workspace selection grants and sends in one interaction',
+      `chatWorkspaceStatus.granted && messageInput.value==='' && !document.querySelector('.workspace-capability-request') && !document.getElementById('runtime-privacy-note')`);
     const pet=new BrowserWindow({width:310,height:390,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
     await pet.loadFile(path.join(__dirname,'../renderer/index.html'));await wait(500);
     assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*连接模型/);checks.push('first-run pet points to chat and model');

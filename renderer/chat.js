@@ -49,7 +49,6 @@ const activeSessionTitle = document.getElementById('active-session-title');
 const conversationRuntimeEyebrow = document.getElementById('conversation-runtime-eyebrow');
 const conversationModelBadge = document.getElementById('conversation-model-badge');
 const conversationMemoryBadge = document.getElementById('conversation-memory-badge');
-const runtimePrivacyNote = document.getElementById('runtime-privacy-note');
 const chatWorkspaceCapability = document.getElementById('chat-workspace-capability');
 const agentRuntimePanel = document.getElementById('agent-runtime-panel');
 const agentRuntimeStatus = document.getElementById('agent-runtime-status');
@@ -360,7 +359,6 @@ let momentsState = {
 const momentRepliesInFlight = new Set();
 let runtimeSessions = [];
 let chatWorkspaceStatus = { granted: false, operations: [] };
-let pendingWorkspaceRequest = null;
 let activeAvatarTarget = null;
 let portraitReactionTimer = null;
 let inputDialogState = null;
@@ -475,15 +473,15 @@ function workspaceIntentFromChat(content) {
 function renderChatWorkspaceCapability() {
   if (!chatWorkspaceCapability) return;
   chatWorkspaceCapability.replaceChildren();
-  const chip = document.createElement('span');
-  chip.className = 'chat-workspace-capability__chip';
-  chip.textContent = chatWorkspaceStatus?.granted
-    ? `只读 Workspace：${chatWorkspaceStatus.displayName || '已授权'}（本聊天）`
-    : '未授权 Workspace 读取';
-  chatWorkspaceCapability.appendChild(chip);
+  if (chatWorkspaceStatus?.granted) {
+    const chip = document.createElement('span');
+    chip.className = 'chat-workspace-capability__chip';
+    chip.textContent = `只读 Workspace：${chatWorkspaceStatus.displayName || '已授权'}（本聊天）`;
+    chatWorkspaceCapability.appendChild(chip);
+  }
   const select = document.createElement('button');
   select.type = 'button';
-  select.textContent = chatWorkspaceStatus?.granted ? '切换' : '选择 Workspace';
+  select.textContent = chatWorkspaceStatus?.granted ? '切换' : '授权 Workspace 读取';
   select.addEventListener('click', () => selectChatWorkspaceCapability());
   chatWorkspaceCapability.appendChild(select);
   if (chatWorkspaceStatus?.granted) {
@@ -516,12 +514,7 @@ async function selectChatWorkspaceCapability() {
     if (!result?.ok) throw new Error(workspaceErrorText(result));
     chatWorkspaceStatus = result.status || chatWorkspaceStatus;
     renderChatWorkspaceCapability();
-    if (pendingWorkspaceRequest && chatWorkspaceStatus.granted) {
-      const pending = pendingWorkspaceRequest;
-      pendingWorkspaceRequest = null;
-      pending.card?.remove();
-      await sendWorkspaceIntent(pending.content, pending.intent);
-    }
+    return chatWorkspaceStatus.granted && !result.status?.canceled;
   } catch (error) {
     if (!chatTurnCoordinator.getState().disposed && activeChatSessionId() === sessionId
       && selectedRuntimeMode === 'chat' && runtimeModeGeneration === modeGeneration
@@ -540,38 +533,6 @@ async function revokeChatWorkspaceCapability() {
   } catch (error) {
     if (!chatTurnCoordinator.getState().disposed && activeChatSessionId() === sessionId) showNotice(errorText(error));
   }
-}
-
-function renderWorkspaceRequestCard(content, intent) {
-  pendingWorkspaceRequest?.card?.remove();
-  const card = document.createElement('section');
-  card.className = 'workspace-capability-request';
-  const title = document.createElement('strong');
-  title.textContent = '允许麻衣读取当前聊天中的 Workspace？';
-  const detail = document.createElement('p');
-  const target = intent.operation === 'read' ? `读取“${intent.relativePath}”` : `列出“${intent.relativePath}”目录`;
-  detail.textContent = `你刚才希望她${target}。请先明确选择一个本地文件夹；授权只限当前聊天，只允许列目录和读取受支持的文本文件。`;
-  const actions = document.createElement('div');
-  actions.className = 'workspace-capability-request__actions';
-  const allow = document.createElement('button');
-  allow.type = 'button';
-  allow.textContent = '选择并授权';
-  allow.addEventListener('click', () => selectChatWorkspaceCapability());
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.textContent = '取消';
-  cancel.addEventListener('click', () => {
-    pendingWorkspaceRequest = null;
-    card.remove();
-    messageInput.value = content;
-    resizeInput();
-    messageInput.focus();
-  });
-  actions.append(allow, cancel);
-  card.append(title, detail, actions);
-  messagesElement.appendChild(card);
-  scrollToLatest();
-  return card;
 }
 
 function closeInputDialog(result = null) {
@@ -1697,7 +1658,6 @@ function renderCompanionWorkspace() {
     return;
   }
   conversationRuntimeEyebrow.textContent = '陪你聊聊';
-  runtimePrivacyNote.textContent = 'Mai 会在本地保存对话与记忆；模型请求仅发送到你选择的 Provider。';
   messageInput.placeholder = '想和麻衣聊些什么？';
   const turnState = chatTurnCoordinator.getState();
   const chatTurnPending = Boolean(turnState.activeTurnToken);
@@ -1999,7 +1959,6 @@ function renderActionWorkspace() {
   conversationRuntimeEyebrow.textContent = '专注于此刻的工作';
   conversationModelBadge.textContent = available ? 'Work 已就绪' : 'Work 未启用';
   conversationMemoryBadge.textContent = '工作记录独立';
-  runtimePrivacyNote.textContent = 'Work 的任务记录与陪伴聊天、长期记忆完全分开；完成内容不会自动写入记忆。';
   messageInput.placeholder = available ? '描述需要完成的工作…' : '先启用 Work 后再开始…';
   sendButton.textContent = '执行';
   sendButton.setAttribute('aria-label', '执行工作任务');
@@ -2471,11 +2430,7 @@ async function sendMessage(options = {}) {
     const intent = workspaceIntentFromChat(content);
     if (intent) {
       if (!chatWorkspaceStatus?.granted) {
-        messageInput.value = '';
-        resizeInput();
-        pendingWorkspaceRequest = { content, intent };
-        pendingWorkspaceRequest.card = renderWorkspaceRequestCard(content, intent);
-        return;
+        if (!await selectChatWorkspaceCapability() || messageInput.value.trim() !== content) return;
       }
       return sendWorkspaceIntent(content, intent);
     }
@@ -2531,7 +2486,7 @@ async function sendMessage(options = {}) {
     },
     onError: (error, currentTurn) => {
       if (!currentTurn.isCurrent()) return;
-      showChatFeedback('本次回复未完成。请检查模型连接或稍后重试；输入已保留。');
+      showChatFeedback('本次回复未完成。请稍后再次发送。');
       // Keep the user's draft available. Retrying is an explicit edit/send, never an automatic request.
       if (!messageInput.value.trim()) messageInput.value = content;
       resizeInput();
@@ -2556,7 +2511,7 @@ function feedbackAction(container, label, action) {
 function showChatFeedback(message, editable = true) {
   showNotice(message, true);
   if (editable) feedbackAction(notice, '编辑后重试', () => messageInput.focus());
-  feedbackAction(notice, '模型连接', () => openSettings('model'));
+  if (!chatConfig.configured) feedbackAction(notice, '模型连接', () => openSettings('model'));
   feedbackAction(notice, '查看诊断', () => openSettings('diagnostics'));
 }
 

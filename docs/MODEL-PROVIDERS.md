@@ -28,7 +28,7 @@ Work 不通过 `ModelGateway` 取得工具调用。`agent/deepseek-agent-adapter
 
 ## 内置 Qwen3.5-4B（Windows x64）
 
-离线安装版的全新配置默认使用内置模型。已有的来源和 Key 继续生效。设置中的「Mai 内置模型（离线）」直接通过固定的 llama.cpp 程序运行 Qwen3.5-4B 的 GGUF 文字权重。每轮启动一个子进程，使用随机命名管道提交对话，标准输出传回正文。取消请求或退出应用会终止推理。模型忙、文件缺失、超时或输出截断均向调用方返回错误。Work 的模型配置独立，天气等可选联网功能有各自的开关。
+离线安装版的全新配置默认使用内置模型。已有的来源和 Key 继续生效。设置中的「Mai 内置模型（离线）」直接通过固定的 llama.cpp 程序运行 Qwen3.5-4B 的 GGUF 文字权重。每轮启动一个子进程，使用随机命名管道提交对话，标准输出传回正文。取消请求或退出应用会终止推理。引擎忙时可排队一轮，最多等待 30 秒；取消排队不会中断正在生成的回复。队列已满、文件缺失、超时或输出截断均向调用方返回错误。Work 的模型配置独立，天气等可选联网功能有各自的开关。
 
 开发环境执行 `npm run model:prepare` 准备引擎、许可证与权重，再执行 `npm start`。构建机需要网络或已缓存的固定版本文件。脚本可复用本机 Ollama 缓存，按 SHA-256 校验。引擎来自 [llama.cpp b12823](https://github.com/ggml-org/llama.cpp/releases/tag/b12823)，模型来自 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 的 [Ollama 量化分发](https://ollama.com/library/qwen3.5:4b)。引擎、OpenMP 和权重的许可证随安装分发。
 
