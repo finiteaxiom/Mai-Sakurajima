@@ -305,12 +305,19 @@ function createWorkRendererController(options = {}) {
 
   async function renameProject(projectId, name, expectedIdentity = getIdentity()) {
     if (disposed || !isViewCurrent(expectedIdentity) || expectedIdentity.mode !== 'agent'
-      || String(projectId || '') !== expectedIdentity.projectId || isBusy()) return false;
+      || !findProject(projectId) || isBusy()) return false;
     await api.renameWorkProject({ projectId, name });
     if (!isViewCurrent(expectedIdentity)) return false;
     const refreshed = await refreshWorkData();
     return Boolean(refreshed && refreshed.mode === 'agent' && refreshed.projectId === expectedIdentity.projectId
       && isViewCurrent(refreshed.identity));
+  }
+
+  async function deleteProject(projectId, identity = getIdentity()) {
+    if (disposed || identity.mode !== 'agent' || !isViewCurrent(identity) || !findProject(projectId) || isBusy()) return false;
+    await api.deleteWorkProject({ projectId });
+    if (!isViewCurrent(identity)) return false;
+    return Boolean(await refreshWorkData());
   }
 
   async function renameSession(projectId, workSessionId, title, expectedIdentity = getIdentity()) {
@@ -562,6 +569,7 @@ function createWorkRendererController(options = {}) {
     configureEnabled,
     createProject,
     createWorkSession,
+    deleteProject,
     deleteSession,
     dispose,
     executeAction,

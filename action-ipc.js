@@ -32,12 +32,19 @@ function registerActionIpc({ ipcMain, actionRuntimeManager, workStore, getConfig
     ? createWorkspaceFileService(project)
     : new WorkspaceFileService({ getWorkspacePath: () => project.workspacePath }));
 
+  const executing = new Set();
   ipcMain.handle('agent:get-status', () => actionRuntimeManager.status());
   ipcMain.handle('agent:get-session', (_event, sessionId) => actionRuntimeManager.getSession(sessionId));
   ipcMain.handle('agent:list-sessions', () => actionRuntimeManager.listSessions());
   ipcMain.handle('agent:get-work-data', () => workStore.snapshot());
   ipcMain.handle('agent:create-project', (_event, input) => workStore.createProject({ name: input?.name }));
   ipcMain.handle('agent:rename-project', (_event, input) => workStore.renameProject(input?.projectId, input?.name));
+  ipcMain.handle('agent:delete-project', (_event, input) => {
+    if ([...executing].some(run => run.projectId === input?.projectId)) {
+      throw new Error('请先停止此项目正在运行的任务，再删除项目。');
+    }
+    return workStore.deleteProject(input?.projectId);
+  });
   ipcMain.handle('agent:open-project', (_event, projectId) => workStore.openProject(projectId));
   ipcMain.handle('agent:create-work-session', (_event, input) => workStore.createSession(input?.projectId, { title: input?.title }));
   ipcMain.handle('agent:get-work-session', (_event, sessionId) => workStore.getSession(sessionId));
@@ -52,11 +59,13 @@ function registerActionIpc({ ipcMain, actionRuntimeManager, workStore, getConfig
     workStore.ensureCanAppendMessages(workSession.id, 2);
     workStore.appendMessage(workSession.id, { role: 'user', content: text });
     const operationResults = [];
-    let workspaceSelection = '';
-    if (project.workspacePath && typeof input?.workspaceSelection === 'string' && input.workspaceSelection.trim()) {
-      try { workspaceSelection = (await workspaceForProject(project).getPathInfo(input.workspaceSelection)).relativePath; } catch { workspaceSelection = ''; }
-    }
+    const run = { projectId: project.id };
+    executing.add(run);
     try {
+      let workspaceSelection = '';
+      if (project.workspacePath && typeof input?.workspaceSelection === 'string' && input.workspaceSelection.trim()) {
+        try { workspaceSelection = (await workspaceForProject(project).getPathInfo(input.workspaceSelection)).relativePath; } catch { workspaceSelection = ''; }
+      }
       const response = await actionRuntimeManager.execute({
         text,
         projectId: project.id,
@@ -80,6 +89,8 @@ function registerActionIpc({ ipcMain, actionRuntimeManager, workStore, getConfig
     } catch (error) {
       workStore.appendMessage(workSession.id, { role: 'assistant', content: String(error?.message || '行动执行失败。'), status: 'failed' });
       throw error;
+    } finally {
+      executing.delete(run);
     }
   });
   ipcMain.handle('agent:cancel', (_event, sessionId) => actionRuntimeManager.cancel(sessionId));

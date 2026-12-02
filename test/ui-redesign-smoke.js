@@ -295,6 +295,10 @@ if (!process.versions.electron) {
       await checkContrast(['#input-dialog-title','#input-dialog-description','.input-dialog-field','#input-dialog-cancel','#input-dialog-submit']);
       await run("document.getElementById('input-dialog-cancel').click()");
     }
+    await run(`document.querySelector('.agent-project-group > button').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+    assert.equal(await run("conversationContextDeleteLabel.textContent"),'删除项目');
+    await run(`window.oldConfirm=window.confirm; window.confirm=()=>false; conversationContextDelete.click();window.confirm=window.oldConfirm;delete window.oldConfirm`);
+    assert.equal(await run("!!document.querySelector('.agent-project-group > button')"),true);
     await checkConversationMenu('.agent-session-item--nested','work-dark-conversation-menu');
     await checkContrast(['.agent-session-item--active strong','.agent-session-item--active small','.workspace-explorer__name','#send-button']);
     await run(`document.querySelector('[data-mode-tab="chat"]').click()`); await delay();

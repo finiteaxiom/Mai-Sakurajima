@@ -52,6 +52,26 @@ test('WorkStore renames and deletes a WorkSession only within its owning project
   assert.equal(store.getSession(session.id), null);
 }));
 
+test('deleting a Work project removes only its records and retains workspace files across restart', () => withStore((filePath) => {
+  const store = new WorkStore({ filePath });
+  const keep = store.createProject({ name: '保留' });
+  const keepSession = store.createSession(keep.id);
+  const folder = path.dirname(filePath);
+  const target = store.createProject({ name: '移除', workspacePath: folder });
+  const removedSession = store.createSession(target.id);
+  fs.writeFileSync(path.join(folder, 'keep.txt'), '原文');
+  store.deleteProject(target.id);
+  const restored = new WorkStore({ filePath });
+  restored.load();
+  assert.equal(restored.getProject(target.id), null);
+  assert.equal(restored.getSession(removedSession.id), null);
+  assert.ok(restored.getSession(keepSession.id));
+  assert.equal(restored.snapshot().lastOpenedProjectId, keep.id);
+  assert.equal(fs.readFileSync(path.join(folder, 'keep.txt'), 'utf8'), '原文');
+  restored.deleteProject(keep.id);
+  assert.equal(restored.snapshot().lastOpenedProjectId, '');
+}));
+
 test('WorkStore preserves corrupt source before falling back to an empty safe state', () => withStore((filePath) => {
   const corrupt = '{ broken';
   fs.writeFileSync(filePath, corrupt, 'utf8');

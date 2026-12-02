@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   executeAction: (input) => ipcRenderer.invoke('agent:execute', input),
   getWorkData: () => ipcRenderer.invoke('agent:get-work-data'),
   createWorkProject: (input) => ipcRenderer.invoke('agent:create-project', input),
+  deleteWorkProject: (input) => ipcRenderer.invoke('agent:delete-project', input),
   renameWorkProject: (input) => ipcRenderer.invoke('agent:rename-project', input),
   openWorkProject: (projectId) => ipcRenderer.invoke('agent:open-project', projectId),
   createWorkSession: (input) => ipcRenderer.invoke('agent:create-work-session', input),

@@ -296,6 +296,18 @@ class WorkStore {
     return publicProject(project);
   }
 
+  deleteProject(id) {
+    const project = this.getProject(id);
+    if (!project) throw new Error('Work 项目不存在。');
+    this.state.projects = this.state.projects.filter(item => item.id !== project.id);
+    this.state.sessions = this.state.sessions.filter(item => item.projectId !== project.id);
+    if (this.state.lastOpenedProjectId === project.id) {
+      this.state.lastOpenedProjectId = this.state.projects[0]?.id || '';
+    }
+    this.save();
+    return { id: project.id };
+  }
+
   openProject(id) {
     const project = this.state.projects.find((item) => item.id === String(id || ''));
     if (!project) throw new Error('Work 项目不存在。');

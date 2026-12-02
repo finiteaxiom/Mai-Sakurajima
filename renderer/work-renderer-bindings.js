@@ -61,6 +61,7 @@ function createWorkRendererBindings(options = {}) {
       const session = await workController.createWorkSession(identity);
       return session ? { ...session, rendererViewIdentity: workController.getIdentity() } : null;
     },
+    deleteProject: (id, identity) => workController.deleteProject(id, identity),
     deleteSession: (projectId, sessionId, identity) => workController.deleteSession(projectId, sessionId, identity),
     dispose() {
       workController.dispose();

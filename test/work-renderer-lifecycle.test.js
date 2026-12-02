@@ -133,6 +133,7 @@ function createIntegration(options = {}) {
     executeAction: (input) => invoke('agent:execute', input),
     getWorkData: () => intercepted('workData', [], () => invoke('agent:get-work-data')),
     createWorkProject: (input) => invoke('agent:create-project', input),
+    deleteWorkProject: (input) => invoke('agent:delete-project', input),
     renameWorkProject: (input) => invoke('agent:rename-project', input),
     openWorkProject: (id) => invoke('agent:open-project', id),
     createWorkSession: (input) => invoke('agent:create-work-session', input),
@@ -621,4 +622,16 @@ test('a Chat proactive greeting updates Chat memory and metadata while Work is v
     fs.rmSync(integration.root, { recursive: true, force: true });
     coordinator.dispose();
   }
+});
+
+test('delete a non-selected Work project and then the final selected project via bindings and IPC', async () => {
+  await withIntegration(async i => {
+    await i.initialize({ agent: true });
+    await i.bindings.refreshWorkData();
+    for (const project of [i.projectB, i.projectA]) {
+      assert.equal(await i.bindings.deleteProject(project.id, i.bindings.getIdentity()), true);
+      assert.equal(i.workStore.getProject(project.id), null);
+      assert.equal(i.bindings.getIdentity().projectId, project === i.projectB ? i.projectA.id : '');
+    }
+  });
 });

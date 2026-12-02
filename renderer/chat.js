@@ -638,12 +638,13 @@ function openConversationContextMenu(event, session, kind = 'chat') {
   event.preventDefault();
   event.stopPropagation();
   conversationContextSessionId = String(session?.id || '');
-  conversationContextKind = kind === 'work' ? 'work' : 'chat';
-  conversationContextWorkIdentity = conversationContextKind === 'work' ? workRendererBindings.getIdentity() : null;
+  conversationContextKind = kind;
+  conversationContextWorkIdentity = kind !== 'chat' ? workRendererBindings.getIdentity() : null;
   conversationContextWorkProjectId = conversationContextKind === 'work' ? String(session?.projectId || '') : '';
   if (!conversationContextSessionId) return;
 
-  const fallback = '这段对话';
+  const fallback = session.name || '这段对话';
+  conversationContextDeleteLabel.textContent = kind === 'project' ? '删除项目' : '删除对话';
   conversationContextRename.setAttribute('aria-label', `重命名“${session.title || fallback}”`);
   conversationContextDelete.setAttribute('aria-label', `删除“${session.title || fallback}”`);
   conversationContextMenu.classList.remove('conversation-context-menu--hidden');
@@ -662,6 +663,7 @@ function openConversationContextMenu(event, session, kind = 'chat') {
 }
 
 function conversationContextSession() {
+  if (conversationContextKind === 'project') return workProjects.find(project => project.id === conversationContextSessionId);
   const sessions = conversationContextKind === 'work' ? allWorkSessions : runtimeSessions;
   return sessions.find((session) => session.id === conversationContextSessionId) || null;
 }
@@ -1802,6 +1804,7 @@ function renderWorkProjects() {
     button.addEventListener('click', async () => {
       await workRendererBindings.selectProject(project.id, viewIdentity);
     });
+    button.addEventListener('contextmenu', event => openConversationContextMenu(event, project, 'project'));
     group.appendChild(button);
     if (allWorkSessions.some((session) => session.projectId === project.id)) {
       const list = document.createElement('div');
@@ -2030,9 +2033,7 @@ async function createWorkProject() {
   }
 }
 
-async function renameCurrentWorkProject() {
-  const identity = workRendererBindings.getIdentity();
-  const project = activeWorkProject();
+async function renameCurrentWorkProject(project = activeWorkProject(), identity = workRendererBindings.getIdentity()) {
   if (!project) { showNotice('请先选择一个 Work Project。'); return; }
   const values = await openInputDialog({ title: '重命名 Work Project', submitLabel: '保存', fields: [{ name: 'name', label: '项目名称', value: project.name, maxLength: 120 }] });
   if (!values?.name?.trim() || !workRendererBindings.isViewCurrent(identity)) return;
@@ -3784,7 +3785,7 @@ agentEnableButton.addEventListener('click', enableActionRuntime);
 agentCancelButton.addEventListener('click', cancelAction);
 newActionButton.addEventListener('click', beginNewAction);
 newWorkProjectButton.addEventListener('click', createWorkProject);
-renameWorkProjectButton.addEventListener('click', renameCurrentWorkProject);
+renameWorkProjectButton.addEventListener('click', () => renameCurrentWorkProject());
 refreshWorkDataButton.addEventListener('click', refreshWorkData);
 agentSettingsButton.addEventListener('click', openSettings);
 chooseCustomWallpaperButton.addEventListener('click', chooseCustomWallpaper);
@@ -3857,17 +3858,31 @@ inputDialogOverlay.addEventListener('pointerdown', (event) => { if (event.target
 conversationContextRename.addEventListener('click', async () => {
   const session = conversationContextSession();
   const kind = conversationContextKind;
-  const workIdentity = conversationContextKind === 'work' ? conversationContextWorkIdentity : null;
+  const workIdentity = conversationContextWorkIdentity;
   const workProjectId = conversationContextWorkProjectId;
   closeConversationContextMenu();
+  if (kind === 'project') {
+    if (session && workRendererBindings.isViewCurrent(workIdentity)) await renameCurrentWorkProject(session, workIdentity);
+    return;
+  }
   await renameConversationSession(session, kind, workIdentity, workProjectId);
 });
 conversationContextDelete.addEventListener('click', async () => {
   const session = conversationContextSession();
   const kind = conversationContextKind;
-  const workIdentity = conversationContextKind === 'work' ? conversationContextWorkIdentity : null;
+  const workIdentity = conversationContextWorkIdentity;
   const workProjectId = conversationContextWorkProjectId;
   closeConversationContextMenu();
+  if (kind === 'project') {
+    if (!session || !workRendererBindings.isViewCurrent(workIdentity)) return;
+    if (workRendererBindings.isCurrentModeBusy('agent')) { showNotice('请先等待任务结束或停止任务。'); return; }
+    const count = allWorkSessions.filter(item => item.projectId === session.id).length;
+    if (!window.confirm(`删除项目“${session.name}”及其中的 ${count} 条任务记录？磁盘上的 Workspace 文件会保留。`)) return;
+    try {
+      if (await workRendererBindings.deleteProject(session.id, workIdentity)) showNotice('Work 项目已删除。');
+    } catch (error) { if (workRendererBindings.isViewCurrent(workIdentity)) showNotice(errorText(error)); }
+    return;
+  }
   await deleteConversationSession(session, kind, workIdentity, workProjectId);
 });
 document.addEventListener('pointerdown', (event) => {

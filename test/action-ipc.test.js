@@ -65,7 +65,12 @@ test('Action IPC exposes a narrow action-only contract', async () => {
   assert.ok(handlers.has('agent:delete-work-session'));
   assert.ok(handlers.has('agent:list-workspace-directory'));
   assert.deepEqual(await handlers.get('agent:list-sessions')(), [{ id: 'action-1' }]);
-  const sender = { isDestroyed: () => false, send: (...args) => sent.push(args) };
+  const sender = { isDestroyed: () => false, send: (...args) => {
+    sent.push(args);
+    if (args[0] === 'agent:session-started') {
+      assert.throws(() => handlers.get('agent:delete-project')({}, { projectId: project.id }), /正在运行/);
+    }
+  } };
   const response = await handlers.get('agent:execute')({ sender }, { text: '  做个计划  ', projectId: project.id, workSessionId: workSession.id, capabilities: ['execute'] });
   assert.equal(response.session.status, 'completed');
   assert.deepEqual(sent, [
