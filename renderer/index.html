@@ -11,9 +11,7 @@
   </head>
   <body class="ui-pet">
     <main id="pet-root" aria-label="麻衣桌宠">
-      <section id="speech" class="speech speech--hidden" aria-live="polite">
-        <span id="speech-text">我在这里，陪着你。</span>
-      </section>
+      <span id="speech-text" class="pet-announcement" role="status"></span>
 
       <section id="stage" class="stage" aria-label="拖动麻衣，或者轻点她的头">
         <canvas id="sprite" width="192" height="208"></canvas>
@@ -22,10 +20,7 @@
         <div id="head-glow" class="head-glow" aria-hidden="true">♥</div>
       </section>
 
-      <footer class="status">
-        <span id="state-label">安静陪伴</span>
-      </footer>
-      <div id="hint" class="hint">拖动我 · 摸摸头 · 双击聊天 · 右键菜单</div>
+
     </main>
     <script src="pet-catalog.js"></script>
     <script src="pet-sprites.js"></script>

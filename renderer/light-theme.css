@@ -683,29 +683,3 @@
 .ui-timer footer {
   border-color: var(--ui-line);
 }
-
-/* The pet window stays transparent; only floating UI becomes white. */
-.ui-pet {
-  color: var(--ui-text);
-}
-
-.ui-pet .speech,
-.ui-pet .status,
-.ui-pet .hint {
-  color: var(--ui-text);
-  border-color: var(--ui-line-strong);
-  background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
-}
-
-.ui-pet .speech::after {
-  border-top-color: var(--ui-white);
-}
-
-.ui-pet .status {
-  color: var(--ui-text);
-}
-
-.ui-pet .hint {
-  color: var(--ui-muted);
-}

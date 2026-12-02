@@ -119,9 +119,13 @@ getChatState: async () =>`);
     await run(`(async () => { await revokeChatWorkspaceCapability(); messageInput.value='读取 README.md'; await sendMessage(); })()`);
     await check('workspace selection grants and sends in one interaction',
       `chatWorkspaceStatus.granted && messageInput.value==='' && !document.querySelector('.workspace-capability-request') && !document.getElementById('runtime-privacy-note')`);
-    const pet=new BrowserWindow({width:310,height:390,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
+    const pet=new BrowserWindow({width:260,height:270,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
     await pet.loadFile(path.join(__dirname,'../renderer/index.html'));await wait(500);
     assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*连接模型/);checks.push('first-run pet points to chat and model');
+    assert.equal(await pet.webContents.executeJavaScript(`!document.querySelector('#hint,.status,.speech') &&
+      getComputedStyle(document.getElementById('speech-text')).clipPath === 'inset(50%)' &&
+      document.getElementById('sprite').getBoundingClientRect().bottom <= innerHeight`),true);
+    checks.push('only character stage visible');
     fs.writeFileSync(path.join(output,'first-run-pet.png'),(await pet.webContents.capturePage()).toPNG());
     assert.deepEqual(errors,[]);
     fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({ok:true,syntheticIPC:true,checks,errors},null,2));

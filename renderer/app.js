@@ -1,11 +1,9 @@
 const canvas = document.getElementById('sprite');
 const context = canvas.getContext('2d', { alpha: true });
 const stage = document.getElementById('stage');
-const speech = document.getElementById('speech');
 const speechText = document.getElementById('speech-text');
 const prop = document.getElementById('prop');
 const effectLayer = document.getElementById('effect-layer');
-const stateLabel = document.getElementById('state-label');
 
 const CELL_WIDTH = 192;
 const CELL_HEIGHT = 208;
@@ -217,7 +215,6 @@ let lastFrameAt = 0;
 let stateToken = 0;
 let actionTimer = null;
 let autonomyTimer = null;
-let speechTimer = null;
 let gaze = null;
 let pointerContextPending = false;
 let drag = null;
@@ -243,9 +240,6 @@ async function changeOutfit(id) {
     outfitPlayer.setAsset(asset);
     outfitPlayer.setAction(currentState, performance.now(), true);
     updateProp(STATES[currentState]);
-    const outfit = window.MaiPetCatalog.get(outfitId);
-    if (currentState === 'outfitPrimary') stateLabel.textContent = outfit.primary;
-    if (currentState === 'outfitSecondary') stateLabel.textContent = outfit.secondary;
     if (!animationStarted) { animationStarted = true; requestAnimationFrame(drawFrame); }
   } catch {
     if (request !== outfitRequest) return;
@@ -287,11 +281,8 @@ function updateProp(config) {
   }
 }
 
-function showSpeech(message, duration = 4300) {
-  clearTimeout(speechTimer);
+function showSpeech(message) {
   speechText.textContent = message;
-  speech.classList.remove('speech--hidden');
-  speechTimer = setTimeout(() => speech.classList.add('speech--hidden'), duration);
 }
 
 function setState(name, options = {}) {
@@ -309,14 +300,12 @@ function setState(name, options = {}) {
   outfitPlayer.setAction(name, performance.now(), Boolean(drag) || name === 'land' || name === 'love');
 
   const config = STATES[name];
-  const outfit = window.MaiPetCatalog.get(outfitId);
-  stateLabel.textContent = name === 'outfitPrimary' ? outfit.primary : name === 'outfitSecondary' ? outfit.secondary : config.label;
   updateProp(config);
 
   if (options.dialogue) {
-    showSpeech(options.dialogue, options.speechDuration);
+    showSpeech(options.dialogue);
   } else if (DIALOGUES[name]) {
-    showSpeech(choose(DIALOGUES[name]), options.speechDuration);
+    showSpeech(choose(DIALOGUES[name]));
   }
 
   if (options.duration) {
@@ -405,8 +394,7 @@ function petHead() {
   emitHearts(currentState === 'angry' ? 14 : 10);
   setState('love', {
     duration: 3300,
-    dialogue: currentState === 'angry' ? choose(DIALOGUES.love) : choose(DIALOGUES.head),
-    speechDuration: 3900
+    dialogue: currentState === 'angry' ? choose(DIALOGUES.love) : choose(DIALOGUES.head)
   });
 }
 
@@ -415,8 +403,7 @@ function pokeBody() {
   emitHearts(3);
   setState(Math.random() > 0.45 ? 'jump' : 'wave', {
     duration: 1500,
-    dialogue: choose(DIALOGUES.poke),
-    speechDuration: 3400
+    dialogue: choose(DIALOGUES.poke)
   });
 }
 
@@ -438,8 +425,7 @@ function runAction(action) {
   if (action === 'hello' || action === 'wake') {
     setState('wave', {
       duration: 2600,
-      dialogue: choose(DIALOGUES[action]),
-      speechDuration: 4600
+      dialogue: choose(DIALOGUES[action])
     });
     return;
   }
@@ -475,7 +461,6 @@ stage.addEventListener('pointermove', (event) => {
   const dy = event.screenY - drag.startScreenY;
   if (!drag.moved && Math.hypot(dx, dy) >= 6) {
     drag.moved = true;
-    speech.classList.add('speech--hidden');
   }
 
   if (drag.moved) {
@@ -553,8 +538,7 @@ setInterval(() => {
   const action = choose(['wave', 'study', 'work', 'lazy']);
   setState(action, {
     duration: 5200,
-    dialogue: choose(DIALOGUES.inactive),
-    speechDuration: 6200
+    dialogue: choose(DIALOGUES.inactive)
   });
 }, 15000);
 
@@ -566,7 +550,7 @@ setInterval(async () => {
   try {
     const petContext = await desktopApi.getContext();
     const centerX = petContext.bounds.x + petContext.bounds.width / 2;
-    const centerY = petContext.bounds.y + 195;
+    const centerY = petContext.bounds.y + petContext.bounds.height / 2;
     const dx = petContext.cursor.x - centerX;
     const dy = petContext.cursor.y - centerY;
     const distance = Math.hypot(dx, dy);
@@ -605,7 +589,7 @@ spriteSheet.src = '../assets/spritesheet-original.png';
 desktopApi.getSettings().then((settings) => {
   userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
   if (settings.firstLaunch) {
-    showSpeech('我在这里，学弟。双击我就能打开聊天；第一次使用，先在聊天页连接模型。', 8200);
+    showSpeech('我在这里，学弟。双击我就能打开聊天；第一次使用，先在聊天页连接模型。');
   }
   scheduleAutonomy(settings.firstLaunch ? 13000 : 8000);
 });
@@ -621,8 +605,7 @@ desktopApi.onInvisibleMode((enabled) => {
   showSpeech(
     enabled
       ? '青春期综合征模式……现在，还有谁能看见我呢？'
-      : '欢迎回来。这样就能一直看见我了。',
-    5600
+      : '欢迎回来。这样就能一直看见我了。'
   );
 });
 
@@ -647,8 +630,7 @@ function showAiPayload(payload, proactive = false) {
   }
   setState(action, {
     duration: proactive ? Math.min(durations[action], 4800) : durations[action],
-    dialogue: String(normalized.content || '我在这里。').slice(0, 180),
-    speechDuration: proactive ? 6200 : 7600
+    dialogue: String(normalized.content || '我在这里。').slice(0, 180)
   });
 }
 

@@ -43,7 +43,6 @@ body :is(button, input, textarea, select, option) { font-family: var(--mai-font-
 .ui-wardrobe { font-size: var(--mai-type-body); }
 .ui-wardrobe h1 { font-size: var(--mai-type-title); }
 .ui-wardrobe h2 { font-size: var(--mai-type-section); }
-.ui-pet .hint { font-size: 11.5px; line-height: 1.4; max-width: 100%; text-align: center; text-shadow: none; }
 .ui-chat .appearance-preview__mai i, .ui-chat .settings-panel .endpoint code,
 .ui-chat .overlay :is(.topic-status, .continuity-badge), .ui-chat .overlay small, .ui-chat .overlay .mind-meter b {
   font-size: var(--mai-type-caption);

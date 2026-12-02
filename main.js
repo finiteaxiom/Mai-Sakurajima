@@ -285,8 +285,8 @@ const modelGateway = new ModelGateway({
   getProviderId: () => settings?.model?.provider || PROVIDER_IDS.DEEPSEEK
 });
 
-const WINDOW_WIDTH = 310;
-const WINDOW_HEIGHT = 390;
+const WINDOW_WIDTH = 260;
+const WINDOW_HEIGHT = 270;
 const MEMORY_SCHEMA_VERSION = 16;
 const DEEPSEEK_CONTEXT_WINDOW_TOKENS = 1_000_000;
 const MAX_PROMPT_TOKENS = 900_000;
