@@ -17,6 +17,7 @@
     "diagnostics:session-message-shape-audit": "node scripts/deepseek-real-mai-incremental-smoke.js --message-shape-audit",
     "benchmark:storage": "node test/storage-performance-benchmark-runner.js",
     "test:diagnostics": "node --test test/runtime-diagnostics.test.js && node test/runtime-diagnostics-smoke.js",
+    "test:ui": "node test/ui-redesign-smoke.js",
     "test": "node --test test/*.test.js && node test/migration-smoke-runner.js && node test/restore-protection-smoke-runner.js && node test/p0-chat-flow-smoke-runner.js"
   },
   "build": {

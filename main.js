@@ -4622,7 +4622,9 @@ async function runUiSmoke(outputPath) {
         const before = await api.getChatState();
         const previous = before.messages.filter(item => item.role === 'assistant').map(item => item.content);
         const question = '请用一句中文说你好。';
-        const reply = await api.sendChat({ sessionId: before.activeSessionId, messages: [{ role: 'user', content: question }] });
+        let partial = '';
+        const reply = await api.sendChat({ sessionId: before.activeSessionId, messages: [{ role: 'user', content: question }] }, text => { partial = text; });
+        if (!partial.trim() || partial.includes('"reply"')) throw new Error('Missing visible streamed text');
         if (!reply.content?.trim() || reply.content.includes('"reply"') || reply.content.includes(String.fromCharCode(27)) || reply.content.trim().startsWith('{')) throw new Error('Missing visible reply');
         const saved = await api.getChatState();
         if (!saved.messages.some(item => item.role === 'assistant' && item.content === reply.content)) throw new Error('Reply was not persisted');
@@ -5729,6 +5731,11 @@ function registerIpc() {
         signal: request.controller.signal,
         assertRequestCurrent: request.assertCurrent,
         workspaceContext,
+        onDelta: typeof input?.viewId === 'string' && /^[a-f0-9-]{36}$/i.test(input.viewId)
+          ? (_addition, text) => {
+            request.assertCurrent();
+            if (!event.sender.isDestroyed()) event.sender.send('chat:reply-text', { viewId: input.viewId, text });
+          } : null,
         diagnostic: createLlmDiagnostic('chat_response', 'ChatService.send')
       });
     } catch (error) {

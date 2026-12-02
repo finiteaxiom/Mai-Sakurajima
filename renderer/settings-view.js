@@ -32,12 +32,13 @@
   }
   function clean() {
     dirty = false;
-    hint.textContent = '普通设置需保存；切换分类保留输入。';
+    hint.textContent = '设置已同步。';
   }
   function changed(event) {
     if (!event.target.matches('input, textarea, select')) return;
     dirty = true;
-    hint.textContent = '有未保存的更改；暂存于本窗口，关闭软件后丢弃。';
+    document.getElementById('settings-status').replaceChildren();
+    hint.textContent = '有未保存的更改。';
   }
   buttons.forEach(button => button.addEventListener('click', () => select(button.dataset.settingsSection)));
   overlay.addEventListener('input', changed);

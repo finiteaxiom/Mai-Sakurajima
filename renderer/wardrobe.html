@@ -7,12 +7,13 @@
   <title>Mai · 衣橱与动作</title>
   <link rel="stylesheet" href="mai-design.css">
   <link rel="stylesheet" href="wardrobe.css">
+    <link rel="stylesheet" href="typography.css">
 </head>
-<body>
+<body class="ui-wardrobe">
   <main>
     <header><div><span class="eyebrow">MAI'S WARDROBE</span><h1>今天，穿哪一套？</h1></div><button id="close" aria-label="关闭衣橱">关闭</button></header>
     <section class="preview" aria-label="服装动态预览">
-      <canvas id="preview" width="192" height="208" aria-label="麻衣动作预览"></canvas>
+      <div class="preview-frames"><canvas id="previous-preview" aria-hidden="true" width="192" height="208"></canvas><canvas id="preview" width="192" height="208" aria-label="麻衣动作预览"></canvas></div>
       <div class="preview-description"><span class="eyebrow">正在预览</span><h2 id="outfit-name">原版装扮</h2><p id="outfit-description"></p><span id="current-outfit">正在读取装扮…</span><p class="scale-note">标准尺寸预览 · 保留像素边缘</p></div>
     </section>
     <div id="outfits" class="outfits" role="group" aria-label="选择服装"></div>

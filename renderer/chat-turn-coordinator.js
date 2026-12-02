@@ -223,9 +223,8 @@ function createChatTurnCoordinator(options = {}) {
         return result;
       }
 
-      if (!isTurnCurrent(turn)) return result;
-      removePending(turn);
       if (typeof handlers.onReply === 'function') await handlers.onReply(result, handle);
+      removePending(turn);
       return result;
     } catch (error) {
       const cancelOutcome = await awaitCancelDecision(turn, undefined, error);

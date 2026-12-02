@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="mai-design.css">
     <link rel="stylesheet" href="diagnostics.css">
     <link rel="stylesheet" href="product-layout.css">
+    <link rel="stylesheet" href="typography.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -109,7 +110,6 @@
           <button id="new-action-button" class="agent-new-action-button agent-new-action-button--subtle" type="button">＋ 新任务</button>
           <div class="agent-mode-sidebar__footer">
             <button id="agent-settings-button" class="agent-sidebar-link" type="button">应用设置</button>
-            <small>此工作台不会读取或写入陪伴记忆。</small>
           </div>
         </section>
 
@@ -133,6 +133,7 @@
           </div>
         </section>
         <form id="composer" class="composer">
+          <button id="attach-folder" class="mode-feature mode-feature--chat" type="button" aria-label="添加只读文件夹" title="添加只读文件夹">＋</button>
           <textarea id="message-input" rows="1" maxlength="3000" placeholder="想和麻衣聊些什么？" aria-label="聊天内容"></textarea>
           <button id="send-button" class="send-button" type="submit" aria-label="发送">发送</button>
         </form>
@@ -178,15 +179,15 @@
         </div>
         <div id="work-files-panel" role="tabpanel" aria-labelledby="work-files-tab">
         <section class="action-context__section">
-          <span>Project Workspace</span>
-          <p id="action-workspace-status">未选择；仅可使用安全本地工具。</p>
-          <p id="action-workspace-path" class="workspace-explorer__path" title="">选择后将在这里显示文件结构。</p>
+          <h3 class="workspace-heading">项目文件夹</h3>
+          <p id="action-workspace-status">未选择文件夹；仅可使用安全本地工具。读取或修改文件会先要求单次确认。</p>
+          <p id="action-workspace-path" class="workspace-explorer__path" hidden></p>
           <div class="workspace-explorer__actions">
-            <button id="select-action-workspace" class="button button--secondary" type="button">选择项目 Workspace</button>
+            <button id="select-action-workspace" class="button button--secondary" type="button">选择文件夹</button>
             <button id="refresh-action-workspace" class="button button--secondary" type="button" disabled>刷新</button>
           </div>
           <p id="action-workspace-stale" class="workspace-explorer__stale" hidden>目录可能已发生变化，刷新以查看最新内容。</p>
-          <div id="action-workspace-tree" class="workspace-explorer" role="tree" aria-label="Project Workspace 文件树"></div>
+          <div id="action-workspace-tree" class="workspace-explorer" role="tree" aria-label="项目文件树"></div>
           <p id="action-workspace-empty" class="workspace-explorer__empty">选择 Workspace 后可查看其中的文件和文件夹。</p>
         </section>
         </div>
@@ -307,15 +308,7 @@
     <p class="settings-description">
      外观可即时预览，点击保存后保留。壁纸、头像和衣橱独立操作立即生效。
     </p>
-    <section aria-labelledby="appearance-settings-title" class="appearance-settings">
-     <div class="appearance-settings__heading">
-      <strong id="appearance-settings-title">
-       外观与节奏
-      </strong>
-      <small>
-       调整明暗、文字大小与界面节奏。
-      </small>
-     </div>
+    <section aria-label="阅读外观" class="appearance-settings">
      <label>
       主题
       <select id="appearance-theme">
@@ -331,18 +324,11 @@
       </select>
      </label>
      <label>
-      玻璃层次
-      <select id="appearance-glass">
-       <option value="soft">
-        柔和
-       </option>
-       <option value="balanced">
-        平衡
-       </option>
-       <option value="clear">
-        清晰
-       </option>
-      </select>
+      界面缩放
+      <output id="appearance-scale-value">
+       100%
+      </output>
+      <input id="appearance-scale" max="110" min="90" step="10" type="range" value="100"/>
      </label>
      <label>
       聊天密度
@@ -351,45 +337,17 @@
         紧凑
        </option>
        <option value="comfortable">
-        舒适
+        阅读优先
        </option>
        <option value="relaxed">
         宽松
        </option>
       </select>
      </label>
-     <label>
-      透明度
-      <output id="appearance-transparency-value">
-       72%
-      </output>
-      <input id="appearance-transparency" max="90" min="58" step="1" type="range" value="72"/>
-     </label>
-     <label>
-      界面缩放
-      <output id="appearance-scale-value">
-       100%
-      </output>
-      <input id="appearance-scale" max="110" min="90" step="10" type="range" value="100"/>
-     </label>
-     <label>
-      动效
-      <select id="appearance-motion">
-       <option value="off">
-        关闭
-       </option>
-       <option value="reduced">
-        克制
-       </option>
-       <option value="full">
-        自然
-       </option>
-      </select>
-     </label>
      <section aria-label="外观实时预览" class="appearance-preview" id="appearance-preview">
       <div class="appearance-preview__heading">
        <span>
-        LIVE PREVIEW
+        预览
        </span>
        <strong>
         与麻衣聊一会儿
@@ -417,6 +375,43 @@
        </b>
       </div>
      </section>
+     <details class="appearance-more"><summary>更多外观选项</summary><div>
+     <label>
+      玻璃层次
+      <select id="appearance-glass">
+       <option value="soft">
+        柔和
+       </option>
+       <option value="balanced">
+        平衡
+       </option>
+       <option value="clear">
+        清晰
+       </option>
+      </select>
+     </label>
+     <label>
+      透明度
+      <output id="appearance-transparency-value">
+       72%
+      </output>
+      <input id="appearance-transparency" max="90" min="58" step="1" type="range" value="72"/>
+     </label>
+     <label>
+      动效
+      <select id="appearance-motion">
+       <option value="off">
+        关闭
+       </option>
+       <option value="reduced">
+        克制
+       </option>
+       <option value="full">
+        自然
+       </option>
+      </select>
+     </label>
+     </div></details>
     </section>
     <section aria-labelledby="wallpaper-settings-title" class="wallpaper-settings">
      <div class="wallpaper-settings__heading">
@@ -733,10 +728,9 @@
   <footer class="settings-footer">
    <div>
     <p id="settings-draft-hint">
-     普通设置需保存；切换分类保留输入。
+     设置已同步。
     </p>
-    <div class="settings-status" id="settings-status" role="status">
-    </div>
+    <div class="settings-status" id="settings-status" role="status"></div>
    </div>
    <div class="settings-actions">
     <button class="button button--secondary" id="discard-settings" type="button">
@@ -832,7 +826,6 @@
             <button id="topics-tab" class="shared-life-tab" type="button" role="tab">未完话题</button>
             <button id="maintenance-tab" class="shared-life-tab" type="button" role="tab">数据</button>
           </div>
-          <button id="rebuild-shared-life" class="button button--secondary" type="button">重新整理</button>
         </div>
 
         <section id="timeline-panel" class="shared-life-panel">
@@ -914,6 +907,7 @@
         </section>
 
         <section id="digests-panel" class="shared-life-panel shared-life-panel--hidden">
+          <button id="rebuild-shared-life" class="button button--secondary" type="button">重新整理</button>
           <div id="digests-list" class="hub-list"></div>
           <div id="digests-empty" class="memory-empty">还没有可整理的生活事件。</div>
         </section>

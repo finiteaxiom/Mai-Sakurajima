@@ -78,6 +78,9 @@ if (!process.versions.electron) {
       fs.writeFileSync(path.join(output,`${outfit.id}-actions.png`),Buffer.from(frames.png,'base64'));
       console.log(JSON.stringify({outfit:outfit.id,actions:frames.results,dpr:frames.dpr}));
     }
+    await run(wardrobe, `for (const id of ['winter','school','home']) document.querySelector('[data-outfit="'+id+'"]').click()`);
+    await waitFor(wardrobe, `!document.getElementById('apply').disabled && document.querySelector('[data-outfit="home"]').getAttribute('aria-pressed') === 'true'`);
+    assert.equal(await run(wardrobe, `document.getElementById('outfit-name').textContent === MaiPetCatalog.get('home').name`), true);
     await choose('home'); await waitFor(wardrobe, `!document.getElementById('apply').disabled`);
     await run(wardrobe, `document.getElementById('pause').click()`);
     const beforePauseSwitch=await run(wardrobe, `document.getElementById('preview').toDataURL()`);
@@ -100,6 +103,10 @@ if (!process.versions.electron) {
       await waitFor(pet, `outfitId === '${id}'`);
       assert.equal(JSON.parse(fs.readFileSync(savedFile)).petWardrobe.outfitId, id);
       assert.deepEqual(pet.getBounds(), position, 'outfit must not move/resize pet');
+      if (id === 'school' && !await run(wardrobe, `matchMedia('(prefers-reduced-motion: reduce)').matches`)) {
+        await waitFor(wardrobe, `document.getElementById('action').value === 'outfitPrimary'`);
+        await waitFor(wardrobe, `document.getElementById('action').value === 'idle'`);
+      }
       assert.equal(settings.marker, 'KEEP');
       await run(wardrobe, `document.getElementById('action').value='outfitPrimary';document.getElementById('action').dispatchEvent(new Event('change'))`);
       await new Promise(resolve => setTimeout(resolve, 950));

@@ -36,7 +36,7 @@
   --mai-blur-frame: blur(14px);
   --mai-blur-panel: blur(12px);
   --mai-glass-shadow: 0 8px 28px rgba(40,30,55,.09);
-  --mai-motion-fast: 120ms; --mai-motion-normal: 200ms; --mai-motion-slow: 240ms;
+  --mai-motion-fast: 100ms; --mai-motion-normal: 140ms; --mai-motion-slow: 180ms;
   --mai-ease: cubic-bezier(.2,.8,.2,1);
   --mai-ui-scale: 1; --mai-glass-opacity: 72%;
   --mai-control-height: 42px; --mai-icon-button-size: 36px; --mai-composer-min-height: 72px;
@@ -147,7 +147,7 @@
 .ui-chat .user-avatar-setting img { display: block; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .ui-chat .user-avatar-setting small { display: block; color: var(--mai-text-secondary); font-size: 12px; }
 .ui-chat .send-button, .ui-chat .button--primary, .ui-chat .input-dialog-button--primary, .ui-chat .moment-reply-button { color: var(--mai-on-accent); background: var(--mai-accent); border: 1px solid transparent; box-shadow: none; }
-.ui-chat .send-button:hover, .ui-chat .button--primary:hover, .ui-chat .input-dialog-button--primary:hover { background: var(--mai-accent-hover); }
+.ui-chat .send-button:hover, .ui-chat .button--primary:hover, .ui-chat .input-dialog-button--primary:hover { color: var(--mai-on-accent); background: var(--mai-accent-hover); }
 .ui-chat .send-button { min-width: 58px; height: 42px; border-radius: 16px; font-size: 14px; }
 .ui-chat .privacy-note { color: var(--mai-text-muted); border: 0; background: transparent; padding: 0; font-size: 12px; line-height: 1.4; }
 .ui-chat .runtime-welcome { background: transparent; border: 0; box-shadow: none; padding: 28px 0; }
@@ -203,7 +203,7 @@
 .ui-chat[data-mai-density="compact"] .bubble { line-height: 1.5; padding-block: 8px; }
 .ui-chat[data-mai-density="relaxed"] .messages { gap: 32px; }
 .ui-chat[data-mai-density="relaxed"] .bubble { line-height: 1.85; padding-block: 16px; }
-@keyframes mai-message-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mai-message-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes mai-dialog-enter { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 .ui-chat .appearance-preview { grid-column: 1 / -1; min-height: 164px; padding: 14px; overflow: hidden; color: var(--mai-text-primary); border: 1px solid var(--mai-border); border-radius: var(--mai-radius-large); background: color-mix(in srgb, var(--mai-main-surface) 88%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 26px rgba(0, 0, 0, 0.08); }
 .ui-chat .appearance-preview__heading { display: flex; align-items: baseline; gap: 8px; margin-bottom: 11px; }

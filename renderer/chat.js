@@ -473,24 +473,18 @@ function workspaceIntentFromChat(content) {
 function renderChatWorkspaceCapability() {
   if (!chatWorkspaceCapability) return;
   chatWorkspaceCapability.replaceChildren();
-  if (chatWorkspaceStatus?.granted) {
-    const chip = document.createElement('span');
-    chip.className = 'chat-workspace-capability__chip';
-    chip.textContent = `只读 Workspace：${chatWorkspaceStatus.displayName || '已授权'}（本聊天）`;
-    chatWorkspaceCapability.appendChild(chip);
-  }
-  const select = document.createElement('button');
-  select.type = 'button';
-  select.textContent = chatWorkspaceStatus?.granted ? '切换' : '授权 Workspace 读取';
-  select.addEventListener('click', () => selectChatWorkspaceCapability());
-  chatWorkspaceCapability.appendChild(select);
-  if (chatWorkspaceStatus?.granted) {
-    const revoke = document.createElement('button');
-    revoke.type = 'button';
-    revoke.textContent = '撤销';
-    revoke.addEventListener('click', () => revokeChatWorkspaceCapability());
-    chatWorkspaceCapability.appendChild(revoke);
-  }
+  const attach = document.getElementById('attach-folder');
+  attach.title = chatWorkspaceStatus?.granted ? '更换只读文件夹' : '添加只读文件夹';
+  attach.setAttribute('aria-label', attach.title);
+  if (!chatWorkspaceStatus?.granted) return;
+  const chip = document.createElement('span');
+  chip.className = 'chat-workspace-capability__chip';
+  chip.textContent = `只读 Workspace：${chatWorkspaceStatus.displayName || '已授权'}（本聊天）`;
+  const revoke = document.createElement('button');
+  revoke.type = 'button';
+  revoke.textContent = '撤销';
+  revoke.addEventListener('click', () => revokeChatWorkspaceCapability());
+  chatWorkspaceCapability.append(chip, revoke);
 }
 
 async function refreshChatWorkspaceCapability() {
@@ -1855,7 +1849,8 @@ function renderWorkspaceExplorer() {
   const viewIdentity = workRendererBindings.getExplorerIdentity();
   const configured = Boolean(project?.workspacePath);
   refreshActionWorkspaceButton.disabled = !configured || workspaceExplorerLoading;
-  actionWorkspacePath.textContent = configured ? project.workspacePath : '选择后将在这里显示文件结构。';
+  actionWorkspacePath.hidden = !configured;
+  actionWorkspacePath.textContent = configured ? project.workspacePath : '';
   actionWorkspacePath.title = configured ? project.workspacePath : '';
   actionWorkspaceTree.replaceChildren();
   actionWorkspaceStale.hidden = !configured || !workspaceExplorerMayBeStale;
@@ -1968,9 +1963,7 @@ function renderActionWorkspace() {
   actionContextStatus.textContent = project ? (available ? 'Work 运行时已准备就绪，可处理明确提交的任务。' : (actionRuntimeStatus?.reason || 'Work 运行时尚未启用。')) : '先创建或选择一个 Work Project。';
   actionContextRuntime.textContent = available ? 'Mai Work · DeepSeek 独立工具调用' : '未启用 · Mai 聊天不受影响';
   actionProjectStatus.textContent = project ? workProjectLabel(project) : '尚未选择项目。';
-  actionWorkspaceStatus.textContent = project?.workspacePath
-    ? `已选择：${project.workspacePath}`
-    : '未选择；仅可使用安全本地工具。读取或修改文件会先要求单次确认。';
+  actionWorkspaceStatus.hidden = Boolean(project?.workspacePath);
   renameWorkProjectButton.disabled = !project || isUngroupedWorkProject(project);
   renderWorkspaceExplorer();
   agentEnableButton.hidden = available;
@@ -2163,12 +2156,24 @@ function renderHistory() {
   }
 }
 
+const sessionScroll = new Map();
+let displayedSession = '';
 function projectChatState(state) {
+  const next = String(state?.activeSessionId || '');
+  if (displayedSession && selectedRuntimeMode === 'chat') {
+    sessionScroll.delete(displayedSession);
+    const anchor = visibleHistoryAnchor();
+    sessionScroll.set(displayedSession, { anchor, preserve: true, top: messagesElement.scrollTop, follow: globalThis.window?.maiPresentation?.isFollowing() });
+    if (sessionScroll.size > 64) sessionScroll.delete(sessionScroll.keys().next().value);
+  }
+  const changed = displayedSession && next !== displayedSession;
+  displayedSession = next;
   closeConversationContextMenu();
   chatWorkspaceStatus = { granted: false, operations: [] };
   renderChatWorkspaceCapability();
   runtimeSessions = Array.isArray(state?.sessions) ? state.sessions : [];
-  loadHistory(Array.isArray(state?.messages) ? state.messages : []);
+  loadHistory(Array.isArray(state?.messages) ? state.messages : [], { ...sessionScroll.get(next), targetId: state?.targetMessageId });
+  if (changed) globalThis.window?.maiPresentation?.animateView(messagesElement);
   renderHistory();
   renderCompanionWorkspace();
   refreshChatWorkspaceCapability().catch(() => {
@@ -2223,11 +2228,33 @@ function messageTimestamp(value = Date.now()) {
   };
 }
 
+function visibleHistoryAnchor() {
+  const edge = messagesElement.getBoundingClientRect().top;
+  const rows = messagesElement.querySelectorAll('[data-history-index]');
+  let low = 0, high = rows.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (rows[mid].getBoundingClientRect().bottom <= edge) low = mid + 1;
+    else high = mid;
+  }
+  const row = rows[low];
+  return row && { index: Number(row.dataset.historyIndex), offset: row.getBoundingClientRect().top - edge };
+}
+
+function groupTimestamp(row, time, previous) {
+  if (selectedRuntimeMode !== 'chat' || !time.dateTime || !previous) return;
+  const now = new Date(time.dateTime), before = new Date(previous);
+  if (now.toDateString() !== before.toDateString() || now < before || now - before >= 900000) return;
+  row.classList.add('message--grouped');
+  row.tabIndex = 0;
+  row.title = time.textContent;
+}
+
 function addMessage(role, content, options = {}) {
   if (role === 'assistant' && selectedRuntimeMode === 'chat' && window.MaiStructuredReply) {
     content = window.MaiStructuredReply.visibleHistoryText(content);
   }
-  messagesElement.querySelector('.runtime-welcome')?.remove();
+  if (!options.history) messagesElement.querySelector('.runtime-welcome')?.remove();
   const article = document.createElement('article');
   article.className = `message message--${role}${options.history ? "" : " message--new"}`;
   if (role === 'assistant') {
@@ -2257,8 +2284,10 @@ function addMessage(role, content, options = {}) {
   const operationCards = renderOperationResultCards(options.operationResults);
   if (operationCards) article.append(operationCards);
   article.append(time);
-  messagesElement.appendChild(article);
-  scrollToLatest();
+  if (options.history) article.dataset.historyIndex = String(options.index);
+  groupTimestamp(article, time, options.history ? options.previousAt : messagesElement.lastElementChild?.querySelector('time')?.dateTime);
+  (options.parent || messagesElement).appendChild(article);
+  if (!options.history) scrollToLatest();
   return article;
 }
 
@@ -2339,7 +2368,11 @@ function addPendingMessage() {
     dot.className = 'typing-dot';
     bubble.appendChild(dot);
   }
-  article.appendChild(bubble);
+  const avatar = document.createElement('img');
+  avatar.className = 'message-avatar';
+  avatar.alt = '';
+  avatar.src = avatarPath('mai');
+  article.append(avatar, bubble);
   messagesElement.appendChild(article);
   scrollToLatest();
   return article;
@@ -2451,7 +2484,7 @@ async function sendMessage(options = {}) {
       optimisticUserElement.remove();
       removeOptimisticMessage(turnConversation, optimisticUserMessage);
     },
-    removePending: () => pending.remove()
+    removePending: () => { if (pending.classList.contains('message--pending')) pending.remove(); }
   });
   if (!turn) {
     pending.remove();
@@ -2462,17 +2495,42 @@ async function sendMessage(options = {}) {
     return null;
   }
 
+  let frame = 0;
+  let visibleText = '';
+  function paintStream() {
+    frame = 0;
+    if (!turn.isCurrent() || !pending.isConnected || !pending.classList.contains('message--pending')) return;
+    pending.classList.add('message--streaming');
+    pending.removeAttribute('role');
+    pending.setAttribute('aria-label', '麻衣正在回复');
+    pending.querySelector('.bubble').textContent = visibleText;
+  }
   return chatTurnCoordinator.runTurn(turn, {
     send: () => api.sendChat({
       sessionId: requestSessionId,
       messages: turnConversation,
       workspaceContextId: options.workspaceContextId || ''
+    }, text => {
+      if (!turn.isCurrent() || !pending.isConnected) return;
+      visibleText = text;
+      if (!pending.classList.contains('message--streaming')) paintStream();
+      else if (!frame) frame = requestAnimationFrame(paintStream);
     }),
     onReply: async (result, currentTurn) => {
       if (!currentTurn.isCurrent()
         || activeChatSessionId() !== requestSessionId
         || conversation !== turnConversation) return;
-      addMessage('assistant', result.content, { createdAt: result.createdAt });
+      pending.classList.remove('message--pending', 'message--streaming');
+      pending.removeAttribute('role');
+      pending.removeAttribute('aria-label');
+      pending.querySelector('.bubble').textContent = window.MaiStructuredReply?.visibleHistoryText(result.content) ?? result.content;
+      const timestamp = messageTimestamp(result.createdAt);
+      const time = document.createElement('time');
+      time.className = 'message-time';
+      time.textContent = timestamp.label;
+      if (timestamp.iso) time.dateTime = timestamp.iso;
+      pending.appendChild(time);
+      groupTimestamp(pending, time, pending.previousElementSibling?.querySelector('time')?.dateTime);
       turnConversation.push({ role: 'assistant', content: result.content });
       conversation = turnConversation.slice(-MAX_RENDER_CONTEXT_MESSAGES);
       if (!currentTurn.isCurrent()) return;
@@ -2656,7 +2714,7 @@ async function locateOriginalSource(source = {}) {
     const target = messagesElement.querySelector(`[data-message-id="${CSS.escape(result.targetMessageId)}"]`);
     if (!target) return;
     target.classList.add('message--source-highlight');
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.scrollIntoView({ behavior: document.body.dataset.maiMotion === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant', block: 'center' });
     setTimeout(() => target.classList.remove('message--source-highlight'), 2200);
   }, 80);
 }
@@ -3251,6 +3309,11 @@ function selectSharedLifeTab(tab = 'timeline') {
   ];
   for (const [name, button, panel] of entries) {
     const active = name === tab;
+    button.setAttribute('aria-selected', String(active));
+    button.setAttribute('aria-controls', panel.id);
+    button.tabIndex = active ? 0 : -1;
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', button.id);
     button.classList.toggle('shared-life-tab--active', active);
     panel.classList.toggle('shared-life-panel--hidden', !active);
   }
@@ -3604,7 +3667,7 @@ async function clearAllMemory() {
   }
 }
 
-function loadHistory(history) {
+function loadHistory(history, position) {
   if (!Array.isArray(history) || history.length === 0) {
     showWelcomeMessage();
     return;
@@ -3615,18 +3678,54 @@ function loadHistory(history) {
     .filter((message) => ['user', 'assistant'].includes(message.role) && message.content)
     .map((message) => ({ role: message.role, content: message.content }))
     .slice(-MAX_RENDER_CONTEXT_MESSAGES);
-  for (const message of history) {
-    if (!['user', 'assistant'].includes(message.role) || !message.content) {
-      continue;
-    }
-    addMessage(message.role, message.content, {
-      history: true,
-      proactive: message.proactive === true,
-      createdAt: message.createdAt,
-      messageId: message.id
+  const rows = history.filter(message => ['user', 'assistant'].includes(message.role) && message.content);
+  function draw(index, parent) {
+    const message = rows[index];
+    return addMessage(message.role, message.content, {
+      history: true, proactive: message.proactive === true, createdAt: message.createdAt,
+      messageId: message.id, index, parent, previousAt: rows[index - 1]?.createdAt
     });
   }
-  globalThis.window?.maiPresentation?.endHistory();
+  if (rows.length <= 96) {
+    rows.forEach((_, index) => draw(index));
+    globalThis.window?.maiPresentation?.endHistory(position);
+  } else {
+    const focus = position?.targetId ? rows.findIndex(row => row.id === position.targetId)
+      : position?.follow === false ? position.anchor?.index : -1;
+    let lo = Math.max(0, Math.min(rows.length - 48, focus >= 0 ? focus - 20 : rows.length - 48));
+    let hi = lo + 48;
+    function batch(start, end) {
+      const fragment = document.createDocumentFragment();
+      for (let i = start; i < end; i++) draw(i, fragment);
+      return fragment;
+    }
+    messagesElement.append(batch(lo, hi));
+    const first = messagesElement.firstElementChild;
+    let top = position?.top || 0;
+    if (position?.anchor && position.follow === false) {
+      const row = messagesElement.querySelector('[data-history-index="' + position.anchor.index + '"]');
+      if (row) top = messagesElement.scrollTop + row.getBoundingClientRect().top - messagesElement.getBoundingClientRect().top - position.anchor.offset;
+    }
+    window.maiPresentation?.endHistory({ ...position, top });
+    function fill() {
+      if (!first.isConnected) return;
+      const follow = window.maiPresentation?.isFollowing();
+      const anchor = messagesElement.firstElementChild;
+      const before = anchor.getBoundingClientRect().top;
+      if (lo > 0) {
+        const start = Math.max(0, lo - 24);
+        anchor.before(batch(start, lo));
+        lo = start;
+      } else if (hi < rows.length) {
+        const end = Math.min(rows.length, hi + 24);
+        messagesElement.querySelector('[data-history-index="' + (hi - 1) + '"]').after(batch(hi, end));
+        hi = end;
+      }
+      if (!follow) messagesElement.scrollTop += anchor.getBoundingClientRect().top - before;
+      if (lo > 0 || hi < rows.length) requestAnimationFrame(fill);
+    }
+    requestAnimationFrame(fill);
+  }
   const latestAssistant = history.slice().reverse().find((message) => message.role === 'assistant');
   if (latestAssistant) {
     setMood(latestAssistant);
@@ -3639,6 +3738,7 @@ composer.addEventListener('submit', (event) => {
   else if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
   else sendMessage();
 });
+document.getElementById('attach-folder').addEventListener('click', () => selectChatWorkspaceCapability());
 messageInput.addEventListener('input', resizeInput);
 messageInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -3809,6 +3909,17 @@ previewGirlfriendButton.addEventListener('click', previewGirlfriendMessage);
 clearMemoryButton.addEventListener('click', clearAllMemory);
 rebuildMemoryButton.addEventListener('click', rebuildMemoriesFromHistory);
 rebuildSharedLifeButton.addEventListener('click', rebuildSharedLifeFromHistory);
+timelineTab.parentElement.addEventListener('keydown', event => {
+  const tabs = [...timelineTab.parentElement.querySelectorAll('[role="tab"]')];
+  const current = tabs.indexOf(event.target);
+  const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+  if (current < 0 || (!step && !['Home','End'].includes(event.key))) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + step + tabs.length) % tabs.length;
+  selectSharedLifeTab(tabs[next].id.replace(/-tab$/, ''));
+  tabs[next].focus();
+});
+selectSharedLifeTab();
 timelineTab.addEventListener('click', () => selectSharedLifeTab('timeline'));
 searchTab.addEventListener('click', () => { selectSharedLifeTab('search'); setTimeout(() => continuitySearchInput.focus(), 30); });
 projectsTab.addEventListener('click', () => selectSharedLifeTab('projects'));

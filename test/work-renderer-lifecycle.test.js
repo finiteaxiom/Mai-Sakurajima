@@ -613,7 +613,7 @@ test('a Chat proactive greeting updates Chat memory and metadata while Work is v
       addMessage: (...args) => rendered.push(args),
       MAX_RENDER_CONTEXT_MESSAGES: 30,
       setMood() {}
-    }, 'function loadHistory(history)', '\ncomposer.addEventListener(', 'loadHistory');
+    }, 'function loadHistory(history, position)', '\ncomposer.addEventListener(', 'loadHistory');
     loadHistory(sandbox.conversation);
     assert.ok(rendered.some(([role, content]) => role === 'assistant' && content === 'Work 期间到来的 Chat 问候'));
   } finally {

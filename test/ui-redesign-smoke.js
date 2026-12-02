@@ -107,8 +107,29 @@ if (!process.versions.electron) {
     assert.equal(await run(`document.getElementById('companion-context').contains(document.activeElement)`),true);
     await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await delay();
     assert.equal(await run(`document.activeElement.id`),'companion-inspector-toggle');
+    window.setContentSize(760,680);
+    for (const [theme,uiScale] of [['light',90],['dark',110]]) {
+      await run(`maiAppearance.apply({theme:'${theme}',uiScale:${uiScale}});loadHistory([{role:'assistant',content:'这是一条阅读排版测试消息。'.repeat(60)}])`);
+      const reading=await run(`(()=>{
+        const bubble=document.querySelector('.message--assistant .bubble'), style=getComputedStyle(bubble);
+        return {size:parseFloat(style.fontSize),line:parseFloat(style.lineHeight),width:bubble.getBoundingClientRect().width,overflow:messagesElement.scrollWidth>messagesElement.clientWidth};
+      })()`);
+      assert.ok(Math.abs(reading.size-16*uiScale/100)<.01 && Math.abs(reading.line-reading.size*1.75)<.05);
+      assert.ok(!reading.overflow && reading.width<=36*reading.size+1);
+    }
+    await run("maiAppearance.apply({theme:'light'})");
+    window.setContentSize(1440,900); await delay();
     // Long history uses one batch and never replays entry animations on hydration.
     await run(`loadHistory(Array.from({length:500},(_,i)=>({role:i%2?'assistant':'user',content:'合成历史 '+i+'：保留阅读位置，测试长内容。'.repeat(4)})))`);
+    async function windowLoadedHistory(count) {
+      for (let i = 0; i < 100; i++) {
+        if (await run("messagesElement.querySelectorAll('[data-history-index]').length") === count) return;
+        await delay(50);
+      }
+      throw new Error('Historical messages did not finish rendering');
+    }
+    assert.ok(await run("messagesElement.querySelectorAll('[data-history-index]').length < 500"));
+    await windowLoadedHistory(500);
     assert.equal(await run(`document.querySelectorAll('.message--new').length`),0);
     await run(`messagesElement.scrollTop=240; messagesElement.dispatchEvent(new Event('scroll'));`);
     await run(`addMessage('assistant','阅读期间到达的新消息');`); await delay();
@@ -116,6 +137,20 @@ if (!process.versions.electron) {
     assert.equal(await run(`document.getElementById('scroll-latest').hidden`),false);
     await run(`document.getElementById('scroll-latest').click()`); await delay();
     assert.equal(await run(`document.getElementById('scroll-latest').hidden`),true);
+    await run(`window.testScrollState = {activeSessionId:activeChatSessionId(), sessions:runtimeSessions, messages:conversation.slice()};
+      window.testHistory = Array.from({length:160},(_,i)=>({role:'user',content:'会话位置 '+i}));
+      projectChatState({...testScrollState,messages:testHistory});`);
+    await windowLoadedHistory(160);
+    await run(`messagesElement.scrollTop=320;messagesElement.dispatchEvent(new Event('scroll'));
+      projectChatState({...testScrollState,activeSessionId:'scroll-other',messages:[]});
+      projectChatState({...testScrollState,messages:testHistory});`); await delay();
+    await windowLoadedHistory(160);
+    assert.equal(await run('messagesElement.scrollTop'),320);
+    await run('projectChatState(testScrollState)');
+    await run(`loadHistory(['2026-10-01T10:00:00','2026-10-01T10:02:00','2026-10-01T10:32:00'].map((createdAt,i)=>({role:'assistant',content:'时间分组 '+i,createdAt})))`);
+    assert.equal(await run("messagesElement.querySelectorAll('.message--grouped').length"),1);
+    assert.equal(await run("messagesElement.querySelector('.message--grouped').tabIndex"),0);
+    assert.equal(await run("getComputedStyle(chatWorkspaceCapability).display"),'none');
     // Modal focus, rapid open/close and Escape close exactly one layer.
     await run(`for(let i=0;i<12;i++){document.getElementById('settings-button').click();document.getElementById('close-settings').click()} document.getElementById('settings-button').click()`); await delay();
     assert.equal(await run(`document.getElementById('settings-overlay').contains(document.activeElement)`),true);
@@ -132,6 +167,23 @@ if (!process.versions.electron) {
     await run(`modelSelect.value='fixture:4b';modelSelect.dispatchEvent(new Event('change',{bubbles:true}));window.maiUiTest.failNextLocalRefresh();refreshLocalModels()`);
     assert.equal(await run(`modelSelect.value==='fixture:4b' && modelProviderHint.textContent.includes('Ollama') && !refreshLocalModelsButton.disabled`),true);
     await capture('ollama-settings');
+    const key = keyCode => {
+      for (const type of ['keyDown', 'keyUp']) window.webContents.sendInputEvent({type, keyCode});
+    };
+    for (const [theme,width] of [['light',1180],['dark',760]]) {
+      window.setContentSize(width,820);
+      await run(`maiAppearance.apply({theme:'${theme}'});modelProviderSelect.focus();modelProviderSelect.showPicker()`);
+      await delay();
+      assert.equal(await run(`modelProviderSelect.matches(':open') && [...settingsOverlay.querySelectorAll('select')].every(el=>getComputedStyle(el).appearance==='base-select')`),true);
+      await capture('settings-picker-'+theme);
+      key('Escape'); await delay();
+      assert.equal(await run(`!modelProviderSelect.matches(':open') && settingsOverlay.offsetWidth>0 && modelProviderSelect.value==='local'`),true);
+    }
+    await run(`modelProviderSelect.focus();modelProviderSelect.showPicker()`);
+    key('Home'); key('Enter'); await delay();
+    assert.equal(await run(`modelProviderSelect.value==='deepseek' && !modelProviderSelect.matches(':open')`),true);
+    await run(`maiAppearance.apply({theme:'light'})`);
+    window.setContentSize(1180,820);
     await run(`modelProviderSelect.value='deepseek';modelProviderSelect.dispatchEvent(new Event('change',{bubbles:true}));`);
     assert.equal(await run(`modelSelect.value==='deepseek-v4-flash' && !document.getElementById('cloud-key-field').hidden`),true);
     await run(`window.maiSettingsView.select('companion');customPromptInput.value='保留分类草稿';customPromptInput.dispatchEvent(new Event('input',{bubbles:true}));window.maiSettingsView.select('model');`);
@@ -184,6 +236,29 @@ if (!process.versions.electron) {
     await run(`document.getElementById('close-avatar-picker').click()`); await delay();
     await run(`document.querySelector('[data-mode-tab="agent"]').click()`); await delay(500);
     for (const size of [[900,640],[1180,820],[1440,900]]) { await geometry('work',...size); await capture(`work-${size[0]}`); }
+    for (const width of [900,1440]) {
+      window.setContentSize(width,820); await delay();
+      await run(`maiAppearance.apply({theme:'dark',uiScale:110});if(isWorkInspectorDrawer()) setWorkInspectorOpen(true)`);
+      await delay();
+      assert.equal(await run(`actionWorkspaceStatus.hidden && !actionWorkspacePath.hidden && actionWorkspacePath.textContent===actionWorkspacePath.title`),true);
+      assert.equal(await run(`[...document.querySelectorAll('.workspace-explorer__actions button,.inspector-tabs button')].every(button=>{
+        const range=document.createRange();range.selectNodeContents(button);
+        const lines=range.getClientRects(), box=button.getBoundingClientRect();
+        return lines.length===1 && lines[0].top>=box.top && lines[0].bottom<=box.bottom && lines[0].left>=box.left && lines[0].right<=box.right;
+      })`),true,'Work controls fit on one line at '+width);
+      if(width===1440) await capture('work-folder-typography');
+      await run(`setWorkInspectorOpen(false);maiAppearance.apply({theme:'light'})`);
+    }
+    const newProject = '#new-work-project-button';
+    for (const theme of ['light','dark']) {
+      await run(`window.maiAppearance.apply({theme:'${theme}'})`);
+      const point = await run(`(()=>{const r=document.querySelector('${newProject}').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+      window.webContents.sendInputEvent({type:'mouseMove',...point});
+      await delay();
+      assert.equal(await run(`document.querySelector('${newProject}').matches(':hover')`),true);
+      await checkContrast([newProject]);
+    }
+    await run("window.maiAppearance.apply({theme:'light'})");
     await run(`document.querySelector('[data-workspace-path="README.md"]')?.click()`); await delay();
     // Use the actual entry rendered by the existing Explorer and its existing preview IPC.
     await run(`Array.from(document.querySelectorAll('.workspace-explorer__entry')).find(e=>e.textContent.includes('README.md')).click()`); await delay();
@@ -197,20 +272,63 @@ if (!process.versions.electron) {
     assert.equal(await run(`document.getElementById('work-files-panel').hidden`),true);
     await run(`document.getElementById('work-files-tab').click(); chatConfig.appearance = window.maiAppearance.apply({theme:'dark'})`);
     await capture('work-dark');
+    async function checkConversationMenu(trigger, screenshot) {
+      await run(`document.querySelector('${trigger}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+      await delay();
+      await run("document.activeElement.blur()");
+      const items = ['#conversation-context-rename','#conversation-context-delete'];
+      assert.equal(await run("conversationContextMenu.offsetWidth > 0"),true);
+      window.webContents.sendInputEvent({type:'mouseMove',x:1000,y:50});
+      await delay();
+      await checkContrast(items);
+      if (screenshot) await capture(screenshot);
+      for (const selector of items) {
+        const point = await run(`(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+        window.webContents.sendInputEvent({type:'mouseMove',...point});
+        await delay();
+        assert.equal(await run(`document.querySelector('${selector}').matches(':hover')`),true);
+        await checkContrast([selector]);
+      }
+      await run("conversationContextRename.click()");
+      await delay();
+      assert.equal(await run("document.getElementById('input-dialog-title').offsetWidth > 0"),true);
+      await checkContrast(['#input-dialog-title','#input-dialog-description','.input-dialog-field','#input-dialog-cancel','#input-dialog-submit']);
+      await run("document.getElementById('input-dialog-cancel').click()");
+    }
+    await checkConversationMenu('.agent-session-item--nested','work-dark-conversation-menu');
     await checkContrast(['.agent-session-item--active strong','.agent-session-item--active small','.workspace-explorer__name','#send-button']);
     await run(`document.querySelector('[data-mode-tab="chat"]').click()`); await delay();
     assert.equal(await run(`selectedRuntimeMode`),'chat');
     await capture('chat-dark');
+    await run(`runtimeSessions=[{id:activeChatSessionId(),title:'深色主题测试对话',messageCount:2,updatedAt:new Date().toISOString()}];renderRecentConversations()`);
+    await checkContrast(['.sidebar-collection-item__meta']);
+    await checkConversationMenu('.sidebar-collection-item[data-chat-session-id]');
     await checkContrast(['.message--user .bubble','.message--assistant .bubble','.message-time','#send-button']);
     for (const [button,overlay,close] of [['settings-button','settings-overlay','close-settings'],['memory-button','memory-overlay','close-memory'],['shared-life-button','shared-life-overlay','close-shared-life'],['life-button','life-overlay','close-life'],['moments-button','moments-overlay','close-moments'],['history-button','history-sidebar','close-history']]) {
       await run(`document.getElementById('${button}').click()`); await delay();
       assert.equal(await run(`document.getElementById('${overlay}').contains(document.activeElement)`),true,overlay);
       assert.equal(await run(`document.documentElement.dataset.maiTheme`),'dark');
+      if (overlay === 'life-overlay') {
+        await checkContrast(['#mind-mood','.mind-meter span','#intimacy-value']);
+        assert.equal(await run(`(() => {
+          const el=document.getElementById('refresh-weather'), range=document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length===1 && range.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom;
+        })()`),true,'weather action fits its label');
+      }
       if (overlay === 'moments-overlay') {
+        await checkContrast(['.moment-author time','.moment-comment time','.moment-comment p']);
+        assert.equal(await run("parseFloat(getComputedStyle(document.querySelector('.moment-comment time')).fontSize)>=11.5"),true);
+
         assert.equal(await run(`document.querySelector('.moment-comment--assistant span')?.textContent`),'当然买了，不过要看你什么时候来陪我一起吃。你今晚有空吗？');
         assert.equal(await run(`document.getElementById('moments-list').textContent.includes('"action"')`),false);
       }
       if (overlay === 'shared-life-overlay') {
+        await run("projectsTab.focus();projectsTab.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
+        assert.equal(await run("document.activeElement.id"),'maintenance-tab');
+        assert.equal(await run("maintenanceTab.getAttribute('aria-selected')"),'true');
+        await run("selectSharedLifeTab('projects')");
+        assert.equal(await run("digestsPanel.contains(rebuildSharedLifeButton)"),true);
         for (const selector of ['#timeline-list .hub-item','#people-list .hub-item','#digests-list .hub-item','#projects-list .hub-item','#habits-list .hub-item','#review-list .hub-item','.episode-item','.topic-item']) {
           assert.equal(await run(`document.querySelectorAll(${JSON.stringify(selector)}).length`),1,selector);
         }
@@ -245,6 +363,16 @@ if (!process.versions.electron) {
       await auxiliary.loadFile(path.join(__dirname, `../renderer/${page}.html`)); await delay(600);
       const visible = await auxiliary.webContents.executeJavaScript(`(() => { const el=document.querySelector(${JSON.stringify(selector)}); return !!el && el.getBoundingClientRect().width>0 && document.documentElement.scrollWidth<=innerWidth; })()`);
       assert.equal(visible,true,page);
+      for (const theme of ['light','dark']) {
+        const readable = await auxiliary.webContents.executeJavaScript(`(() => {
+          maiAppearance.apply({theme:'${theme}',uiScale:90});
+          const el=document.querySelector('${page==='timer'?'.footnote':'.card-label'}');
+          return getComputedStyle(el).fontFamily.includes('Microsoft YaHei UI') && parseFloat(getComputedStyle(el).fontSize)>=11.5;
+        })()`);
+        assert.equal(readable,true,page+' captions in '+theme);
+      }
+      await auxiliary.webContents.executeJavaScript("maiAppearance.apply({theme:'light'})");
+
       const file=path.join(output,`${page}.png`); fs.writeFileSync(file,(await auxiliary.webContents.capturePage()).toPNG()); screenshots.push(file);
       auxiliary.destroy();
     }

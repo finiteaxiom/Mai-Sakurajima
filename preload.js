@@ -90,7 +90,14 @@ contextBridge.exposeInMainWorld('maiPet', {
     ipcRenderer.on('agent:event', listener);
     return () => ipcRenderer.removeListener('agent:event', listener);
   },
-  sendChat: (payload) => ipcRenderer.invoke('chat:send', payload),
+  sendChat: async (payload, onText) => {
+    if (typeof onText !== 'function') return ipcRenderer.invoke('chat:send', payload);
+    const viewId = crypto.randomUUID();
+    const listener = (_event, part) => { if (part.viewId === viewId) onText(part.text); };
+    ipcRenderer.on('chat:reply-text', listener);
+    try { return await ipcRenderer.invoke('chat:send', { ...payload, viewId }); }
+    finally { ipcRenderer.removeListener('chat:reply-text', listener); }
+  },
   cancelChatRequest: (sessionId) => ipcRenderer.invoke('chat:cancel-current-request', sessionId),
   getChatHistory: () => ipcRenderer.invoke('chat:get-history'),
   getChatState: () => ipcRenderer.invoke('chat:get-state'),

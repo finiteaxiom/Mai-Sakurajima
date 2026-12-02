@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld('feedbackTest',{
 });
 let failNextConfigSave = false;`);
     source = source.replace('saveChatConfig: async (payload) => {', 'saveChatConfig: async (payload) => { counts.save++; if(saveDelay) await new Promise(r=>setTimeout(r,saveDelay));');
-    source = source.replace('sendChat: async (input) => {', 'sendChat: async (input) => { counts.send++; if(sendDelay) await new Promise((resolve,reject)=>{sendReject=reject;setTimeout(resolve,sendDelay);});');
+    source = source.replace('sendChat: async (input) => {', 'sendChat: async (input, onText) => { counts.send++; setTimeout(()=>onText?.("我在"),80); if(sendDelay) await new Promise((resolve,reject)=>{sendReject=reject;setTimeout(resolve,sendDelay);});');
     source = source.replace('getChatState: async () =>', `
 testChatConnection:async()=>{counts.test++;if(failTest){failTest=false;throw new Error('private-provider-detail');}},
 cancelChatRequest:async()=>{counts.cancel++;await new Promise(r=>setTimeout(r,250));if(cancelMode==='error')throw new Error('private-cancel-detail');if(cancelMode==='no')return {cancelled:false};sendReject?.(new Error('cancelled'));return {cancelled:true};},
@@ -69,15 +69,17 @@ getChatState: async () =>`);
     await check('connection success and welcome refreshed',`settingsStatus.textContent.includes('连接成功') && !document.getElementById('welcome-connect-model')`);
     await run(`closeSettings();feedbackTest.sendDelay(1100);messageInput.value='停止测试';void sendMessage();void sendMessage();`);
     await check('single request with accessible waiting state',`feedbackTest.counts().send===1 && sendButton.textContent==='停止' && document.querySelector('.message--pending').getAttribute('role')==='status'`);
+    await wait(180);
+    await check('first text replaces waiting dots in place', `document.querySelector('.message--streaming .bubble')?.textContent === '我在'`);
     await run(`void cancelChatUiTurn();void cancelChatUiTurn()`);
     await check('cancelling is not completion',`sendButton.disabled && sendButton.textContent==='取消中…' && !notice.textContent.includes('本次回复已停止')`);
     await wait(350);
     await check('confirmed cancellation restores controls',`notice.textContent.includes('本次回复已停止') && !messageInput.disabled && !document.querySelector('.message--pending') && feedbackTest.counts().cancel===1`);
     await capture('cancelled');
-    await run(`feedbackTest.cancelMode('error');feedbackTest.sendDelay(1000);messageInput.value='取消失败';void sendMessage();void cancelChatUiTurn();`);await wait(350);
+    await run(`feedbackTest.cancelMode('error');feedbackTest.sendDelay(1000);messageInput.value='取消失败';void sendMessage();window.testPendingReply=document.querySelector('.message--pending');void cancelChatUiTurn();`);await wait(350);
     await check('cancel failure does not fake completion',`notice.textContent.includes('无法确认停止') && !notice.textContent.includes('private-cancel') && chatTurnCoordinator.getState().busy`);
     await wait(800);
-    await check('original reply can finish after cancel failure',`!chatTurnCoordinator.getState().busy && messagesElement.textContent.includes('我在。')`);
+    await check('original reply can finish after cancel failure',`!chatTurnCoordinator.getState().busy && window.testPendingReply.isConnected && window.testPendingReply.querySelector('.bubble').textContent === '我在。'`);
     await run(`feedbackTest.cancelMode('no');feedbackTest.sendDelay(900);messageInput.value='已结束';void sendMessage();void cancelChatUiTurn();`);await wait(350);
     await check('rejected cancellation refreshes rather than claims stopped',`notice.textContent.includes('已更新对话记录') && !notice.textContent.includes('本次回复已停止')`);
     await wait(650);

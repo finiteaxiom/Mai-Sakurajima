@@ -77,6 +77,10 @@
     if (!document.getElementById('conversation-context-menu').classList.contains('conversation-context-menu--hidden')) return;
     const top = stack.at(-1);
     if (!top) return;
+    if (event.key === 'Escape' && top.element.querySelector('select:open')) {
+      event.stopImmediatePropagation();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopImmediatePropagation(); top.close.click();
     } else if (event.key === 'Tab') {
@@ -95,10 +99,10 @@
     animateView(element) {
       const animations = element.getAnimations();
       const current = animations.length ? getComputedStyle(element) : null;
-      const from = current ? { opacity: current.opacity, transform: current.transform } : { opacity: .4, transform: 'translateY(6px)' };
+      const from = { opacity: current ? current.opacity : .65 };
       animations.forEach(animation => animation.cancel());
       if (document.body.dataset.maiMotion !== 'full' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      element.animate([from, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      element.animate([from, { opacity: 1 }], { duration: 130, easing: 'cubic-bezier(.2,.8,.2,1)' });
     },
     beginHistory() { batch = true; },
     endHistory({ preserve = false, top = 0, follow = true } = {}) {

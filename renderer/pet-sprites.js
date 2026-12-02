@@ -61,8 +61,14 @@
     }
     ctx.restore();
   }
-  function createPlayer(ctx) {
+  function createPlayer(ctx, cacheFrames = false) {
     let asset, state = 'idle', started = 0, transition = null;
+    let lastFrame;
+    function paintFrame(row, frame, mirror = false) {
+      const key = row + ':' + frame + ':' + mirror;
+      if (!cacheFrames || key !== lastFrame) paint(ctx, asset, row, frame, mirror);
+      lastFrame = key;
+    }
     function setAction(next, time = performance.now(), immediate = false) {
       if (next === state && !transition && !immediate) return;
       const old = asset && catalog.action(asset.outfit.id, state);
@@ -71,21 +77,23 @@
       } else { transition = null; state = next; started = time; }
     }
     return {
-      setAsset(next) { asset = next; state = 'idle'; started = performance.now(); transition = null; },
+      setAsset(next) { lastFrame = null; asset = next; state = 'idle'; started = performance.now(); transition = null; },
       setAction,
       draw(time, reduced = false) {
         if (!asset) return;
         if (transition) {
           const index = Math.floor((time - transition.started) / transition.config.interval);
           if (index < transition.config.exit.length && !reduced) {
-            paint(ctx, asset, transition.config.row, transition.config.exit[index]); return;
+            paintFrame(transition.config.row, transition.config.exit[index]);
+            return transition.config.interval - (time - transition.started) % transition.config.interval;
           }
           state = transition.next; started = time; transition = null;
         }
         const config = catalog.action(asset.outfit.id, state);
         const index = reduced ? 0 : Math.max(0, Math.floor((time - started) / config.interval));
         const frame = index < config.frames.length ? config.frames[index] : config.loop[(index - config.frames.length) % config.loop.length];
-        paint(ctx, asset, config.row, frame, config.mirror);
+        paintFrame(config.row, frame, config.mirror);
+        return config.interval - (time - started) % config.interval;
       }
     };
   }

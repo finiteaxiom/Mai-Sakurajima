@@ -1,0 +1,65 @@
+/* All renderer windows share the same Chinese UI face. Code and sprite effects
+   keep their own monospace and symbol faces. Sizes below are CSS pixels. */
+:root {
+  --mai-font-ui: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --mai-type-caption: max(11.5px, calc(12px * var(--mai-ui-scale, 1)));
+  --mai-type-control: calc(13px * var(--mai-ui-scale, 1));
+  --mai-type-body: calc(14px * var(--mai-ui-scale, 1));
+  --mai-type-section: calc(18px * var(--mai-ui-scale, 1));
+  --mai-type-title: calc(21px * var(--mai-ui-scale, 1));
+}
+body, body:is(.ui-chat, .ui-assistant, .ui-timer, .ui-pet),
+body :is(button, input, textarea, select, option) { font-family: var(--mai-font-ui); }
+
+.ui-chat .settings-panel .field small, .ui-chat .settings-panel .toggle-row small,
+.ui-chat .settings-panel .endpoint, .ui-chat .history-sidebar p,
+.ui-chat .overlay :is(.memory-privacy, .mind-note, .mind-mood, .mind-meter, .moments-auto-status),
+.ui-chat .overlay .weather-panel p, .ui-chat .overlay .moment-comment time,
+.ui-chat .overlay .moment-author time, .ui-chat .appearance-preview__heading span {
+  font-size: var(--mai-type-caption);
+  line-height: 1.5;
+}
+.ui-chat .overlay .moment-comment p, .ui-chat .overlay .moment-comment strong,
+.ui-chat .overlay .project-step { font-size: var(--mai-type-control); line-height: 1.55; }
+.ui-chat .overlay .moment-comment p, .ui-chat .overlay .project-step { color: var(--mai-text-primary); }
+.ui-chat .overlay :is(.moment-comment, .moment-author) time,
+.ui-chat .overlay .project-step--done span, .ui-chat .overlay .project-step button { color: var(--mai-text-secondary); }
+.ui-chat .overlay .world-card__now span { color: var(--mai-accent); background: var(--mai-surface-active); }
+.ui-chat .runtime-welcome--chat .runtime-welcome__mark,
+.ui-chat .appearance-preview__mai i, .ui-chat .appearance-preview__composer b { color: var(--mai-on-accent); }
+.ui-chat .appearance-preview__composer { font-size: max(11.5px, calc(12px * var(--appearance-preview-scale, 1))); }
+.ui-chat .continuity-editor { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); }
+.ui-chat .continuity-editor .button { height: auto; min-height: 36px; line-height: 1.4; font-size: var(--mai-type-control); }
+
+.ui-assistant :is(.card-label, .eyebrow, .item-meta),
+.ui-timer :is(.timer-status, .timer-label, .footnote),
+.ui-wardrobe :is(.scale-note, .eyebrow, .outfit small, #status, #current-outfit) {
+  font-size: var(--mai-type-caption);
+  line-height: 1.55;
+}
+.ui-assistant .toggle-row--warning { background: var(--mai-surface-active); color: var(--mai-text-primary); }
+.ui-assistant .toggle-row--warning small { color: var(--mai-text-secondary); }
+.ui-assistant .tab, .ui-timer .presets button, .ui-wardrobe :is(button,select) { font-size: var(--mai-type-control); }
+.ui-wardrobe { font-size: var(--mai-type-body); }
+.ui-wardrobe h1 { font-size: var(--mai-type-title); }
+.ui-wardrobe h2 { font-size: var(--mai-type-section); }
+.ui-pet .hint { font-size: 11.5px; line-height: 1.4; max-width: 100%; text-align: center; text-shadow: none; }
+.ui-chat .appearance-preview__mai i, .ui-chat .settings-panel .endpoint code,
+.ui-chat .overlay :is(.topic-status, .continuity-badge), .ui-chat .overlay small, .ui-chat .overlay .mind-meter b {
+  font-size: var(--mai-type-caption);
+  line-height: 1.5;
+}
+.ui-chat .moment-comments { background: var(--mai-surface); }
+.ui-chat .weather-panel .button { flex: none; width: auto; white-space: nowrap; font-size: var(--mai-type-control); }
+.ui-chat .weather-panel #weather-summary { color: var(--mai-text-primary); }
+.ui-chat .overlay .mind-mood { color: var(--mai-accent); background: var(--mai-surface-active); }
+.ui-chat .overlay .mind-meter { background: transparent; }
+.ui-chat .overlay .mind-meter > div { background: var(--mai-border); }
+.ui-chat .sidebar-collection-item__meta { color: var(--mai-text-secondary); font-size: var(--mai-type-caption); }
+.ui-chat .overlay :is(.continuity-badge, .topic-status) {
+  color: var(--mai-accent);
+  background: var(--mai-surface-active);
+  border-color: var(--mai-border);
+}
+.ui-chat .overlay .continuity-badge--warning { color: var(--mai-danger); background: var(--mai-surface); }
+.ui-chat .overlay .moments-auto-status { color: var(--mai-text-secondary); background: transparent; }
