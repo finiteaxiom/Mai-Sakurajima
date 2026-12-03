@@ -52,7 +52,7 @@ function loadPreloadContract() {
   return { api: exposed, diagnostics, wardrobe, invokes, sends, listeners };
 }
 
-test('preload exposes separate companion Chat and narrow Action contracts', async () => {
+test('preload exposes companion Chat and a read-only archive', async () => {
   const { api, invokes } = loadPreloadContract();
   const payload = { runtimeMode: 'chat', sessionId: 'session-1', messages: [{ role: 'user', content: 'hello' }] };
   await api.sendChat(payload);
@@ -65,14 +65,10 @@ test('preload exposes separate companion Chat and narrow Action contracts', asyn
   await api.clearCustomWallpaper();
   await api.chooseCustomAvatar('mai');
   await api.clearCustomAvatar('user');
-  await api.getActionStatus();
-  await api.configureAction({ enabled: true });
-  await api.executeAction({ text: '做个计划' });
-  await api.previewActionWorkspaceFile({ projectId: 'project-1', path: 'README.md' });
-  await api.getChatWorkspaceCapability({ sessionId: 'session-1' });
-  await api.selectChatWorkspaceCapability({ sessionId: 'session-1' });
-  await api.executeChatWorkspaceCapability({ sessionId: 'session-1', operation: 'read', relativePath: 'README.md' });
-  await api.revokeChatWorkspaceCapability({ sessionId: 'session-1' });
+  await api.getWorkArchive();
+  await api.getWorkArchive('s1');
+  await api.selectChatAttachment({ sessionId: 'session-1' });
+  await api.removeChatAttachment({ sessionId: 'session-1', id: 'one-time' });
   assert.deepEqual(invokes, [
     { channel: 'chat:send', args: [payload] },
     { channel: 'chat:cancel-current-request', args: ['session-1'] },
@@ -84,32 +80,18 @@ test('preload exposes separate companion Chat and narrow Action contracts', asyn
     { channel: 'chat:clear-custom-wallpaper', args: [] },
     { channel: 'chat:choose-custom-avatar', args: ['mai'] },
     { channel: 'chat:clear-custom-avatar', args: ['user'] },
-    { channel: 'agent:get-status', args: [] },
-    { channel: 'agent:configure', args: [{ enabled: true }] },
-    { channel: 'agent:execute', args: [{ text: '做个计划' }] },
-    { channel: 'agent:preview-workspace-file', args: [{ projectId: 'project-1', path: 'README.md' }] },
-    { channel: 'workspace-capability:status', args: [{ sessionId: 'session-1' }] },
-    { channel: 'workspace-capability:select', args: [{ sessionId: 'session-1' }] },
-    { channel: 'workspace-capability:execute', args: [{ sessionId: 'session-1', operation: 'read', relativePath: 'README.md' }] },
-    { channel: 'workspace-capability:revoke', args: [{ sessionId: 'session-1' }] }
+    { channel: 'archive:get-work', args: [undefined] },
+    { channel: 'archive:get-work', args: ['s1'] },
+    { channel: 'chat-attachment:select', args: [{ sessionId: 'session-1' }] },
+    { channel: 'chat-attachment:remove', args: [{ sessionId: 'session-1', id: 'one-time' }] }
   ]);
-  assert.equal(typeof api.cancelAction, 'function');
+  assert.equal(api.cancelAction, undefined);
   assert.equal(api.respondAgentApproval, undefined);
 });
 
-test('preload removes voice APIs while retaining detachable Agent events', () => {
-  const { api, listeners } = loadPreloadContract();
-  const received = [];
-  assert.equal(api.onVoiceStreamDelta, undefined);
-  assert.equal(api.listenVoice, undefined);
-  assert.equal(api.synthesizeLocalVoice, undefined);
-  assert.deepEqual(Object.keys(api).filter(key => /voice/i.test(key)), []);
-  assert.equal(typeof api.onActionSessionStarted, 'function');
-  const detachAgent = api.onAgentEvent((payload) => received.push(['agent', payload]));
-  listeners.get('agent:event')({}, { type: 'TaskStarted', taskId: 'task-1' });
-  assert.deepEqual(received.at(-1), ['agent', { type: 'TaskStarted', taskId: 'task-1' }]);
-  detachAgent();
-  assert.equal(listeners.has('agent:event'), false);
+test('preload omits retired action, project management and voice APIs', () => {
+  const { api } = loadPreloadContract();
+  assert.deepEqual(Object.keys(api).filter(key => /voice|^(?:getAction|executeAction|configureAction|onActionSession|onAgent|selectAction|listAction|previewAction|cancelAction)|WorkProject|WorkSession|WorkData/i.test(key)), []);
 });
 
 test('diagnostic preload exposes fixed operations without filesystem or export path input', async () => {

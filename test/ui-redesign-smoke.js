@@ -150,52 +150,52 @@ if (!process.versions.electron) {
     await run(`loadHistory(['2026-10-01T10:00:00','2026-10-01T10:02:00','2026-10-01T10:32:00'].map((createdAt,i)=>({role:'assistant',content:'时间分组 '+i,createdAt})))`);
     assert.equal(await run("messagesElement.querySelectorAll('.message--grouped').length"),1);
     assert.equal(await run("messagesElement.querySelector('.message--grouped').tabIndex"),0);
-    assert.equal(await run("getComputedStyle(chatWorkspaceCapability).display"),'none');
     // Modal focus, rapid open/close and Escape close exactly one layer.
     await run(`for(let i=0;i<12;i++){document.getElementById('settings-button').click();document.getElementById('close-settings').click()} document.getElementById('settings-button').click()`); await delay();
     assert.equal(await run(`document.getElementById('settings-overlay').contains(document.activeElement)`),true);
     await capture('settings-light');
     // Exercise the real settings bindings with an isolated persistence fixture.
-    for (const section of ['appearance','companion','model','data','diagnostics']) {
+    for (const section of ['appearance','companion','data','diagnostics']) {
       await run(`document.querySelector('[data-settings-section="${section}"]').click()`);
       assert.equal(await run(`document.querySelectorAll('.settings-panel:not([hidden])').length`),1);
       assert.equal(await run(`document.getElementById('settings-panel-${section}').getBoundingClientRect().width>100`),true);
     }
-    await run(`window.maiSettingsView.select('model');modelProviderSelect.value='local';modelProviderSelect.dispatchEvent(new Event('change',{bubbles:true}));`);
+    assert.equal(await run("!!document.querySelector('#personality,#custom-prompt,#model-provider,#api-key,[data-mode-tab]')"),false);
+    await run("maiSettingsView.select('data');document.querySelector('#work-archive summary').click()");
     await delay();
-    assert.equal(await run(`document.getElementById('cloud-key-field').hidden && !refreshLocalModelsButton.hidden && Array.from(modelSelect.options).some(option=>option.value==='fixture:4b')`),true);
-    await run(`modelSelect.value='fixture:4b';modelSelect.dispatchEvent(new Event('change',{bubbles:true}));window.maiUiTest.failNextLocalRefresh();refreshLocalModels()`);
-    assert.equal(await run(`modelSelect.value==='fixture:4b' && modelProviderHint.textContent.includes('Ollama') && !refreshLocalModelsButton.disabled`),true);
-    await capture('ollama-settings');
+    await run("document.querySelector('#work-archive-content details summary').click(); document.querySelector('#work-archive-content details details summary').click()");
+    await delay();
+    assert.match(await run("document.getElementById('work-archive-content').textContent"), /文件操作反馈/);
+    assert.equal(await run("document.querySelectorAll('#work-archive-content button, #work-archive-content a').length"),0);
+    await capture('read-only-archive');
+    await run("maiSettingsView.select('appearance')");
     const key = keyCode => {
       for (const type of ['keyDown', 'keyUp']) window.webContents.sendInputEvent({type, keyCode});
     };
     for (const [theme,width] of [['light',1180],['dark',760]]) {
       window.setContentSize(width,820);
-      await run(`maiAppearance.apply({theme:'${theme}'});modelProviderSelect.focus();modelProviderSelect.showPicker()`);
+      await run(`maiAppearance.apply({theme:'${theme}'});appearanceThemeInput.focus();appearanceThemeInput.showPicker()`);
       await delay();
-      assert.equal(await run(`modelProviderSelect.matches(':open') && [...settingsOverlay.querySelectorAll('select')].every(el=>getComputedStyle(el).appearance==='base-select')`),true);
+      assert.equal(await run(`appearanceThemeInput.matches(':open') && [...settingsOverlay.querySelectorAll('select')].every(el=>getComputedStyle(el).appearance==='base-select')`),true);
       await capture('settings-picker-'+theme);
       key('Escape'); await delay();
-      assert.equal(await run(`!modelProviderSelect.matches(':open') && settingsOverlay.offsetWidth>0 && modelProviderSelect.value==='local'`),true);
+      assert.equal(await run(`!appearanceThemeInput.matches(':open') && settingsOverlay.offsetWidth>0`),true);
     }
-    await run(`modelProviderSelect.focus();modelProviderSelect.showPicker()`);
+    await run(`appearanceThemeInput.focus();appearanceThemeInput.showPicker()`);
     key('Home'); key('Enter'); await delay();
-    assert.equal(await run(`modelProviderSelect.value==='deepseek' && !modelProviderSelect.matches(':open')`),true);
+    assert.equal(await run(`appearanceThemeInput.value==='auto' && !appearanceThemeInput.matches(':open')`),true);
     await run(`maiAppearance.apply({theme:'light'})`);
     window.setContentSize(1180,820);
-    await run(`modelProviderSelect.value='deepseek';modelProviderSelect.dispatchEvent(new Event('change',{bubbles:true}));`);
-    assert.equal(await run(`modelSelect.value==='deepseek-v4-flash' && !document.getElementById('cloud-key-field').hidden`),true);
-    await run(`window.maiSettingsView.select('companion');customPromptInput.value='保留分类草稿';customPromptInput.dispatchEvent(new Event('input',{bubbles:true}));window.maiSettingsView.select('model');`);
-    assert.equal(await run(`customPromptInput.value`),'保留分类草稿');
+    await run(`window.maiSettingsView.select('companion');weatherEnabledInput.click();weatherCityInput.value='横滨';weatherCityInput.dispatchEvent(new Event('input',{bubbles:true}));window.maiSettingsView.select('appearance');`);
+    assert.equal(await run(`weatherCityInput.value`),'横滨');
     await run(`closeSettings();openSettings('companion')`); await delay();
-    assert.equal(await run(`customPromptInput.value`),'保留分类草稿');
+    assert.equal(await run(`weatherCityInput.value`),'横滨');
     await run(`window.maiUiTest.failNextSave();saveSettings()`);
-    assert.equal(await run(`customPromptInput.value`),'保留分类草稿');
+    assert.equal(await run(`weatherCityInput.value`),'横滨');
     assert.equal(await run(`window.maiSettingsView.isDirty() && settingsStatus.classList.contains('settings-status--error')`),true);
     await run(`saveSettings()`);
     assert.equal(await run(`window.maiSettingsView.isDirty()`),false);
-    assert.equal(await run(`window.maiUiTest.savedConfig().customPrompt`),'保留分类草稿');
+    assert.equal(await run(`window.maiUiTest.savedConfig().weatherCity`),'横滨');
     await run(`window.maiSettingsView.select('appearance');appearanceThemeInput.value='dark';appearanceThemeInput.dispatchEvent(new Event('change',{bubbles:true}));closeSettings()`);
     assert.equal(await run(`document.documentElement.dataset.maiTheme`),'auto');
     await run(`openSettings('appearance');document.getElementById('discard-settings').click()`);
@@ -216,9 +216,9 @@ if (!process.versions.electron) {
     assert.equal(await run(`chatApp.classList.contains('small-sidebar-open')`),false);
     assert.equal(await run(`memoryOverlay.contains(document.activeElement)`),true);
     await run(`document.getElementById('close-memory').click()`); window.setContentSize(1180,820); await delay();
-    await run(`closeSettings();chatConfig.configured=false;showWelcomeMessage();document.getElementById('welcome-connect-model').click()`); await delay();
-    assert.equal(await run(`document.getElementById('settings-panel-model').hidden`),false);
-    await capture('first-connection-settings');
+    await run(`closeSettings();chatConfig.configured=false;showWelcomeMessage();document.getElementById('welcome-diagnostics').click()`); await delay();
+    assert.equal(await run(`document.getElementById('settings-panel-diagnostics').hidden`),false);
+    await capture('missing-model-diagnostics');
     await run(`chatConfig.configured=true;closeSettings();loadHistory([]);window.maiUiTest.failNextChat();messageInput.value='发送失败保留的文本';sendMessage()`);
     assert.equal(await run(`messageInput.value`),'发送失败保留的文本');
     assert.equal(await run(`!!document.querySelector('#notice .notice-recover')`),true);
@@ -234,44 +234,7 @@ if (!process.versions.electron) {
     assert.equal(await run(`document.querySelectorAll('.avatar-option').length`),0);
     await capture('avatar-picker');
     await run(`document.getElementById('close-avatar-picker').click()`); await delay();
-    await run(`document.querySelector('[data-mode-tab="agent"]').click()`); await delay(500);
-    for (const size of [[900,640],[1180,820],[1440,900]]) { await geometry('work',...size); await capture(`work-${size[0]}`); }
-    for (const width of [900,1440]) {
-      window.setContentSize(width,820); await delay();
-      await run(`maiAppearance.apply({theme:'dark',uiScale:110});if(isWorkInspectorDrawer()) setWorkInspectorOpen(true)`);
-      await delay();
-      assert.equal(await run(`actionWorkspaceStatus.hidden && !actionWorkspacePath.hidden && actionWorkspacePath.textContent===actionWorkspacePath.title`),true);
-      assert.equal(await run(`[...document.querySelectorAll('.workspace-explorer__actions button,.inspector-tabs button')].every(button=>{
-        const range=document.createRange();range.selectNodeContents(button);
-        const lines=range.getClientRects(), box=button.getBoundingClientRect();
-        return lines.length===1 && lines[0].top>=box.top && lines[0].bottom<=box.bottom && lines[0].left>=box.left && lines[0].right<=box.right;
-      })`),true,'Work controls fit on one line at '+width);
-      if(width===1440) await capture('work-folder-typography');
-      await run(`setWorkInspectorOpen(false);maiAppearance.apply({theme:'light'})`);
-    }
-    const newProject = '#new-work-project-button';
-    for (const theme of ['light','dark']) {
-      await run(`window.maiAppearance.apply({theme:'${theme}'})`);
-      const point = await run(`(()=>{const r=document.querySelector('${newProject}').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
-      window.webContents.sendInputEvent({type:'mouseMove',...point});
-      await delay();
-      assert.equal(await run(`document.querySelector('${newProject}').matches(':hover')`),true);
-      await checkContrast([newProject]);
-    }
-    await run("window.maiAppearance.apply({theme:'light'})");
-    await run(`document.querySelector('[data-workspace-path="README.md"]')?.click()`); await delay();
-    // Use the actual entry rendered by the existing Explorer and its existing preview IPC.
-    await run(`Array.from(document.querySelectorAll('.workspace-explorer__entry')).find(e=>e.textContent.includes('README.md')).click()`); await delay();
-    assert.equal(await run(`document.getElementById('workspace-preview-overlay').hidden`),false);
-    assert.match(await run(`document.getElementById('workspace-preview-content').textContent`), /Local preview\./);
-    assert.ok(await run(`document.querySelectorAll('.work-operation-result').length`) >= 1);
-    await capture('file-preview');
-    await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await delay();
-    assert.equal(await run(`document.getElementById('workspace-preview-overlay').hidden`),true);
-    await run(`document.getElementById('work-details-tab').click()`); await delay();
-    assert.equal(await run(`document.getElementById('work-files-panel').hidden`),true);
-    await run(`document.getElementById('work-files-tab').click(); chatConfig.appearance = window.maiAppearance.apply({theme:'dark'})`);
-    await capture('work-dark');
+    await run("chatConfig.appearance=maiAppearance.apply({theme:'dark'});");
     async function checkConversationMenu(trigger, screenshot) {
       await run(`document.querySelector('${trigger}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
       await delay();
@@ -295,14 +258,6 @@ if (!process.versions.electron) {
       await checkContrast(['#input-dialog-title','#input-dialog-description','.input-dialog-field','#input-dialog-cancel','#input-dialog-submit']);
       await run("document.getElementById('input-dialog-cancel').click()");
     }
-    await run(`document.querySelector('.agent-project-group > button').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
-    assert.equal(await run("conversationContextDeleteLabel.textContent"),'删除项目');
-    await run(`window.oldConfirm=window.confirm; window.confirm=()=>false; conversationContextDelete.click();window.confirm=window.oldConfirm;delete window.oldConfirm`);
-    assert.equal(await run("!!document.querySelector('.agent-project-group > button')"),true);
-    await checkConversationMenu('.agent-session-item--nested','work-dark-conversation-menu');
-    await checkContrast(['.agent-session-item--active strong','.agent-session-item--active small','.workspace-explorer__name','#send-button']);
-    await run(`document.querySelector('[data-mode-tab="chat"]').click()`); await delay();
-    assert.equal(await run(`selectedRuntimeMode`),'chat');
     await capture('chat-dark');
     await run(`runtimeSessions=[{id:activeChatSessionId(),title:'深色主题测试对话',messageCount:2,updatedAt:new Date().toISOString()}];renderRecentConversations()`);
     await checkContrast(['.sidebar-collection-item__meta']);
@@ -383,7 +338,7 @@ if (!process.versions.electron) {
     assert.deepEqual(errors, []);
     const report = { ok:true, userDataIsolated:true, checks, contrast, screenshots, longHistory:500, focusAndRapidToggle:true, reducedMotion:true,
       settingsCategories:true, draftAcrossCategoriesAndReopen:true, saveFailureRetainsDraft:true, savedFixtureVerified:true,
-      appearancePreviewReverted:true, saveFooterVisible:true, narrowNavigation:true, firstConnectionEntry:true, failedChatDraftRecovered:true, errors };
+      appearancePreviewReverted:true, saveFooterVisible:true, narrowNavigation:true, missingModelRecovery:true, failedChatDraftRecovered:true, errors };
     fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
     console.log(JSON.stringify(report));
     window.destroy(); app.exit(0);

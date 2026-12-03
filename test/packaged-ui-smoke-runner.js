@@ -18,9 +18,19 @@ const settingsPath = path.join(userData, 'mai-pet-deepseek-settings.json');
 
 const legacyVoice = { autoReadReplies: false, engine: 'local', customLegacyField: 'preserve-me' };
 fs.mkdirSync(userData, { recursive: true });
-const localModel = process.env.MAI_OLLAMA_SMOKE_MODEL || '';
-fs.writeFileSync(settingsPath, JSON.stringify({ firstLaunch: false, voice: legacyVoice, ...(localModel ? { model: { provider: 'local', localModel }, deepseek: { model: 'deepseek-v4-pro', proactiveGreetingEnabled: false, girlfriendModeEnabled: false, momentsEnabled: false } } : {}) }, null, 2), 'utf8');
+fs.writeFileSync(settingsPath, JSON.stringify({
+  firstLaunch: false, voice: legacyVoice, model: { provider: 'local', localModel: 'previous-model' },
+  deepseek: { proactiveGreetingEnabled: false, girlfriendModeEnabled: false, momentsEnabled: false }
+}, null, 2), 'utf8');
 
+const archivePath = path.join(userData, 'mai-work.json');
+const legacyArchive = JSON.stringify({
+  version: 1, projects: [{ id: 'project-fixture', name: '归档项目', workspacePath: 'Z:/unavailable-workspace' }],
+  sessions: [{ id: 'session-fixture', projectId: 'project-fixture', title: '旧会话', messages: [
+    { role: 'user', content: '以前的提问' }, { role: 'assistant', content: '以前的回答' }
+  ] }]
+});
+fs.writeFileSync(archivePath, legacyArchive);
 function runUiSmoke(output) {
   const appArguments = path.basename(executable).toLowerCase() === 'electron.exe'
     ? [path.resolve(__dirname, '..')]
@@ -37,10 +47,12 @@ function runUiSmoke(output) {
     encoding: 'utf8',
     // The nested Chat, wallpaper and two avatar readiness checks can each
     // legitimately wait for their own bounded asynchronous resource load.
-    timeout: localModel ? 240000 : 60000,
+    timeout: 60000,
     windowsHide: false,
     env: {
       ...process.env,
+      MAI_EXPECTED_USER_DATA_DIR: userData,
+      MAI_WORK_ARCHIVE_SMOKE: '1',
       MAI_UI_SMOKE: '1',
       MAI_UI_SMOKE_OUTPUT: output
     }
@@ -48,13 +60,9 @@ function runUiSmoke(output) {
   if (processResult.error) throw processResult.error;
   const result = fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : null;
   assert.equal(processResult.status, 0, `${processResult.stdout}\n${processResult.stderr}\n${JSON.stringify(result)}`);
+  assert.equal(fs.readFileSync(archivePath, 'utf8'), legacyArchive);
   assert.ok(result, 'UI smoke did not create a result file');
   assert.equal(result.ok, true, result.error || JSON.stringify(result));
-  if (localModel) {
-    const saved = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    assert.equal(saved.model.provider, 'local'); assert.equal(saved.model.localModel, localModel);
-    assert.equal(saved.deepseek.model, 'deepseek-v4-pro');
-  }
   assert.deepEqual(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).voice, legacyVoice, 'legacy voice data must survive save and restart without becoming active');
   if (verifySettingsSaveFailure) {
     assert.deepEqual(result.settingsSaveError, {
@@ -76,16 +84,17 @@ try {
   assert.equal(result.version, '7.1.0');
   assert.equal(result.product, 'Mai desktop companion');
   assert.ok(result.chat.location.length > 0);
+  assert.match(result.chat.providerBadge, /Qwen3\.5-4B/);
   assert.equal(result.chat.hasConversationList, true);
   assert.equal(result.chat.hasMemoryNavigation, true);
   assert.equal(result.chat.hasMomentsNavigation, true);
   assert.equal(result.chat.voiceUiRemoved, true);
   assert.equal(result.chat.voiceCallRemoved, true);
   assert.equal(result.chat.hasCompanionContext, true);
-  assert.equal(result.chat.hasWorkspaceSwitcher, true);
-  assert.equal(result.chat.hasActionWorkspace, true);
-  assert.equal(result.chat.hasProjectTaskGrouping, true);
-  assert.equal(result.chat.hasAgentRuntime, true);
+  assert.equal(result.chat.hasWorkspaceSwitcher, false);
+  assert.equal(result.chat.hasActionWorkspace, false);
+  assert.equal(result.chat.hasProjectTaskGrouping, false);
+  assert.equal(result.chat.hasAgentRuntime, false);
   assert.equal(result.chat.hasAgentLanguage, false);
   assert.equal(result.chat.avatarCount, 0);
   assert.equal(result.chat.hasLocalAvatarControls, true);
@@ -112,41 +121,6 @@ try {
   });
   assert.equal(result.companionInspector.afterScrim, true);
   assert.equal(result.companionInspector.afterEscape, true);
-  assert.equal(result.actionWorkspace.selected, 'agent');
-  assert.equal(result.actionWorkspace.label, 'Work');
-  assert.equal(result.actionWorkspace.sidebarVisible, true);
-  assert.equal(result.actionWorkspace.contextPresent, true);
-  assert.equal(result.actionWorkspace.historySearchHidden, true);
-  assert.equal(result.actionWorkspace.companionHidden, true);
-  assert.equal(result.actionWorkspace.projectTaskGrouping, true);
-  assert.equal(result.actionWorkspace.avatarShared, true);
-  assert.ok(result.actionWorkspace.sidebarWidth >= 200);
-  assert.equal(result.actionWorkspace.sidebarToggleHidden, true);
-  assert.deepEqual(result.workInspector.narrow.closed, {
-    toggleVisible: true,
-    expanded: 'false',
-    contextHidden: 'true',
-    contextPosition: 'fixed',
-    workspaceSelectorCount: 1
-  });
-  assert.deepEqual(result.workInspector.narrow.open, {
-    expanded: 'true',
-    open: true,
-    contextHidden: 'false',
-    scrimHidden: false,
-    scrimClear: true,
-    selectorVisible: true,
-    selectorClickable: true
-  });
-  assert.equal(result.workInspector.narrow.afterScrim, true);
-  assert.equal(result.workInspector.narrow.afterEscape, true);
-  assert.equal(result.workInspector.narrow.afterChatSwitch, true);
-  assert.deepEqual(result.workInspector.wide, {
-    toggleVisible: false,
-    open: false,
-    contextHidden: 'false',
-    contextPosition: 'static'
-  });
   assert.ok(result.chat.viewportWidth >= 1000);
   console.log(JSON.stringify(result));
 } finally {

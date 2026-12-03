@@ -181,8 +181,8 @@
 .ui-chat .work-operation-result--failure strong { color: var(--mai-danger); }
 .ui-chat .chat-app.runtime-mode--agent .agent-runtime-panel { margin: 0 var(--mai-content-gutter) 8px; background: transparent; border: 0; color: var(--mai-text-secondary); }
 .ui-chat .chat-app.runtime-mode--agent .agent-runtime-panel button { color: var(--mai-on-accent); background: var(--mai-accent); }
-.ui-chat .chat-workspace-capability { margin: 8px var(--mai-content-gutter) 0; color: var(--mai-text-secondary); font-size: 12px; }
-.ui-chat .chat-workspace-capability button { min-height: 30px; color: var(--mai-accent); background: transparent; border: 0; }
+.ui-chat .chat-attachment { margin: 8px var(--mai-content-gutter) 0; color: var(--mai-text-secondary); font-size: 12px; }
+.ui-chat .chat-attachment button { min-height: 30px; color: var(--mai-accent); background: transparent; border: 0; }
 .ui-chat .endpoint { color: var(--mai-text-secondary); }
 .ui-chat .endpoint code { color: var(--mai-text-primary); background: var(--mai-interactive-surface); }
 .ui-chat .appearance-settings { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; padding: 16px; background: var(--mai-bg-secondary); border: 1px solid var(--mai-border); border-radius: 16px; }

@@ -5,53 +5,72 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { WorkspaceCapabilityGateway, MAX_CHAT_EXCERPT_CHARS } = require('../workspace-capability-gateway');
+const { ChatAttachmentGateway, MAX_CHARS, MAX_BYTES } = require('../workspace-capability-gateway');
 
-function workspaceFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-chat-workspace-'));
-  fs.writeFileSync(path.join(root, 'README.md'), '# Hello\nThis is untrusted workspace content.');
-  fs.writeFileSync(path.join(root, '.env'), 'API_KEY=secret');
-  fs.writeFileSync(path.join(root, 'credentials.json'), '{"token":"secret"}');
-  fs.writeFileSync(path.join(root, 'image.png'), Buffer.from([0, 1, 2]));
-  fs.writeFileSync(path.join(root, 'large.txt'), 'x'.repeat(MAX_CHAT_EXCERPT_CHARS * 2 + 100));
-  fs.mkdirSync(path.join(root, 'docs'));
-  return root;
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-attach-'));
+  const state = { path: '', sessionId: 'first' };
+  const gateway = new ChatAttachmentGateway({
+    selectFile: () => state.path,
+    assertActiveSession(id) { assert.equal(id, state.sessionId); }
+  });
+  t.after(() => { gateway.clear(); fs.rmSync(root, { recursive: true, force: true }); });
+  return { gateway, state, file(name, content) {
+    state.path = path.join(root, name);
+    fs.writeFileSync(state.path, content);
+  } };
 }
 
-test('Chat Workspace gateway grants a session-bound, revocable read-only scope', async () => {
-  const root = workspaceFixture();
-  try {
-    let now = 1000;
-    const gateway = new WorkspaceCapabilityGateway({ selectDirectory: async () => root, now: () => now, grantTtlMs: 100 });
-    await assert.rejects(gateway.execute('chat-1', { operation: 'list', relativePath: '.' }), { code: 'workspace_grant_required' });
-    const grant = await gateway.selectWorkspace('chat-1');
-    assert.equal(grant.granted, true);
-    assert.equal(grant.displayName, path.basename(root));
-    assert.equal('rootPath' in grant, false);
-    const listing = await gateway.execute('chat-1', { operation: 'list', relativePath: '.' });
-    assert.deepEqual(listing.result.entries.map((entry) => entry.name).sort(), ['README.md', 'credentials.json', 'docs', 'image.png', 'large.txt']);
-    await assert.rejects(gateway.execute('chat-2', { operation: 'read', relativePath: 'README.md' }), { code: 'workspace_grant_required' });
-    gateway.revoke('chat-1');
-    await assert.rejects(gateway.execute('chat-1', { operation: 'list', relativePath: '.' }), { code: 'workspace_grant_required' });
-    await gateway.selectWorkspace('chat-1');
-    now += 101;
-    assert.equal(gateway.getStatus('chat-1').granted, false);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+test('only one bounded snapshot is available to the selecting session', async t => {
+  const { gateway, file, state } = fixture(t);
+  file('长笔记.MD', '正文'.repeat(MAX_CHARS));
+  const attachment = await gateway.select('first');
+  assert.deepEqual(Object.keys(attachment).sort(), ['contentTruncated', 'id', 'name']);
+  assert.equal(attachment.name, '长笔记.MD');
+  assert.equal(attachment.contentTruncated, true);
+  fs.writeFileSync(state.path, '替换后的文件');
+  assert.throws(() => gateway.consume('other', attachment.id));
+  assert.equal(gateway.consume('first', attachment.id).payload.content, require('../context-engine').attachmentExcerpt('正文'.repeat(MAX_CHARS / 2)));
+  assert.throws(() => gateway.consume('first', attachment.id));
 });
 
-test('Chat Workspace gateway preserves Sandbox limits and blocks sensitive or non-text files', async () => {
-  const root = workspaceFixture();
-  try {
-    const gateway = new WorkspaceCapabilityGateway({ selectDirectory: async () => root });
-    await gateway.selectWorkspace('chat-1');
-    await assert.rejects(gateway.execute('chat-1', { operation: 'read', relativePath: '../README.md' }));
-    await assert.rejects(gateway.execute('chat-1', { operation: 'read', relativePath: '.env' }), { code: 'sensitive_file_denied' });
-    await assert.rejects(gateway.execute('chat-1', { operation: 'read', relativePath: 'credentials.json' }), { code: 'sensitive_file_denied' });
-    await assert.rejects(gateway.execute('chat-1', { operation: 'read', relativePath: 'image.png' }), { code: 'unsupported_file' });
-    const read = await gateway.execute('chat-1', { operation: 'read', relativePath: 'large.txt' });
-    assert.equal(read.result.contentTruncated, true);
-    const context = gateway.consumeContext('chat-1', read.contextId);
-    assert.equal(context.payload.content.length, MAX_CHAT_EXCERPT_CHARS);
-    assert.throws(() => gateway.consumeContext('chat-1', read.contextId), { code: 'workspace_context_unavailable' });
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+test('unsafe, missing or canceled selections preserve the existing attachment', async t => {
+  const { gateway, file, state } = fixture(t);
+  file('original.txt', '原文');
+  const original = await gateway.select('first');
+  for (const [name, content] of [
+    ['credentials.md', 'x'], ['notes.json', '{}'], ['notes.txt', Buffer.from([0xff])],
+    ['notes.md', '-----BEGIN PRIVATE KEY-----'], ['binary.md', Buffer.from([0])], ['large.md', Buffer.alloc(MAX_BYTES + 1)]
+  ]) {
+    file(name, content);
+    await assert.rejects(gateway.select('first'));
+  }
+  state.path = '';
+  assert.equal(await gateway.select('first'), null);
+  assert.equal(gateway.consume('first', original.id).payload.content, '原文');
+});
+
+test('replacement and removal invalidate old tokens, including picker results after a switch back', async t => {
+  const { gateway, file, state } = fixture(t);
+  file('first.md', 'first');
+  const first = await gateway.select('first');
+  file('second.txt', 'second');
+  const second = await gateway.select('first');
+  assert.throws(() => gateway.consume('first', first.id));
+  gateway.remove('first', first.id);
+  gateway.remove('first', second.id);
+  assert.throws(() => gateway.consume('first', second.id));
+  let finish;
+  gateway.selectFile = () => new Promise(resolve => { finish = resolve; });
+  const late = gateway.select('first');
+  gateway.clear();
+  finish(state.path);
+  await assert.rejects(late, /失效/);
+});
+
+test('linked files cannot be attached', async t => {
+  const { gateway, file, state } = fixture(t);
+  file('source.txt', 'private');
+  fs.linkSync(state.path, path.join(path.dirname(state.path), 'alias.md'));
+  await assert.rejects(gateway.select('first'), /链接/);
 });

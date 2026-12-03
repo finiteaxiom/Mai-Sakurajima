@@ -22,34 +22,9 @@
         <button id="workspace-sidebar-toggle" class="workspace-chrome-button" type="button" aria-label="收起或展开侧边栏" title="收起或展开侧边栏">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"></rect><path d="M9 4v16"></path></svg>
         </button>
-        <div id="runtime-switcher" class="runtime-switcher">
-          <button id="runtime-switcher-button" class="runtime-switcher-button" type="button" aria-label="切换 Chat 或 Work" aria-haspopup="menu" aria-controls="runtime-switcher-menu" aria-expanded="false">
-            <span id="runtime-current-label">Chat</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9.5 5 5 5-5"></path></svg>
-          </button>
-          <div id="runtime-switcher-menu" class="runtime-switcher-menu" role="menu" hidden>
-            <button class="runtime-option" type="button" role="menuitemradio" aria-checked="true" data-runtime-mode="chat">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 3V5Z"></path></svg>
-              <span class="runtime-option__body"><strong>Chat</strong><small>聊天、陪伴和共同生活</small></span>
-              <span class="runtime-option__check" aria-hidden="true">✓</span>
-            </button>
-            <button class="runtime-option" type="button" role="menuitemradio" aria-checked="false" data-runtime-mode="agent">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"></path><path d="m8 9 2.5 2.5L8 14M13 14h3"></path></svg>
-              <span class="runtime-option__body"><strong>Work</strong><small>独立的工作空间</small></span>
-              <span class="runtime-option__check" aria-hidden="true">✓</span>
-            </button>
-          </div>
-        </div>
-        <div class="workspace-brand"><span id="workspace-location">陪伴与对话</span></div>
-        <nav class="mode-tabs" aria-label="工作模式">
-          <button class="mode-tab" data-mode-tab="chat" type="button" aria-pressed="true">陪伴</button>
-          <button class="mode-tab" data-mode-tab="agent" type="button" aria-pressed="false">工作</button>
-        </nav>
+        <h2 id="active-session-title" class="session-heading">新对话</h2>
         <div class="workspace-topbar__actions">
           <button id="companion-inspector-toggle" class="workspace-chrome-button companion-inspector-toggle" type="button" aria-label="打开陪伴信息面板" title="陪伴信息" aria-controls="companion-context" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M9 4v16M13 9h3M13 13h3"></path></svg>
-          </button>
-          <button id="work-inspector-toggle" class="workspace-chrome-button work-inspector-toggle" type="button" aria-label="打开 Work 信息面板" title="Work 信息与 Workspace" aria-controls="action-context" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M9 4v16M13 9h3M13 13h3"></path></svg>
           </button>
           <button id="workspace-search-button" class="workspace-chrome-button" type="button" aria-label="搜索历史对话" title="搜索与历史">
@@ -98,51 +73,26 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"></path><circle cx="8" cy="7" r="2"></circle><circle cx="16" cy="17" r="2"></circle></svg>
           </button>
         </div>
-        <section id="agent-mode-sidebar" class="agent-mode-sidebar mode-feature mode-feature--agent" aria-labelledby="agent-mode-sidebar-heading">
-          <div class="agent-mode-sidebar__intro">
-            <button id="agent-avatar-button" class="agent-mode-sidebar__mark avatar-trigger" type="button" aria-label="更换 Work 头像" title="更换麻衣头像" aria-haspopup="dialog"><img id="agent-portrait" src="../assets/mai-profile.png" alt=""></button>
-            <div><strong id="agent-mode-sidebar-heading">Work</strong><small>工作记录与陪伴记忆相互独立</small></div>
-          </div>
-          <button id="new-work-project-button" class="agent-new-action-button" type="button">＋ 新建项目</button>
-          <div class="agent-mode-sidebar__heading"><span>项目</span><span><button id="rename-work-project-button" type="button" aria-label="重命名当前项目" title="重命名当前项目">✎</button><button id="refresh-work-data-button" type="button" aria-label="刷新项目与工作记录" title="刷新项目与工作记录">↻</button></span></div>
-          <div id="work-project-list" class="agent-session-list"></div>
-          <p id="work-project-empty" class="agent-session-empty">还没有 Work Project。</p>
-          <button id="new-action-button" class="agent-new-action-button agent-new-action-button--subtle" type="button">＋ 新任务</button>
-          <div class="agent-mode-sidebar__footer">
-            <button id="agent-settings-button" class="agent-sidebar-link" type="button">应用设置</button>
-          </div>
-        </section>
 
       </header>
 
       <section class="conversation-workspace">
-        <header class="conversation-heading">
-          <div><span id="conversation-runtime-eyebrow" class="eyebrow">陪你聊聊</span><h2 id="active-session-title">新对话</h2></div>
-
-        </header>
         <button id="scroll-latest" class="scroll-latest" type="button" hidden>↓ 回到底部</button>
         <section id="messages" class="messages" aria-live="polite">
           <article class="message message--assistant"><div class="bubble">我在。今天发生了什么，想先从哪件事说起？</div></article>
         </section>
         <div id="notice" class="notice notice--hidden" role="status"></div>
-        <section id="agent-runtime-panel" class="agent-runtime-panel" hidden aria-label="Work 模式状态">
-          <p id="agent-runtime-status">Work 可以处理明确交给我的任务。</p>
-          <div class="agent-runtime-panel__actions">
-            <button id="agent-enable-button" type="button">启用 Work</button>
-            <button id="agent-cancel-button" type="button" hidden>取消当前工作</button>
-          </div>
-        </section>
+        <div id="chat-attachment" class="chat-attachment mode-feature mode-feature--chat" aria-live="polite"></div>
         <form id="composer" class="composer">
-          <button id="attach-folder" class="mode-feature mode-feature--chat" type="button" aria-label="添加只读文件夹" title="添加只读文件夹">＋</button>
+          <button id="attach-file" class="mode-feature mode-feature--chat" type="button" aria-label="添加文本附件（.txt 或 .md）" title="添加文本附件（.txt 或 .md）">＋</button>
           <textarea id="message-input" rows="1" maxlength="3000" placeholder="想和麻衣聊些什么？" aria-label="聊天内容"></textarea>
           <button id="send-button" class="send-button" type="submit" aria-label="发送">发送</button>
         </form>
-        <div id="chat-workspace-capability" class="chat-workspace-capability mode-feature mode-feature--chat" aria-live="polite"></div>
       </section>
 
       <aside id="companion-context" class="companion-context mode-feature mode-feature--chat" aria-label="陪伴信息">
         <button id="close-companion-inspector" class="icon-button inspector-close" type="button" aria-label="关闭陪伴信息">×</button>
-        <div class="conversation-heading__meta"><span id="conversation-model-badge">DeepSeek</span><span id="conversation-memory-badge">记忆已开启</span></div>
+        <div class="conversation-heading__meta"><span id="conversation-model-badge">本地 · Qwen3.5-4B</span><span id="conversation-memory-badge">记忆已开启</span></div>
         <section class="companion-presence-card">
           <img src="../assets/mai-profile.png" alt="樱岛麻衣">
           <div><strong>樱岛麻衣</strong><p><span class="presence-dot"></span>一直在这里陪着你</p></div>
@@ -171,57 +121,7 @@
         </section>
         <button id="open-companion-center-button" class="companion-center-button" type="button">打开生活陪伴 <span>↗</span></button>
       </aside>
-      <aside id="action-context" class="action-context mode-feature mode-feature--agent" aria-label="Work 工作区信息">
-        <button id="close-work-inspector" class="icon-button inspector-close" type="button" aria-label="关闭工作信息">×</button>
-        <div class="inspector-tabs" role="tablist" aria-label="工作信息视图">
-          <button id="work-files-tab" role="tab" aria-selected="true" aria-controls="work-files-panel" type="button">文件</button>
-          <button id="work-details-tab" role="tab" aria-selected="false" aria-controls="work-details-panel" tabindex="-1" type="button">运行详情</button>
-        </div>
-        <div id="work-files-panel" role="tabpanel" aria-labelledby="work-files-tab">
-        <section class="action-context__section">
-          <h3 class="workspace-heading">项目文件夹</h3>
-          <p id="action-workspace-status">未选择文件夹；仅可使用安全本地工具。读取或修改文件会先要求单次确认。</p>
-          <p id="action-workspace-path" class="workspace-explorer__path" hidden></p>
-          <div class="workspace-explorer__actions">
-            <button id="select-action-workspace" class="button button--secondary" type="button">选择文件夹</button>
-            <button id="refresh-action-workspace" class="button button--secondary" type="button" disabled>刷新</button>
-          </div>
-          <p id="action-workspace-stale" class="workspace-explorer__stale" hidden>目录可能已发生变化，刷新以查看最新内容。</p>
-          <div id="action-workspace-tree" class="workspace-explorer" role="tree" aria-label="项目文件树"></div>
-          <p id="action-workspace-empty" class="workspace-explorer__empty">选择 Workspace 后可查看其中的文件和文件夹。</p>
-        </section>
-        </div>
-        <div id="work-details-panel" role="tabpanel" aria-labelledby="work-details-tab" hidden>
-        <section class="action-context__section">
-          <span>运行详情</span>
-          <ol id="agent-event-log" class="action-result-steps" aria-label="当前任务事件"></ol>
-          <p id="agent-event-empty">当前没有运行详情。</p>
-        </section>
-        <section class="action-context__hero">
-          <span class="action-context__eyebrow">WORK</span>
-          <h3>独立工作空间</h3>
-          <p id="action-context-status">正在检查 Work 能力…</p>
-        </section>
-        <section class="action-context__section">
-          <span>当前能力</span>
-          <div class="action-context__capabilities"><span>明确任务</span><span>可取消</span><span>独立会话</span></div>
-        </section>
-        <section class="action-context__section">
-          <span>数据边界</span>
-          <p>任务输入、过程和结果不会进入聊天历史、长期记忆或麻衣的 Persona。</p>
-        </section>
-        <section class="action-context__section">
-          <span>运行时</span>
-          <p id="action-context-runtime">未启用</p>
-        </section>
-        <section class="action-context__section">
-          <span>当前项目</span>
-          <p id="action-project-status">尚未选择项目。</p>
-        </section>
-        </div>
-      </aside>
       <div id="companion-inspector-scrim" class="history-scrim companion-inspector-scrim history-scrim--hidden" aria-hidden="true"></div>
-      <div id="work-inspector-scrim" class="history-scrim work-inspector-scrim history-scrim--hidden" aria-hidden="true"></div>
     </main>
     <div id="history-scrim" class="history-scrim history-scrim--hidden"></div>
     <aside id="history-sidebar" class="history-sidebar history-sidebar--closed" aria-label="历史对话">
@@ -289,9 +189,6 @@
    </button>
    <button aria-controls="settings-panel-companion" data-settings-section="companion" id="settings-nav-companion" type="button">
     陪伴偏好
-   </button>
-   <button aria-controls="settings-panel-model" data-settings-section="model" id="settings-nav-model" type="button">
-    模型连接
    </button>
    <button aria-controls="settings-panel-data" data-settings-section="data" id="settings-nav-data" type="button">
     数据与隐私
@@ -467,39 +364,8 @@
      陪伴偏好
     </h3>
     <p class="settings-description">
-     设置回应风格和主动联系的节奏。
+     调整麻衣主动联系你的时间和频率。
     </p>
-    <label class="field">
-     <span>
-      性格
-     </span>
-     <select id="personality">
-      <option value="classic">
-       经典麻衣 · 从容俏皮
-      </option>
-      <option value="gentle">
-       温柔陪伴 · 耐心治愈
-      </option>
-      <option value="playful">
-       活泼爱逗 · 轻松撒娇
-      </option>
-      <option value="focused">
-       专注搭档 · 冷静高效
-      </option>
-      <option value="open">
-       坦率开放 · 亲密自然
-      </option>
-     </select>
-    </label>
-    <label class="field">
-     <span>
-      自定义性格补充
-     </span>
-     <textarea id="custom-prompt" maxlength="1000" placeholder="例如：叫我小明；回答时更简短一些。" rows="3"></textarea>
-     <small>
-      可留空。请勿在这里填写 API Key 或其他敏感信息。
-     </small>
-    </label>
     <label class="field">
      <span>
       天气城市（可选）
@@ -604,74 +470,12 @@
      试女友消息
     </button>
    </section>
-   <section aria-labelledby="settings-nav-model" class="settings-panel" hidden="" id="settings-panel-model">
-    <h3>
-     模型连接
-    </h3>
-    <p class="settings-description">
-     内置模型可离线聊天。Work 使用独立的 DeepSeek 连接，天气等联网功能按各自设置运行。
-    </p>
-    <label class="field" id="cloud-key-field">
-     <span>
-      API Key
-     </span>
-     <input autocomplete="off" id="api-key" maxlength="512" placeholder="sk-…" type="password"/>
-     <small id="key-hint">
-      Key 不会显示在聊天页面中。
-     </small>
-    </label>
-    <label class="field">
-     <span>
-      模型来源
-     </span>
-     <select id="model-provider">
-      <option value="deepseek">
-       DeepSeek 云端 API
-      </option>
-      <option value="embedded">Mai 内置模型（离线）</option>
-      <option value="local">
-       Ollama 本地模型
-      </option>
-     </select>
-     <small id="model-provider-hint">
-      选择普通聊天使用的模型来源。
-     </small>
-    </label>
-    <label class="field">
-     <span>
-      模型
-     </span>
-     <select id="model">
-      <option value="deepseek-v4-flash">
-       DeepSeek V4 Flash（推荐，快速）
-      </option>
-      <option value="deepseek-v4-pro">
-       DeepSeek V4 Pro（能力更强）
-      </option>
-     </select>
-    </label>
-    <div class="endpoint">
-     <span>
-      运行位置
-     </span>
-     <code id="model-endpoint">
-      https://api.deepseek.com/chat/completions
-     </code>
-    </div>
-    <button class="button button--secondary" id="refresh-local-models" type="button" hidden>刷新本机模型</button>
-    <button class="button button--danger" id="clear-key" type="button">
-     清除 Key
-    </button>
-    <button class="button button--secondary" id="test-connection" type="button">
-     测试连接
-    </button>
-   </section>
    <section aria-labelledby="settings-nav-data" class="settings-panel" hidden="" id="settings-panel-data">
     <h3>
      数据与隐私
     </h3>
     <p class="settings-description">
-     管理本机的记忆、资料和备份。云端对话不等于完全离线。
+     聊天和记忆都保存在这台电脑上。
     </p>
     <label class="toggle-row">
      <span>
@@ -692,6 +496,10 @@
       备份、恢复与生活记录
      </button>
     </div>
+    <details id="work-archive" class="work-archive">
+     <summary>历史 Work 记录（只读）</summary>
+     <div id="work-archive-content"></div>
+    </details>
     <p>
      对话与记忆保存在本机。模型、天气等服务只在相应功能中按既有规则请求。
     </p>
@@ -989,7 +797,7 @@
           <div>
             <small>现实天气</small>
             <strong id="weather-summary">未开启</strong>
-            <p id="weather-detail">可以在 DeepSeek 设置中填写城市并开启。</p>
+            <p id="weather-detail">可以在 陪伴偏好中填写城市并开启。</p>
           </div>
           <button id="refresh-weather" class="button button--secondary" type="button">刷新</button>
         </section>
@@ -1068,25 +876,9 @@
       </section>
     </div>
 
-    <div id="workspace-preview-overlay" class="workspace-preview-overlay" hidden>
-      <section class="workspace-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="workspace-preview-name">
-        <div class="workspace-preview__header">
-          <strong id="workspace-preview-name"></strong>
-          <button id="close-workspace-preview" type="button" class="workspace-preview__close" aria-label="关闭文件预览">×</button>
-        </div>
-        <small id="workspace-preview-path"></small>
-        <p id="workspace-preview-status" class="workspace-preview__status"></p>
-        <pre id="workspace-preview-content" class="workspace-preview__content" hidden></pre>
-      </section>
-    </div>
-
-
     <script src="avatar-fallback.js"></script>
     <script src="appearance.js"></script>
     <script src="chat-turn-coordinator.js"></script>
-    <script src="work-renderer-controller.js"></script>
-    <script src="workspace-explorer-controller.js"></script>
-    <script src="work-renderer-bindings.js"></script>
     <script src="settings-view.js"></script>
     <script src="ui-presentation.js"></script>
     <script src="../structured-reply.js"></script>

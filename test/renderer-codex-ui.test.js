@@ -85,63 +85,16 @@ test('wallpaper picker spans both settings columns so its options cannot overflo
   );
 });
 
-test('Chat and Work use an explicit top-level workspace switch with separate surfaces', () => {
+test('Chat has one companion view and exposes historical Work only under settings', () => {
   const html = fs.readFileSync(path.join(renderer, 'chat.html'), 'utf8');
   const script = fs.readFileSync(path.join(renderer, 'chat.js'), 'utf8');
-  const workController = fs.readFileSync(path.join(renderer, 'work-renderer-controller.js'), 'utf8');
-  const workBindings = fs.readFileSync(path.join(renderer, 'work-renderer-bindings.js'), 'utf8');
-  const explorerController = fs.readFileSync(path.join(renderer, 'workspace-explorer-controller.js'), 'utf8');
-  const layoutCss = fs.readFileSync(path.join(renderer, 'workspace-layout.css'), 'utf8');
-
-  assert.doesNotMatch(html, /workspace-context-toggle/);
-  assert.doesNotMatch(script, /workspaceContextToggle|mai-companion-context-collapsed|context-collapsed/);
-  assert.doesNotMatch(layoutCss, /context-collapsed/);
   assert.match(html, /id="companion-context"/);
-  assert.match(html, /id="action-context"/);
-  assert.match(html, /id="runtime-switcher-button"/);
-  assert.match(html, /data-runtime-mode="chat"/);
-  assert.match(html, /data-runtime-mode="agent"/);
-  assert.match(html, /<strong>Chat<\/strong>/);
-  assert.match(html, /<strong>Work<\/strong>/);
-  assert.match(html, /id="work-project-list"/);
-  assert.match(html, /id="new-work-project-button"/);
-  assert.match(html, /id="agent-avatar-button"/);
-  assert.match(script, /runtime-mode--chat/);
-  assert.match(script, /runtime-mode--agent/);
-  assert.match(script, /getWorkData/);
-  assert.match(script, /agentAvatarButton\.addEventListener\('click', \(\) => openAvatarPicker\('mai'\)\)/);
-  assert.match(script, /selectedRuntimeMode === 'agent'/);
-  assert.match(script, /workRendererBindings\.executeAction\(content, selectedPath, identity\)/);
-  assert.match(workController, /async function executeAction\(/);
-  assert.match(workController, /async function renameSession\(/);
-  assert.match(workController, /async function deleteSession\(/);
-  assert.match(workBindings, /createWorkRendererController/);
-  assert.match(script, /openConversationContextMenu\(event, session, 'work'\)/);
-  assert.match(script, /workRendererBindings\.renameSession\(workProjectId, session\.id, values\.title, workIdentity\)/);
-  assert.match(script, /workRendererBindings\.deleteSession\(workProjectId, session\.id, workIdentity\)/);
-  assert.match(script, /renameConversationSession\(session, 'chat'\)/);
-  assert.match(script, /deleteConversationSession\(session, 'chat'\)/);
-  assert.match(html, /id="action-workspace-tree"/);
-  assert.match(html, /id="refresh-action-workspace"/);
-  assert.match(html, /id="workspace-preview-overlay"/);
-  assert.match(html, /id="close-workspace-preview"/);
-  assert.match(explorerController, /api\.listActionWorkspaceDirectory/);
-  assert.match(explorerController, /api\.previewActionWorkspaceFile/);
-  assert.match(script, /function renderWorkspaceExplorer\(\)/);
-  assert.match(script, /function loadWorkspaceDirectory\(/);
-  assert.match(script, /workspaceExplorerSelection/);
-  assert.match(script, /allWorkSessions/);
-  assert.match(script, /agent-project-group__tasks/);
-  assert.match(script, /function isUngroupedWorkProject\(project\)/);
-  assert.match(script, /heading\.textContent = '最近'/);
-  assert.match(script, /function renderOperationResultCards\(/);
-  assert.match(script, /messagesElement\.querySelector\('\.runtime-welcome'\)\?\.remove\(\)/);
-  assert.match(script, /项目已创建。请为它选择一个 Workspace。/);
-  assert.match(script, /请先选择这个项目的 Workspace；选择后即可浏览和读取其中的文件。/);
-  assert.match(script, /session\.title \|\| '新任务'/);
-  assert.match(script, /setRuntimeMode\('chat'\);/);
-  assert.doesNotMatch(script, /localStorage\.getItem\('mai-runtime-mode'\)/);
-  assert.doesNotMatch(script, /api\.sendChat[\s\S]{0,300}executeAction/);
+  assert.match(html, /id="settings-panel-data"[\s\S]*?id="work-archive"/);
+  assert.doesNotMatch(html, /runtime-switcher-button|data-runtime-mode="agent"|new-work-project-button|action-workspace-tree/);
+  assert.doesNotMatch(script, /executeAction|workRendererBindings|renderActionWorkspace/);
+  assert.match(script, /api\.getWorkArchive\(session\.id\)/);
+  assert.match(script, /renameConversationSession\(session\)/);
+  assert.match(script, /deleteConversationSession\(session\)/);
 });
 
 test('Work project and settings controls keep their intended high-contrast states', () => {
@@ -151,29 +104,25 @@ test('Work project and settings controls keep their intended high-contrast state
   assert.match(designCss, /\.endpoint code \{ color: var\(--mai-text-primary\);/);
 });
 
-test('Chat Workspace capability stays a session-bound read-only gateway, not an Agent surface', () => {
+test('Chat explicitly attaches one file and never infers filesystem intent from messages', () => {
   const html = fs.readFileSync(path.join(renderer, 'chat.html'), 'utf8');
   const script = fs.readFileSync(path.join(renderer, 'chat.js'), 'utf8');
   const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
-  assert.match(html, /id="chat-workspace-capability"/);
-  assert.match(script, /function workspaceIntentFromChat/);
-  assert.match(script, /api\.executeChatWorkspaceCapability/);
-  assert.match(script, /workspaceContextId/);
-  assert.doesNotMatch(script, /workspace-capability:|agent:|AgentLoop|ToolRuntime/);
-  assert.match(preload, /workspace-capability:status/);
-  assert.match(preload, /workspace-capability:execute/);
+  assert.match(html, /id="attach-file"/);
+  assert.match(html, /id="chat-attachment"/);
+  assert.match(script, /api\.selectChatAttachment/);
+  assert.match(script, /attachmentId: attachment\?\.id/);
+  assert.doesNotMatch(script, /workspaceIntentFromChat|executeChatWorkspaceCapability/);
+  assert.doesNotMatch(preload, /workspace-capability:/);
+  assert.match(preload, /chat-attachment:select/);
+  assert.match(preload, /chat-attachment:remove/);
 });
 
-test('responsive inspector layout stays view-only and keeps a single Workspace owner', () => {
+test('companion inspector remains accessible after removal of Work navigation', () => {
   const html = fs.readFileSync(path.join(renderer, 'chat.html'), 'utf8');
-  const script = fs.readFileSync(path.join(renderer, 'chat.js'), 'utf8');
-  assert.equal((html.match(/id="action-context"/g) || []).length, 1);
-  assert.equal((html.match(/id="action-workspace-tree"/g) || []).length, 1);
-  assert.match(script, /function setWorkInspectorOpen/);
-  assert.match(script, /function setCompanionInspectorOpen/);
-  assert.match(html, /id="work-files-panel"/);
-  assert.match(html, /id="work-details-panel"/);
-  // Actual size, keyboard/focus and responsive behavior are checked in ui-redesign-smoke.js.
+  assert.match(html, /aria-controls="companion-context"/);
+  assert.match(html, /id="close-companion-inspector"/);
+  assert.doesNotMatch(html, /id="action-context"|id="work-files-panel"|id="work-details-panel"/);
 });
 
 test('Chat exposes two local avatar triggers without a bundled catalog', () => {

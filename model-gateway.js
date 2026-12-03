@@ -10,7 +10,7 @@ class ModelGateway {
     this.registry = options.registry;
     this.getProviderId = typeof options.getProviderId === 'function'
       ? options.getProviderId
-      : () => 'deepseek';
+      : () => 'embedded';
   }
 
   provider(options = {}) {

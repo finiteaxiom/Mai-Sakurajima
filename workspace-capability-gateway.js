@@ -1,220 +1,114 @@
 'use strict';
 
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const { WorkspaceFileService } = require('./agent/workspace-file-service');
-const { isFilesystemRoot, isNetworkOrDevicePath } = require('./agent/workspace-sandbox');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { isNetworkOrDevicePath } = require('./agent/workspace-sandbox');
 
-const CHAT_WORKSPACE_OPERATIONS = Object.freeze(['list', 'read']);
-const CHAT_WORKSPACE_GRANT_TTL_MS = 30 * 60 * 1000;
-const CHAT_WORKSPACE_CONTEXT_TTL_MS = 2 * 60 * 1000;
-const MAX_CHAT_CONTEXT_CHARS = 12 * 1024;
-const MAX_CHAT_EXCERPT_CHARS = 6 * 1024;
+const { attachmentExcerpt } = require('./context-engine');
 
-function capabilityError(code, message) {
-  return Object.assign(new Error(message), { code });
+const MAX_BYTES = 128 * 1024;
+const MAX_CHARS = 12 * 1024;
+const EXPIRED = '附件已失效，请重新选择文件。';
+
+class AttachmentError extends Error {}
+
+function requireSafePath(selected) {
+  if (!path.isAbsolute(selected) || isNetworkOrDevicePath(selected)) throw new AttachmentError('请选择本地文件。');
+  const parts = selected.slice(path.parse(selected).root.length).split(/[\\/]/);
+  if (parts.some(part => /[:\x00-\x1f]|[. ]$/.test(part) || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(part))) {
+    throw new AttachmentError('请选择普通本地文件。');
+  }
+  const name = path.basename(selected);
+  if (!/\.(txt|md)$/i.test(name)) throw new AttachmentError('请选择 .txt 或 .md 文本文件。');
+  if (parts.some(part => /^\.env(?:[._-]|$)|^\.(?:ssh|aws|gnupg)$|(?:^|[._ -])(?:secrets?|credentials?|tokens?|passwords?|passwd|api[._ -]?key|private[._ -]?key|keys?|id_rsa|id_ed25519)(?:[._ -]|$)|(?:密钥|密码|凭据|令牌)/i.test(part))) {
+    throw new AttachmentError('为保护隐私，无法添加密钥、凭据或令牌文件。');
+  }
+  return name;
 }
 
-function safeSessionId(value) {
-  const sessionId = String(value || '').trim();
-  if (!sessionId || sessionId.length > 160) {
-    throw capabilityError('workspace_grant_required', '请先在当前聊天中选择一个 Workspace。');
-  }
-  return sessionId;
+function sameFile(a, b) {
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 }
 
-function publicGrant(grant) {
-  if (!grant) return { granted: false, operations: CHAT_WORKSPACE_OPERATIONS };
-  return {
-    granted: true,
-    workspaceId: grant.workspaceId,
-    displayName: grant.displayName,
-    operations: CHAT_WORKSPACE_OPERATIONS,
-    issuedAt: new Date(grant.issuedAt).toISOString(),
-    expiresAt: new Date(grant.expiresAt).toISOString()
-  };
-}
-
-function isSensitiveWorkspaceFile(relativePath) {
-  const name = path.posix.basename(String(relativePath || '').replace(/\\/g, '/')).toLocaleLowerCase('en-US');
-  return name === '.env'
-    || name.startsWith('.env.')
-    || /\.(?:pem|key|p12|pfx)$/i.test(name)
-    || /^(?:credentials|credential|secret|secrets|token)(?:[._-]|$)/i.test(name);
-}
-
-function boundedFileContext(file) {
-  const content = String(file?.content || '');
-  const contentChars = content.length;
-  if (contentChars <= MAX_CHAT_CONTEXT_CHARS) {
-    return {
-      kind: 'workspace_file',
-      relativePath: String(file?.relativePath || ''),
-      content,
-      contentChars,
-      contentTruncated: false
-    };
-  }
-  return {
-    kind: 'workspace_file',
-    relativePath: String(file?.relativePath || ''),
-    content: content.slice(0, MAX_CHAT_EXCERPT_CHARS),
-    contentChars,
-    contentTruncated: true
-  };
-}
-
-class WorkspaceCapabilityGateway {
-  constructor(options = {}) {
-    if (typeof options.selectDirectory !== 'function') {
-      throw new TypeError('Workspace capability gateway requires selectDirectory().');
+async function readAttachment(selected) {
+  const name = requireSafePath(selected);
+  const canonical = await fs.promises.realpath(selected);
+  const before = await fs.promises.lstat(selected, { bigint: true });
+  if (path.relative(canonical, selected) || !before.isFile() || before.nlink !== 1n) throw new AttachmentError('附件必须是普通本地文件，不能使用链接。');
+  if (before.size > MAX_BYTES) throw new AttachmentError('请选择不超过 128 KiB 的文本文件。');
+  const handle = await fs.promises.open(selected, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+  try {
+    if (!sameFile(before, await handle.stat({ bigint: true }))) throw new AttachmentError(EXPIRED);
+    const buffer = Buffer.alloc(Number(before.size) + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
+      if (!bytesRead) break;
+      length += bytesRead;
     }
-    this.selectDirectory = options.selectDirectory;
-    this.now = typeof options.now === 'function' ? options.now : () => Date.now();
-    this.grantTtlMs = Number.isFinite(options.grantTtlMs) ? options.grantTtlMs : CHAT_WORKSPACE_GRANT_TTL_MS;
-    this.contextTtlMs = Number.isFinite(options.contextTtlMs) ? options.contextTtlMs : CHAT_WORKSPACE_CONTEXT_TTL_MS;
-    this.createWorkspaceFileService = typeof options.createWorkspaceFileService === 'function'
-      ? options.createWorkspaceFileService
-      : (rootPath) => new WorkspaceFileService({ getWorkspacePath: () => rootPath });
-    this.grants = new Map();
-    this.contexts = new Map();
-  }
-
-  clearExpired() {
-    const now = this.now();
-    for (const [sessionId, grant] of this.grants) {
-      if (grant.expiresAt <= now) this.grants.delete(sessionId);
+    if (length !== Number(before.size) || !sameFile(before, await handle.stat({ bigint: true }))
+      || !sameFile(before, await fs.promises.lstat(selected, { bigint: true })) || path.relative(canonical, await fs.promises.realpath(selected))) {
+      throw new AttachmentError(EXPIRED);
     }
-    for (const [contextId, context] of this.contexts) {
-      if (context.expiresAt <= now) this.contexts.delete(contextId);
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length)); }
+    catch { throw new AttachmentError('请选择 UTF-8 编码的纯文本文件。'); }
+    if (/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text)) throw new AttachmentError('附件包含非文本内容。');
+    if (/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/.test(text)) {
+      throw new AttachmentError('附件中含有私钥，无法添加。');
     }
-  }
-
-  getGrant(sessionId) {
-    this.clearExpired();
-    return this.grants.get(safeSessionId(sessionId)) || null;
-  }
-
-  getStatus(sessionId) {
-    return publicGrant(this.getGrant(sessionId));
-  }
-
-  async selectWorkspace(sessionId) {
-    const normalizedSessionId = safeSessionId(sessionId);
-    const selectedPath = await this.selectDirectory();
-    if (!selectedPath) return { ...this.getStatus(normalizedSessionId), canceled: true };
-    if (isNetworkOrDevicePath(selectedPath)) {
-      throw capabilityError('unsafe_workspace_root', '不能选择网络共享或设备路径作为 Chat Workspace。');
-    }
-    const rootPath = await fs.promises.realpath(selectedPath);
-    if (isFilesystemRoot(rootPath) || isNetworkOrDevicePath(rootPath)) {
-      throw capabilityError('unsafe_workspace_root', '不能把整个磁盘设为 Chat Workspace，请选择具体文件夹。');
-    }
-    const stat = await fs.promises.stat(rootPath);
-    if (!stat.isDirectory()) throw capabilityError('workspace_unavailable', 'Chat Workspace 必须是一个可访问的文件夹。');
-    const issuedAt = this.now();
-    const grant = {
-      sessionId: normalizedSessionId,
-      workspaceId: crypto.randomUUID(),
-      rootPath,
-      displayName: path.basename(rootPath) || 'Workspace',
-      issuedAt,
-      expiresAt: issuedAt + this.grantTtlMs
-    };
-    this.grants.set(normalizedSessionId, grant);
-    for (const [contextId, context] of this.contexts) {
-      if (context.sessionId === normalizedSessionId) this.contexts.delete(contextId);
-    }
-    return publicGrant(grant);
-  }
-
-  revoke(sessionId) {
-    const normalizedSessionId = safeSessionId(sessionId);
-    this.grants.delete(normalizedSessionId);
-    for (const [contextId, context] of this.contexts) {
-      if (context.sessionId === normalizedSessionId) this.contexts.delete(contextId);
-    }
-    return { granted: false, revoked: true, operations: CHAT_WORKSPACE_OPERATIONS };
-  }
-
-  requireGrant(sessionId) {
-    const grant = this.getGrant(sessionId);
-    if (!grant) throw capabilityError('workspace_grant_required', '请先授权当前聊天读取一个 Workspace。');
-    return grant;
-  }
-
-  async execute(sessionId, input = {}) {
-    const grant = this.requireGrant(sessionId);
-    const operation = String(input.operation || '').trim();
-    const relativePath = String(input.relativePath === undefined ? '.' : input.relativePath).trim() || '.';
-    if (!CHAT_WORKSPACE_OPERATIONS.includes(operation)) {
-      throw capabilityError('workspace_operation_denied', 'Chat 只允许列出目录或读取单个文本文件。');
-    }
-    const files = this.createWorkspaceFileService(grant.rootPath);
-    let payload;
-    if (operation === 'list') {
-      const listing = await files.listDirectory(relativePath);
-      payload = {
-        kind: 'workspace_directory',
-        relativePath: listing.relativePath,
-        entries: listing.entries.map((entry) => ({
-          name: entry.name,
-          relativePath: entry.relativePath,
-          type: entry.type,
-          extension: entry.extension,
-          size: entry.size,
-          readable: entry.readable
-        })),
-        truncated: listing.truncated === true
-      };
-    } else {
-      if (isSensitiveWorkspaceFile(relativePath)) {
-        throw capabilityError('sensitive_file_denied', '为保护隐私，Chat 不会读取 .env、密钥、凭据或令牌类文件。');
-      }
-      payload = boundedFileContext(await files.readPreview(relativePath));
-    }
-    const contextId = crypto.randomUUID();
-    this.contexts.set(contextId, {
-      contextId,
-      sessionId: grant.sessionId,
-      workspaceId: grant.workspaceId,
-      operation,
-      payload,
-      expiresAt: this.now() + this.contextTtlMs
-    });
-    return {
-      contextId,
-      operation,
-      workspace: publicGrant(grant),
-      result: operation === 'list'
-        ? { relativePath: payload.relativePath, entries: payload.entries, truncated: payload.truncated }
-        : { relativePath: payload.relativePath, contentChars: payload.contentChars, contentTruncated: payload.contentTruncated }
-    };
-  }
-
-  consumeContext(sessionId, contextId) {
-    this.clearExpired();
-    const normalizedSessionId = safeSessionId(sessionId);
-    const id = String(contextId || '').trim();
-    const context = this.contexts.get(id);
-    if (!context || context.sessionId !== normalizedSessionId) {
-      throw capabilityError('workspace_context_unavailable', '这次 Workspace 上下文已失效，请重新请求读取。');
-    }
-    this.contexts.delete(id);
-    return {
-      workspaceId: context.workspaceId,
-      operation: context.operation,
-      payload: context.payload
-    };
+    const content = attachmentExcerpt(text.slice(0, MAX_CHARS));
+    return { kind: 'workspace_file', relativePath: name, content, contentTruncated: content !== text, contentChars: text.length };
+  } finally {
+    await handle.close();
   }
 }
 
-module.exports = {
-  CHAT_WORKSPACE_OPERATIONS,
-  CHAT_WORKSPACE_GRANT_TTL_MS,
-  MAX_CHAT_CONTEXT_CHARS,
-  MAX_CHAT_EXCERPT_CHARS,
-  WorkspaceCapabilityGateway,
-  isSensitiveWorkspaceFile
-};
+class ChatAttachmentGateway {
+  constructor({ selectFile, assertActiveSession }) {
+    this.selectFile = selectFile;
+    this.assertActiveSession = assertActiveSession;
+    this.generation = 0;
+    this.pending = null;
+  }
+
+  clear() {
+    this.generation += 1;
+    this.pending = null;
+    clearTimeout(this.expiryTimer);
+  }
+
+  async select(sessionId) {
+    this.assertActiveSession(sessionId);
+    const generation = ++this.generation;
+    const selected = await this.selectFile();
+    this.assertActiveSession(sessionId);
+    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+    if (!selected) return null;
+    const payload = await readAttachment(selected);
+    this.assertActiveSession(sessionId);
+    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+    this.clear();
+    const id = crypto.randomUUID();
+    this.pending = { sessionId, id, payload };
+    this.expiryTimer = setTimeout(() => this.clear(), 30 * 60 * 1000);
+    this.expiryTimer.unref();
+    return { id, name: payload.relativePath, contentTruncated: payload.contentTruncated };
+  }
+
+  remove(sessionId, id) {
+    this.assertActiveSession(sessionId);
+    if (this.pending?.sessionId === sessionId && this.pending.id === id) this.clear();
+  }
+
+  consume(sessionId, id) {
+    this.assertActiveSession(sessionId);
+    const attachment = this.pending;
+    if (!attachment || attachment.sessionId !== sessionId || attachment.id !== id) throw new AttachmentError(EXPIRED);
+    this.clear();
+    return { operation: 'read', payload: attachment.payload };
+  }
+}
+
+module.exports = { ChatAttachmentGateway, AttachmentError, MAX_CHARS, MAX_BYTES };

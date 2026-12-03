@@ -17,14 +17,6 @@ const workspaceSidebarToggle = document.getElementById('workspace-sidebar-toggle
 const workspaceSearchButton = document.getElementById('workspace-search-button');
 const companionInspectorToggle = document.getElementById('companion-inspector-toggle');
 const companionInspectorScrim = document.getElementById('companion-inspector-scrim');
-const workInspectorToggle = document.getElementById('work-inspector-toggle');
-const workInspectorScrim = document.getElementById('work-inspector-scrim');
-const runtimeSwitcher = document.getElementById('runtime-switcher');
-const runtimeSwitcherButton = document.getElementById('runtime-switcher-button');
-const runtimeSwitcherMenu = document.getElementById('runtime-switcher-menu');
-const runtimeCurrentLabel = document.getElementById('runtime-current-label');
-const runtimeOptions = Array.from(document.querySelectorAll('.runtime-option[data-runtime-mode]'));
-const workspaceLocation = document.getElementById('workspace-location');
 const chatApp = document.querySelector('.chat-app');
 const wallpaperLayer = document.getElementById('wallpaper-layer');
 const wallpaperGrid = document.getElementById('wallpaper-grid');
@@ -32,10 +24,8 @@ const wallpaperSelectionLabel = document.getElementById('wallpaper-selection-lab
 const chooseCustomWallpaperButton = document.getElementById('choose-custom-wallpaper');
 const clearCustomWallpaperButton = document.getElementById('clear-custom-wallpaper');
 let wallpaperLoadGeneration = 0;
-let workInspectorOpen = false;
 let companionInspectorOpen = false;
 const maiAvatarButton = document.getElementById('mai-avatar-button');
-const agentAvatarButton = document.getElementById('agent-avatar-button');
 const userAvatarButton = document.getElementById('user-avatar-button');
 const userAvatar = document.getElementById('user-avatar');
 const avatarPickerOverlay = document.getElementById('avatar-picker-overlay');
@@ -46,40 +36,10 @@ const chooseCustomAvatarButton = document.getElementById('choose-custom-avatar')
 const clearCustomAvatarButton = document.getElementById('clear-custom-avatar');
 const closeAvatarPickerButton = document.getElementById('close-avatar-picker');
 const activeSessionTitle = document.getElementById('active-session-title');
-const conversationRuntimeEyebrow = document.getElementById('conversation-runtime-eyebrow');
 const conversationModelBadge = document.getElementById('conversation-model-badge');
 const conversationMemoryBadge = document.getElementById('conversation-memory-badge');
-const chatWorkspaceCapability = document.getElementById('chat-workspace-capability');
-const agentRuntimePanel = document.getElementById('agent-runtime-panel');
-const agentRuntimeStatus = document.getElementById('agent-runtime-status');
-const agentEnableButton = document.getElementById('agent-enable-button');
-const agentCancelButton = document.getElementById('agent-cancel-button');
-const agentEventLog = document.getElementById('agent-event-log');
-const agentEventEmpty = document.getElementById('agent-event-empty');
-const newActionButton = document.getElementById('new-action-button');
-const newWorkProjectButton = document.getElementById('new-work-project-button');
-const renameWorkProjectButton = document.getElementById('rename-work-project-button');
-const workProjectList = document.getElementById('work-project-list');
-const workProjectEmpty = document.getElementById('work-project-empty');
-const refreshWorkDataButton = document.getElementById('refresh-work-data-button');
-const agentSettingsButton = document.getElementById('agent-settings-button');
-const actionContextStatus = document.getElementById('action-context-status');
-const actionContextRuntime = document.getElementById('action-context-runtime');
-const actionProjectStatus = document.getElementById('action-project-status');
-const actionWorkspaceStatus = document.getElementById('action-workspace-status');
-const actionWorkspacePath = document.getElementById('action-workspace-path');
-const selectActionWorkspaceButton = document.getElementById('select-action-workspace');
-const refreshActionWorkspaceButton = document.getElementById('refresh-action-workspace');
-const actionWorkspaceTree = document.getElementById('action-workspace-tree');
-const actionWorkspaceEmpty = document.getElementById('action-workspace-empty');
-const actionWorkspaceStale = document.getElementById('action-workspace-stale');
-const workspacePreviewOverlay = document.getElementById('workspace-preview-overlay');
-const workspacePreviewName = document.getElementById('workspace-preview-name');
-const workspacePreviewPath = document.getElementById('workspace-preview-path');
-const workspacePreviewStatus = document.getElementById('workspace-preview-status');
-const workspacePreviewContent = document.getElementById('workspace-preview-content');
-const closeWorkspacePreviewButton = document.getElementById('close-workspace-preview');
-const actionContext = document.getElementById('action-context');
+const attachmentChip = document.getElementById('chat-attachment');
+const attachFileButton = document.getElementById('attach-file');
 const companionContext = document.getElementById('companion-context');
 const companionPlanList = document.getElementById('companion-plan-list');
 const companionPlanEmpty = document.getElementById('companion-plan-empty');
@@ -118,17 +78,6 @@ const doneSharedLifeButton = document.getElementById('done-shared-life');
 const closeLifeButton = document.getElementById('close-life');
 const doneLifeButton = document.getElementById('done-life');
 const closeMomentsButton = document.getElementById('close-moments');
-const apiKeyInput = document.getElementById('api-key');
-const keyHint = document.getElementById('key-hint');
-const modelProviderSelect = document.getElementById('model-provider');
-const modelProviderHint = document.getElementById('model-provider-hint');
-const modelSelect = document.getElementById('model');
-const refreshLocalModelsButton = document.getElementById('refresh-local-models');
-let localModelsSnapshot = null;
-let localModelRefreshGeneration = 0;
-let modelDrafts = {};
-const personalitySelect = document.getElementById('personality');
-const customPromptInput = document.getElementById('custom-prompt');
 const memoryEnabledInput = document.getElementById('memory-enabled');
 const proactiveEnabledInput = document.getElementById('proactive-enabled');
 const proactiveIntervalMinutesInput = document.getElementById('proactive-interval-minutes');
@@ -150,8 +99,6 @@ const appearanceMotionInput = document.getElementById('appearance-motion');
 const appearancePreview = document.getElementById('appearance-preview');
 const settingsStatus = document.getElementById('settings-status');
 const saveSettingsButton = document.getElementById('save-settings');
-const testConnectionButton = document.getElementById('test-connection');
-const clearKeyButton = document.getElementById('clear-key');
 const previewGreetingButton = document.getElementById('preview-greeting');
 const previewGirlfriendButton = document.getElementById('preview-girlfriend');
 const clearMemoryButton = document.getElementById('clear-memory');
@@ -266,7 +213,6 @@ const momentsAutoStatus = document.getElementById('moments-auto-status');
 const momentsStatus = document.getElementById('moments-status');
 const generateMomentButton = document.getElementById('generate-moment');
 const portrait = document.getElementById('portrait');
-const agentPortrait = document.getElementById('agent-portrait');
 const inputDialogOverlay = document.getElementById('input-dialog-overlay');
 const inputDialogTitle = document.getElementById('input-dialog-title');
 const inputDialogDescription = document.getElementById('input-dialog-description');
@@ -280,14 +226,6 @@ const conversationContextMenu = document.getElementById('conversation-context-me
 const conversationContextRename = document.getElementById('conversation-context-rename');
 const conversationContextDelete = document.getElementById('conversation-context-delete');
 const conversationContextDeleteLabel = document.getElementById('conversation-context-delete-label');
-
-const PERSONALITY_LABELS = {
-  classic: '经典麻衣',
-  gentle: '温柔陪伴',
-  playful: '活泼爱逗',
-  focused: '专注搭档',
-  open: '坦率开放'
-};
 
 const MOOD_LABELS = {
   neutral: '安静陪伴',
@@ -324,9 +262,7 @@ const MAX_RENDER_CONTEXT_MESSAGES = 1600;
 
 let chatConfig = {
   configured: false,
-  model: 'deepseek-v4-flash',
-  personality: 'classic',
-  customPrompt: '',
+  model: 'Qwen3.5-4B',
   memoryEnabled: true,
   proactiveGreetingEnabled: true,
   proactiveIntervalMinutes: 45,
@@ -358,39 +294,22 @@ let momentsState = {
 };
 const momentRepliesInFlight = new Set();
 let runtimeSessions = [];
-let chatWorkspaceStatus = { granted: false, operations: [] };
+let pendingAttachment = null;
+let attachmentSelection = 0;
+let choosingAttachment = false;
 let activeAvatarTarget = null;
 let portraitReactionTimer = null;
 let inputDialogState = null;
 let conversationContextSessionId = '';
-let conversationContextKind = 'chat';
-let conversationContextWorkIdentity = null;
-let conversationContextWorkProjectId = '';
-let selectedRuntimeMode = 'chat';
-let runtimeModeGeneration = 0;
-let actionRuntimeStatus = { enabled: false, available: false, reason: '' };
-let activeActionSessionId = '';
-let actionEvents = [];
-let workProjects = [];
-let allWorkSessions = [];
-let workSessions = [];
-let activeWorkProjectId = '';
-let activeWorkSessionId = '';
-let workspaceExplorerProjectId = '';
-let workspaceExplorerListings = new Map();
-let workspaceExplorerExpanded = new Set(['']);
-let workspaceExplorerSelection = null;
-let workspaceExplorerLoading = false;
-let workspaceExplorerMayBeStale = false;
-let workspacePreview = null;
 
 function activeChatSessionId() {
   return chatTurnCoordinator.getState().sessionId;
 }
 
 function updateChatTurnControls(state) {
-  if (!state || state.disposed || selectedRuntimeMode === 'agent') return;
+  if (!state || state.disposed) return;
   messageInput.disabled = state.busy;
+  attachFileButton.disabled = state.busy || choosingAttachment;
   sendButton.disabled = state.cancellationPending;
   sendButton.textContent = state.cancellationPending ? '取消中…' : state.activeTurnToken ? '停止' : '发送';
   sendButton.setAttribute('aria-label', state.cancellationPending
@@ -409,34 +328,6 @@ const chatTurnCoordinator = window.MaiChatTurnCoordinator.createChatTurnCoordina
   }
 });
 
-const workRendererBindings = window.MaiWorkRendererBindings.createWorkRendererBindings({
-  api,
-  onWorkStateChange: (state) => {
-    actionRuntimeStatus = state.runtimeStatus;
-    activeActionSessionId = state.activeActionSessionId;
-    actionEvents = state.events;
-    workProjects = state.projects;
-    allWorkSessions = state.sessions;
-    activeWorkProjectId = state.projectId;
-    activeWorkSessionId = state.workSessionId;
-    workSessions = state.sessions.filter((session) => session.projectId === state.projectId);
-    if (selectedRuntimeMode === 'agent' && state.mode === 'agent') renderActionWorkspace();
-  },
-  onExplorerStateChange: (state) => {
-    workspaceExplorerProjectId = state.identity?.projectId || '';
-    workspaceExplorerListings = state.listings;
-    workspaceExplorerExpanded = state.expanded;
-    workspaceExplorerSelection = state.selection;
-    workspaceExplorerLoading = state.loading;
-    workspaceExplorerMayBeStale = state.mayBeStale;
-    workspacePreview = state.preview;
-    if (selectedRuntimeMode === 'agent' && state.identity?.mode === 'agent') renderWorkspaceExplorer();
-  },
-  onNotice: (error) => showNotice(errorText(error)),
-  onBusySelection: () => showNotice('请等待当前行动结束。'),
-  onActionResult: (response) => showNotice(response?.presentation?.content || '这次行动没有完成。')
-});
-
 function setCapabilityChips(labels) {
   contextCapabilityGrid.replaceChildren();
   for (const label of labels) {
@@ -451,82 +342,55 @@ function errorText(error) {
     .replace(/^Error invoking remote method '[^']+': Error:\s*/, '');
 }
 
-function workspaceErrorText(result) {
-  return result?.error?.userMessage || result?.error?.developerMessage || '无法完成这次 Workspace 读取。';
+function renderChatAttachment() {
+  attachmentChip.replaceChildren();
+  attachFileButton.disabled = choosingAttachment || chatTurnCoordinator.getState().busy;
+  if (!pendingAttachment) return;
+  const name = document.createElement('span');
+  name.className = 'chat-attachment__chip';
+  name.textContent = pendingAttachment.name + (pendingAttachment.contentTruncated ? '（仅发送开头摘录）' : '');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '移除';
+  remove.setAttribute('aria-label', '移除附件 ' + pendingAttachment.name);
+  remove.addEventListener('click', removeChatAttachment);
+  attachmentChip.append(name, remove);
 }
 
-function workspaceIntentFromChat(content) {
-  const text = String(content || '').trim();
-  if (!text || text.length > 3000) return null;
-  const readMatch = text.match(/(?:看看|读取|读一下|打开|解释|分析)\s*[“"']?([\w./\\-]+\.(?:md|markdown|txt|json|ya?ml|toml|ini|js|mjs|cjs|ts|tsx|jsx|css|html|py|java|go|rs|sql|xml|csv))[”"']?/i);
-  if (readMatch) return { operation: 'read', relativePath: readMatch[1].replace(/\\/g, '/') };
-  if (/\bREADME\b/i.test(text)) return { operation: 'read', relativePath: 'README.md' };
-  if (/(?:docs|文档)\s*(?:目录|文件夹)?\s*(?:里|中)?\s*(?:有什么|哪些|列出|看看)/i.test(text)) return { operation: 'list', relativePath: 'docs' };
-  const listMatch = text.match(/(?:列出|看看|浏览|有哪些)\s*[“"']?([\w./\\-]+(?:目录|文件夹)?)[”"']?\s*(?:里|中)?\s*(?:有什么|哪些|文件|内容)?/i);
-  if (listMatch && /(?:目录|文件夹|文件|有哪些|列出|浏览)/.test(text)) {
-    return { operation: 'list', relativePath: listMatch[1].replace(/(?:目录|文件夹)$/u, '').replace(/\\/g, '/') || '.' };
-  }
-  if (/(?:配置文件|项目文件|工作区文件)/.test(text)) return { operation: 'list', relativePath: '.' };
-  return null;
-}
-
-function renderChatWorkspaceCapability() {
-  if (!chatWorkspaceCapability) return;
-  chatWorkspaceCapability.replaceChildren();
-  const attach = document.getElementById('attach-folder');
-  attach.title = chatWorkspaceStatus?.granted ? '更换只读文件夹' : '添加只读文件夹';
-  attach.setAttribute('aria-label', attach.title);
-  if (!chatWorkspaceStatus?.granted) return;
-  const chip = document.createElement('span');
-  chip.className = 'chat-workspace-capability__chip';
-  chip.textContent = `只读 Workspace：${chatWorkspaceStatus.displayName || '已授权'}（本聊天）`;
-  const revoke = document.createElement('button');
-  revoke.type = 'button';
-  revoke.textContent = '撤销';
-  revoke.addEventListener('click', () => revokeChatWorkspaceCapability());
-  chatWorkspaceCapability.append(chip, revoke);
-}
-
-async function refreshChatWorkspaceCapability() {
+async function selectChatAttachment() {
   const sessionId = activeChatSessionId();
-  if (typeof api.getChatWorkspaceCapability !== 'function' || !sessionId || chatTurnCoordinator.getState().disposed) return;
-  const result = await api.getChatWorkspaceCapability({ sessionId });
-  if (chatTurnCoordinator.getState().disposed || activeChatSessionId() !== sessionId) return;
-  if (result?.ok) chatWorkspaceStatus = result.status || { granted: false, operations: [] };
-  renderChatWorkspaceCapability();
-}
-
-async function selectChatWorkspaceCapability() {
-  const sessionId = activeChatSessionId();
-  const modeGeneration = runtimeModeGeneration;
-  const chatView = chatTurnCoordinator.getState();
+  if (!sessionId || choosingAttachment || chatTurnCoordinator.getState().busy) return;
+  const selection = ++attachmentSelection;
+  choosingAttachment = true;
+  renderChatAttachment();
   try {
-    const result = await api.selectChatWorkspaceCapability({ sessionId });
-    if (chatTurnCoordinator.getState().disposed || activeChatSessionId() !== sessionId
-      || selectedRuntimeMode !== 'chat' || runtimeModeGeneration !== modeGeneration
-      || !chatTurnCoordinator.isViewCurrent(chatView)) return;
-    if (!result?.ok) throw new Error(workspaceErrorText(result));
-    chatWorkspaceStatus = result.status || chatWorkspaceStatus;
-    renderChatWorkspaceCapability();
-    return chatWorkspaceStatus.granted && !result.status?.canceled;
+    const result = await api.selectChatAttachment({ sessionId });
+    if (selection !== attachmentSelection || chatTurnCoordinator.getState().disposed) {
+      if (result?.attachment) await api.removeChatAttachment({ sessionId, id: result.attachment.id });
+      return;
+    }
+    if (!result?.ok) throw new Error(result?.error?.userMessage || '无法添加附件。');
+    if (result.attachment) pendingAttachment = result.attachment;
   } catch (error) {
-    if (!chatTurnCoordinator.getState().disposed && activeChatSessionId() === sessionId
-      && selectedRuntimeMode === 'chat' && runtimeModeGeneration === modeGeneration
-      && chatTurnCoordinator.isViewCurrent(chatView)) showNotice(errorText(error));
+    if (selection === attachmentSelection) showNotice(errorText(error));
+  } finally {
+    if (selection === attachmentSelection) {
+      choosingAttachment = false;
+      renderChatAttachment();
+    }
   }
 }
 
-async function revokeChatWorkspaceCapability() {
-  const sessionId = activeChatSessionId();
+async function removeChatAttachment() {
+  const attachment = pendingAttachment;
+  if (!attachment) return;
+  ++attachmentSelection;
+  choosingAttachment = false;
+  pendingAttachment = null;
+  renderChatAttachment();
   try {
-    const result = await api.revokeChatWorkspaceCapability({ sessionId });
-    if (chatTurnCoordinator.getState().disposed || activeChatSessionId() !== sessionId) return;
-    if (!result?.ok) throw new Error(workspaceErrorText(result));
-    chatWorkspaceStatus = result.status || { granted: false, operations: [] };
-    renderChatWorkspaceCapability();
-  } catch (error) {
-    if (!chatTurnCoordinator.getState().disposed && activeChatSessionId() === sessionId) showNotice(errorText(error));
-  }
+    await api.removeChatAttachment({ sessionId: activeChatSessionId(), id: attachment.id });
+  } catch { showNotice('附件已从草稿移除。'); }
 }
 
 function closeInputDialog(result = null) {
@@ -629,22 +493,17 @@ function submitInputDialog() {
 
 function closeConversationContextMenu() {
   conversationContextSessionId = '';
-  conversationContextWorkIdentity = null;
-  conversationContextWorkProjectId = '';
   conversationContextMenu.classList.add('conversation-context-menu--hidden');
 }
 
-function openConversationContextMenu(event, session, kind = 'chat') {
+function openConversationContextMenu(event, session) {
   event.preventDefault();
   event.stopPropagation();
   conversationContextSessionId = String(session?.id || '');
-  conversationContextKind = kind;
-  conversationContextWorkIdentity = kind !== 'chat' ? workRendererBindings.getIdentity() : null;
-  conversationContextWorkProjectId = conversationContextKind === 'work' ? String(session?.projectId || '') : '';
   if (!conversationContextSessionId) return;
 
   const fallback = session.name || '这段对话';
-  conversationContextDeleteLabel.textContent = kind === 'project' ? '删除项目' : '删除对话';
+  conversationContextDeleteLabel.textContent = '删除对话';
   conversationContextRename.setAttribute('aria-label', `重命名“${session.title || fallback}”`);
   conversationContextDelete.setAttribute('aria-label', `删除“${session.title || fallback}”`);
   conversationContextMenu.classList.remove('conversation-context-menu--hidden');
@@ -663,19 +522,14 @@ function openConversationContextMenu(event, session, kind = 'chat') {
 }
 
 function conversationContextSession() {
-  if (conversationContextKind === 'project') return workProjects.find(project => project.id === conversationContextSessionId);
-  const sessions = conversationContextKind === 'work' ? allWorkSessions : runtimeSessions;
-  return sessions.find((session) => session.id === conversationContextSessionId) || null;
+  return runtimeSessions.find((session) => session.id === conversationContextSessionId) || null;
 }
 
-async function renameConversationSession(session, kind = 'chat', workIdentity = null, targetWorkProjectId = '') {
+async function renameConversationSession(session) {
   if (!session) return false;
-  const workSession = kind === 'work';
-  const workProjectId = workSession ? String(targetWorkProjectId || session.projectId || '') : '';
-  if (workSession && (!workProjectId || !workIdentity || !workRendererBindings.isViewCurrent(workIdentity))) return false;
   const values = await openInputDialog({
-    title: workSession ? '重命名 Work 对话' : '重命名对话',
-    description: workSession ? '名称会显示在当前项目的工作记录中。' : '名称会同步显示在最近对话与聊天历史中。',
+    title: '重命名对话',
+    description: '名称会同步显示在最近对话与聊天历史中。',
     submitLabel: '重命名',
     fields: [{
       name: 'title',
@@ -686,46 +540,26 @@ async function renameConversationSession(session, kind = 'chat', workIdentity = 
   });
   if (!values || values.title === session.title) return false;
   try {
-    if (workSession) {
-      if (!workRendererBindings.isViewCurrent(workIdentity)) return false;
-      const renamed = await workRendererBindings.renameSession(workProjectId, session.id, values.title, workIdentity);
-      if (!renamed || !workRendererBindings.isViewCurrent(workIdentity)) return false;
-    } else {
-      applyChatState(await api.renameChatSession(session.id, values.title));
-    }
-    if (workSession && !workRendererBindings.isViewCurrent(workIdentity)) return false;
+    applyChatState(await api.renameChatSession(session.id, values.title));
     showNotice('对话名称已更新。');
     return true;
   } catch (error) {
-    if (workSession && !workRendererBindings.isViewCurrent(workIdentity)) return false;
     showNotice(errorText(error));
     return false;
   }
 }
 
-async function deleteConversationSession(session, kind = 'chat', workIdentity = null, targetWorkProjectId = '') {
+async function deleteConversationSession(session) {
   if (!session) return false;
-  const workSession = kind === 'work';
-  const workProjectId = workSession ? String(targetWorkProjectId || session.projectId || '') : '';
-  if (workSession && (!workProjectId || !workIdentity || !workRendererBindings.isViewCurrent(workIdentity))) return false;
-  const detail = workSession ? '此操作只删除当前项目中的工作记录，不会删除项目或 Workspace。' : '长期记忆不会受影响。';
+  const detail = '长期记忆不会受影响。';
   if (!window.confirm(`确定删除“${session.title || '这段对话'}”吗？${detail}`)) {
     return false;
   }
   try {
-    if (workSession) {
-      if (!workRendererBindings.isViewCurrent(workIdentity)) return false;
-      const deleted = await workRendererBindings.deleteSession(workProjectId, session.id, workIdentity);
-      const current = workRendererBindings.getIdentity();
-      if (!deleted || current.mode !== 'agent' || current.projectId !== workIdentity.projectId) return false;
-      showNotice('这条 Work 记录已删除。');
-    } else {
-      applyChatState(await api.deleteChatSession(session.id));
-      showNotice('这段历史对话已删除，长期记忆仍然保留。');
-    }
+    applyChatState(await api.deleteChatSession(session.id));
+    showNotice('这段历史对话已删除，长期记忆仍然保留。');
     return true;
   } catch (error) {
-    if (workSession && !workRendererBindings.isViewCurrent(workIdentity)) return false;
     showNotice(errorText(error));
     return false;
   }
@@ -733,21 +567,12 @@ async function deleteConversationSession(session, kind = 'chat', workIdentity = 
 
 function setConnection(config) {
   chatConfig = config;
-  if (config.credentialStorageWarning) setSettingsStatus(config.credentialStorageWarning, true);
   window.maiAppearance?.apply(config.appearance);
   applyWallpaper(config.wallpaper);
   renderWallpaperOptions();
   applyAvatarSelections();
-  const activeProvider = Array.isArray(config.providers)
-    ? config.providers.find((provider) => provider.id === config.provider)
-    : null;
-  const providerAvailable = activeProvider?.available !== false;
-  connectionDot.classList.toggle('connection-dot--online', config.configured && providerAvailable);
-  const modelLabel = config.provider === 'embedded' ? config.model : config.provider === 'local' ? (config.model || 'Ollama') : config.model === 'deepseek-v4-pro' ? 'V4 Pro' : 'V4 Flash';
-  connectionLabel.textContent = config.configured && providerAvailable
-    ? `已配置 · ${modelLabel} · ${PERSONALITY_LABELS[config.personality] || PERSONALITY_LABELS.classic}`
-    : config.provider === 'embedded' ? '内置模型文件缺失，请重新安装离线套件' : config.provider === 'local' ? '请在设置中选择本地模型' : '尚未设置 DeepSeek API Key';
-  clearKeyButton.disabled = !(config.cloudConfigured ?? config.configured);
+  connectionDot.classList.toggle('connection-dot--online', config.configured);
+  connectionLabel.textContent = config.configured ? '本地模型已就绪' : '缺少内置模型，请重新安装离线版 Mai。';
   renderCompanionWorkspace();
 }
 
@@ -872,11 +697,9 @@ function avatarPath(target) {
 function applyAvatarSelections() {
   const maiAvatarPath = avatarPath('mai');
   portrait.src = maiAvatarPath;
-  agentPortrait.src = maiAvatarPath;
   document.querySelectorAll('.message-avatar, .companion-presence-card img').forEach((image) => { image.src = maiAvatarPath; });
   userAvatar.src = avatarPath('user');
   maiAvatarButton.dataset.avatarId = chatConfig.avatarSelections?.mai || '';
-  agentAvatarButton.dataset.avatarId = chatConfig.avatarSelections?.mai || '';
   userAvatarButton.dataset.avatarId = chatConfig.avatarSelections?.user || '';
 }
 
@@ -960,53 +783,8 @@ function hideNotice() {
   notice.classList.add('notice--hidden');
 }
 
-function renderModelSettings() {
-  const local = modelProviderSelect.value === 'local';
-  const embedded = modelProviderSelect.value === 'embedded';
-  const builtin = chatConfig.providers?.find(item => item.id === 'embedded');
-  modelProviderSelect.querySelector('[value="embedded"]').disabled = !builtin?.available;
-  document.getElementById('cloud-key-field').hidden = local || embedded;
-  clearKeyButton.hidden = local || embedded;
-  refreshLocalModelsButton.hidden = !local;
-  document.getElementById('model-endpoint').textContent = embedded ? '本机 · Mai 推理引擎' : local ? 'http://127.0.0.1:11434' : 'https://api.deepseek.com/chat/completions';
-  modelProviderHint.textContent = embedded ? builtin.reason : local ? (localModelsSnapshot?.reason || '请启动 Ollama，刷新并选择已下载的模型。') : '使用 DeepSeek 云端 API；密钥只保存在本机。';
-  const models = embedded ? builtin.models : local ? (localModelsSnapshot?.models || chatConfig.providers?.find(item => item.id === 'local')?.models || []) : ['deepseek-v4-flash', 'deepseek-v4-pro'];
-  const wanted = modelDrafts[modelProviderSelect.value] || '';
-  modelSelect.replaceChildren();
-  const add = (value, label) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modelSelect.appendChild(option); };
-  if (local) add('', models.length ? '请选择本地模型' : '请刷新本机模型');
-  for (const model of models) add(model, (local || embedded) ? model : model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : 'DeepSeek V4 Flash');
-  if (local && wanted && !models.includes(wanted)) add(wanted, `${wanted}（尚未确认可用）`);
-  modelSelect.value = embedded ? models[0] : wanted || (local ? '' : 'deepseek-v4-flash');
-}
-
-async function refreshLocalModels() {
-  const generation = ++localModelRefreshGeneration;
-  refreshLocalModelsButton.disabled = true;
-  modelProviderHint.textContent = '正在读取本机 Ollama 模型…';
-  try {
-    const snapshot = await api.refreshLocalModels();
-    if (generation !== localModelRefreshGeneration) return;
-    localModelsSnapshot = snapshot;
-    if (modelProviderSelect.value === 'local') {
-      modelDrafts.local = modelSelect.value;
-      renderModelSettings();
-    }
-  } catch (error) {
-    if (generation === localModelRefreshGeneration && modelProviderSelect.value === 'local') modelProviderHint.textContent = errorText(error);
-  } finally {
-    if (generation === localModelRefreshGeneration) refreshLocalModelsButton.disabled = false;
-  }
-}
-
 function populateSettings() {
   window.maiSettingsView?.clean();
-  apiKeyInput.value = '';
-  modelProviderSelect.value = chatConfig.provider || 'deepseek';
-  modelDrafts = { deepseek: chatConfig.cloudModel || (chatConfig.provider === 'deepseek' ? chatConfig.model : 'deepseek-v4-flash'), local: chatConfig.localModel || (chatConfig.provider === 'local' ? chatConfig.model : '') };
-  renderModelSettings();
-  personalitySelect.value = chatConfig.personality || 'classic';
-  customPromptInput.value = chatConfig.customPrompt || '';
   memoryEnabledInput.checked = chatConfig.memoryEnabled !== false;
   proactiveEnabledInput.checked = chatConfig.proactiveGreetingEnabled !== false;
   proactiveIntervalMinutesInput.value = String(chatConfig.proactiveIntervalMinutes || 45);
@@ -1031,9 +809,7 @@ function populateSettings() {
   appearanceScaleInput.value = String(appearance.uiScale || 100);
   appearanceMotionInput.value = appearance.motion || 'full';
   updateAppearancePreview();
-  keyHint.textContent = (chatConfig.cloudConfigured ?? chatConfig.configured)
-    ? '已安全保存一个 Key；留空保存不会覆盖它。'
-    : 'Key 会使用 Windows 系统加密并仅保存在本机。';
+
 }
 
 function appearancePayload() {
@@ -1070,9 +846,9 @@ function openSettings(section) {
     else updateAppearancePreview();
     setSettingsStatus('');
   }
-  window.maiSettingsView?.open(typeof section === 'string' ? section : !chatConfig.configured ? 'model' : undefined);
+  window.maiSettingsView?.open(typeof section === 'string' ? section : !chatConfig.configured ? 'diagnostics' : undefined);
   settingsOverlay.classList.remove('overlay--hidden');
-  if (modelProviderSelect.value === 'local' && !localModelsSnapshot) refreshLocalModels();
+
   setTimeout(() => {
     if (!settingsOverlay.classList.contains('overlay--hidden')) window.maiSettingsView?.focus();
   }, 50);
@@ -1380,7 +1156,7 @@ function renderLifeState() {
     weatherDetail.textContent = '点击“刷新”获取当前天气。';
   } else {
     weatherSummary.textContent = '未开启';
-    weatherDetail.textContent = '可以在 DeepSeek 设置中填写城市并开启。';
+    weatherDetail.textContent = '可以在 陪伴偏好中填写城市并开启。';
   }
   refreshWeatherButton.disabled = !lifeState.weatherEnabled;
 
@@ -1592,7 +1368,7 @@ function renderRecentConversations() {
     button.addEventListener('click', async () => {
       if (session.id === activeChatSessionId()) return;
       try {
-        applyChatState(await api.selectChatSession(session.id));
+      applyChatState(await api.selectChatSession(session.id));
       } catch (error) {
         showNotice(errorText(error));
       }
@@ -1649,11 +1425,6 @@ function renderCompanionContext() {
 }
 
 function renderCompanionWorkspace() {
-  if (selectedRuntimeMode === 'agent') {
-    renderActionWorkspace();
-    return;
-  }
-  conversationRuntimeEyebrow.textContent = '陪你聊聊';
   messageInput.placeholder = '想和麻衣聊些什么？';
   const turnState = chatTurnCoordinator.getState();
   const chatTurnPending = Boolean(turnState.activeTurnToken);
@@ -1664,11 +1435,7 @@ function renderCompanionWorkspace() {
   const activeSession = runtimeSessions.find((session) => session.id === activeChatSessionId());
   const title = activeSession?.title || '新对话';
   activeSessionTitle.textContent = title;
-  workspaceLocation.textContent = title;
-  conversationModelBadge.textContent = chatConfig.provider === 'embedded' ? `内置 · ${chatConfig.model}`
-    : chatConfig.provider === 'local'
-    ? `Ollama · ${chatConfig.model || '未选择'}`
-    : (chatConfig.model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : 'DeepSeek V4 Flash');
+  conversationModelBadge.textContent = '本地 · Qwen3.5-4B';
   conversationMemoryBadge.textContent = chatConfig.memoryEnabled === false ? '记忆已关闭' : '记忆已开启';
   setCapabilityChips(['长期记忆', '现实时间', '主动关心']);
   renderCompanionPlans();
@@ -1676,430 +1443,18 @@ function renderCompanionWorkspace() {
   renderCompanionContext();
 }
 
-function setRuntimeMode(mode) {
-  if (workRendererBindings.isCurrentModeBusy(selectedRuntimeMode, chatTurnCoordinator.getState())) {
-    showNotice('请等待当前回复或行动结束。');
-    return;
-  }
-  setWorkInspectorOpen(false);
-  setCompanionInspectorOpen(false);
-  const nextMode = mode === 'agent' ? 'agent' : 'chat';
-  const modeChanged = nextMode !== selectedRuntimeMode;
-  if (nextMode !== selectedRuntimeMode) runtimeModeGeneration += 1;
-  selectedRuntimeMode = nextMode;
-  workRendererBindings.activateMode(selectedRuntimeMode);
-  const agentMode = selectedRuntimeMode === 'agent';
-  chatApp.classList.toggle('runtime-mode--chat', !agentMode);
-  chatApp.classList.toggle('runtime-mode--agent', agentMode);
-  chatApp.dataset.runtimeMode = selectedRuntimeMode;
-  syncWorkInspectorDrawer();
-  syncCompanionInspectorDrawer();
-  runtimeCurrentLabel.textContent = agentMode ? 'Work' : 'Chat';
-  document.querySelectorAll('[data-mode-tab]').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.modeTab === selectedRuntimeMode)));
-  for (const option of runtimeOptions) {
-    option.setAttribute('aria-checked', String(option.dataset.runtimeMode === selectedRuntimeMode));
-  }
-  runtimeSwitcherMenu.hidden = true;
-  runtimeSwitcherButton.setAttribute('aria-expanded', 'false');
-  agentRuntimePanel.hidden = !agentMode;
-  if (agentMode) {
-    closeHistory();
-    refreshActionRuntimeStatus();
-    refreshWorkData();
-  } else {
-    loadHistory(conversation);
-  }
-  renderCompanionWorkspace();
-  if (modeChanged) globalThis.window?.maiPresentation?.animateView(messagesElement);
-}
-
-function isWorkInspectorDrawer() {
-  return selectedRuntimeMode === 'agent' && window.matchMedia('(max-width: 1319px)').matches;
-}
-
-function isCompanionInspectorDrawer() {
-  return selectedRuntimeMode === 'chat';
-}
-
 function syncCompanionInspectorDrawer() {
-  const drawer = isCompanionInspectorDrawer();
-  if (!drawer) companionInspectorOpen = false;
-  const open = drawer && companionInspectorOpen;
+  const open = companionInspectorOpen;
   chatApp.classList.toggle('companion-inspector-open', open);
   companionInspectorToggle.setAttribute('aria-expanded', String(open));
-  companionContext.setAttribute('aria-hidden', String(drawer && !open));
+  companionContext.setAttribute('aria-hidden', String(!open));
   companionInspectorScrim.classList.toggle('history-scrim--hidden', !open);
   companionInspectorScrim.setAttribute('aria-hidden', String(!open));
 }
 
 function setCompanionInspectorOpen(open) {
-  companionInspectorOpen = open === true && isCompanionInspectorDrawer();
+  companionInspectorOpen = open === true;
   syncCompanionInspectorDrawer();
-}
-
-function syncWorkInspectorDrawer() {
-  const drawer = isWorkInspectorDrawer();
-  if (!drawer) workInspectorOpen = false;
-  const open = drawer && workInspectorOpen;
-  chatApp.classList.toggle('work-inspector-open', open);
-  workInspectorToggle.setAttribute('aria-expanded', String(open));
-  actionContext.setAttribute('aria-hidden', String(drawer && !open));
-  workInspectorScrim.classList.toggle('history-scrim--hidden', !open);
-  workInspectorScrim.setAttribute('aria-hidden', String(!open));
-}
-
-function setWorkInspectorOpen(open) {
-  workInspectorOpen = open === true && isWorkInspectorDrawer();
-  syncWorkInspectorDrawer();
-}
-
-function activeWorkProject() {
-  return workProjects.find((project) => project.id === activeWorkProjectId) || null;
-}
-
-function activeWorkSession() {
-  return workSessions.find((session) => session.id === activeWorkSessionId) || null;
-}
-
-function isUngroupedWorkProject(project) {
-  return project?.name === '默认项目';
-}
-
-function workProjectLabel(project) {
-  return isUngroupedWorkProject(project) ? '未归类任务' : (project?.name || 'Work');
-}
-
-function renderWorkProjects() {
-  workProjectList.replaceChildren();
-  const projects = workProjects.filter((project) => !isUngroupedWorkProject(project));
-  const ungroupedProject = workProjects.find(isUngroupedWorkProject);
-  workProjectEmpty.hidden = projects.length > 0;
-  const appendTasks = (project, list) => {
-    for (const session of allWorkSessions.filter((item) => item.projectId === project.id)) {
-      const task = document.createElement('button');
-      task.type = 'button';
-      task.className = `agent-session-item agent-session-item--nested${session.id === activeWorkSessionId ? ' agent-session-item--active' : ''}`;
-      const title = document.createElement('strong'); title.textContent = session.title || '新任务';
-      const meta = document.createElement('small');
-      meta.textContent = `${session.messages?.length || 0} 条消息 · ${new Date(session.updatedAt || session.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
-      task.append(title, meta);
-      const viewIdentity = workRendererBindings.getIdentity();
-      task.addEventListener('click', async () => {
-        await workRendererBindings.selectSession(project.id, session.id, viewIdentity);
-      });
-      task.addEventListener('contextmenu', (event) => openConversationContextMenu(event, session, 'work'));
-      list.appendChild(task);
-    }
-  };
-  for (const project of projects) {
-    const group = document.createElement('section');
-    group.className = 'agent-project-group';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `agent-session-item${project.id === activeWorkProjectId ? ' agent-session-item--active' : ''}`;
-    const title = document.createElement('strong'); title.textContent = project.name;
-    const meta = document.createElement('small'); meta.textContent = project.workspacePath ? 'Workspace 已连接' : '尚未选择 Workspace';
-    button.append(title, meta);
-    const viewIdentity = workRendererBindings.getIdentity();
-    button.addEventListener('click', async () => {
-      await workRendererBindings.selectProject(project.id, viewIdentity);
-    });
-    button.addEventListener('contextmenu', event => openConversationContextMenu(event, project, 'project'));
-    group.appendChild(button);
-    if (allWorkSessions.some((session) => session.projectId === project.id)) {
-      const list = document.createElement('div');
-      list.className = 'agent-project-group__tasks';
-      appendTasks(project, list);
-      group.appendChild(list);
-    }
-    workProjectList.appendChild(group);
-  }
-  if (ungroupedProject && allWorkSessions.some((session) => session.projectId === ungroupedProject.id)) {
-    const group = document.createElement('section');
-    group.className = 'agent-project-group agent-project-group--recent';
-    const heading = document.createElement('span');
-    heading.className = 'agent-project-group__heading';
-    heading.textContent = '最近';
-    const list = document.createElement('div');
-    list.className = 'agent-project-group__tasks agent-project-group__tasks--recent';
-    appendTasks(ungroupedProject, list);
-    group.append(heading, list);
-    workProjectList.appendChild(group);
-  }
-}
-
-function workspaceRelativeLabel(relativePath) {
-  return relativePath ? `Workspace/${relativePath}` : 'Workspace';
-}
-
-function renderWorkspacePreview() {
-  const state = workspacePreview;
-  workspacePreviewOverlay.hidden = !state?.entry;
-  if (!state?.entry) return;
-  workspacePreviewName.textContent = state.entry.name;
-  workspacePreviewPath.textContent = workspaceRelativeLabel(state.entry.relativePath);
-  workspacePreviewContent.hidden = state.status !== 'ready';
-  workspacePreviewContent.textContent = state.status === 'ready' ? state.content : '';
-  workspacePreviewStatus.textContent = state.status === 'loading'
-    ? '正在安全读取本地文本文件…'
-    : state.status === 'ready'
-      ? '只读预览；不会发送给 Agent 或模型。'
-      : (state.message || '此文件暂不支持文本预览。');
-}
-
-function renderWorkspaceExplorer() {
-  const project = activeWorkProject();
-  const viewIdentity = workRendererBindings.getExplorerIdentity();
-  const configured = Boolean(project?.workspacePath);
-  refreshActionWorkspaceButton.disabled = !configured || workspaceExplorerLoading;
-  actionWorkspacePath.hidden = !configured;
-  actionWorkspacePath.textContent = configured ? project.workspacePath : '';
-  actionWorkspacePath.title = configured ? project.workspacePath : '';
-  actionWorkspaceTree.replaceChildren();
-  actionWorkspaceStale.hidden = !configured || !workspaceExplorerMayBeStale;
-  if (!configured) {
-    actionWorkspaceEmpty.hidden = false;
-    actionWorkspaceEmpty.textContent = '选择 Workspace 后可查看其中的文件和文件夹。';
-    return;
-  }
-  const root = workspaceExplorerListings.get('');
-  if (!root) {
-    actionWorkspaceEmpty.hidden = false;
-    actionWorkspaceEmpty.textContent = workspaceExplorerLoading ? '正在读取 Workspace…' : '暂时无法读取此 Workspace。你可以刷新或重新选择。';
-    return;
-  }
-  actionWorkspaceEmpty.hidden = root.entries?.length > 0;
-  actionWorkspaceEmpty.textContent = root.entries?.length ? '' : '此文件夹为空。';
-  const appendDirectory = (listing, depth, label) => {
-    if (label) {
-      const rootItem = document.createElement('div');
-      rootItem.className = 'workspace-explorer__root';
-      rootItem.style.setProperty('--workspace-depth', String(depth));
-      rootItem.setAttribute('role', 'treeitem');
-      rootItem.setAttribute('aria-level', String(depth + 1));
-      rootItem.setAttribute('aria-expanded', 'true');
-      const rootName = document.createElement('strong'); rootName.textContent = label;
-      rootItem.append(rootName);
-      actionWorkspaceTree.appendChild(rootItem);
-    }
-    if (listing.truncated) {
-      const notice = document.createElement('p');
-      notice.className = 'workspace-explorer__truncated';
-      notice.textContent = `仅显示 ${listing.entries.length} 项；此目录还有更多内容。`;
-      actionWorkspaceTree.appendChild(notice);
-    }
-    if (!listing.entries?.length && depth > 0) {
-      const empty = document.createElement('p');
-      empty.className = 'workspace-explorer__child-empty';
-      empty.style.setProperty('--workspace-depth', String(depth + 1));
-      empty.textContent = '此文件夹为空。';
-      actionWorkspaceTree.appendChild(empty);
-    }
-    for (const entry of listing.entries || []) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = `workspace-explorer__entry${workspaceExplorerSelection?.relativePath === entry.relativePath ? ' workspace-explorer__entry--selected' : ''}`;
-      row.style.setProperty('--workspace-depth', String(depth + 1));
-      row.setAttribute('role', 'treeitem');
-      row.setAttribute('aria-level', String(depth + 2));
-      const expanded = entry.type === 'folder' && workspaceExplorerExpanded.has(entry.relativePath);
-      if (entry.type === 'folder') row.setAttribute('aria-expanded', String(expanded));
-      row.dataset.workspacePath = entry.relativePath;
-      row.dataset.workspaceKind = entry.type;
-      const icon = document.createElement('span');
-      icon.className = 'workspace-explorer__icon';
-      icon.textContent = entry.type === 'folder' ? (expanded ? '▾' : '▸') : '•';
-      const name = document.createElement('span'); name.className = 'workspace-explorer__name'; name.textContent = entry.name;
-      row.append(icon, name);
-      row.title = workspaceRelativeLabel(entry.relativePath);
-      row.addEventListener('click', () => {
-        workRendererBindings.selectWorkspaceEntry(entry, viewIdentity);
-      });
-      row.addEventListener('keydown', async (event) => {
-        if (entry.type !== 'folder') return;
-        if (event.key === 'ArrowRight' && !workspaceExplorerExpanded.has(entry.relativePath)) { event.preventDefault(); row.click(); }
-        if (event.key === 'ArrowLeft' && workspaceExplorerExpanded.has(entry.relativePath)) { event.preventDefault(); row.click(); }
-      });
-      actionWorkspaceTree.appendChild(row);
-      if (entry.type === 'folder' && expanded) {
-        const child = workspaceExplorerListings.get(entry.relativePath);
-        if (child) appendDirectory(child, depth + 1, '');
-      }
-    }
-  };
-  appendDirectory(root, 0, project ? `${workProjectLabel(project)} · ${root.name || 'Workspace'}` : (root.name || 'Workspace'));
-  renderWorkspacePreview();
-}
-
-function loadWorkspaceDirectory(relativePath = '') {
-  return workRendererBindings.loadWorkspaceDirectory(relativePath, workRendererBindings.getExplorerIdentity());
-}
-
-function refreshWorkspaceExplorer() {
-  return workRendererBindings.refreshWorkspace(workRendererBindings.getExplorerIdentity());
-}
-
-let lastWorkViewKey = '';
-function renderActionWorkspace() {
-  const workViewKey = `${selectedRuntimeMode}:${activeWorkProjectId}:${activeWorkSessionId}`;
-  const preserveScroll = workViewKey === lastWorkViewKey;
-  const oldScroll = messagesElement.scrollTop;
-  const wasFollowing = globalThis.window?.maiPresentation?.isFollowing() !== false;
-  lastWorkViewKey = workViewKey;
-  globalThis.window?.maiPresentation?.beginHistory();
-  const workState = workRendererBindings.getState();
-  const workBusy = workState.busy;
-  const available = actionRuntimeStatus?.available === true;
-  const project = activeWorkProject();
-  const selectedSession = activeWorkSession();
-  workspaceLocation.textContent = '工作空间';
-  activeSessionTitle.textContent = selectedSession?.title || workProjectLabel(project);
-  conversationRuntimeEyebrow.textContent = '专注于此刻的工作';
-  conversationModelBadge.textContent = available ? 'Work 已就绪' : 'Work 未启用';
-  conversationMemoryBadge.textContent = '工作记录独立';
-  messageInput.placeholder = available ? '描述需要完成的工作…' : '先启用 Work 后再开始…';
-  sendButton.textContent = '执行';
-  sendButton.setAttribute('aria-label', '执行工作任务');
-  agentRuntimeStatus.textContent = available
-    ? 'Work 已就绪。把明确的任务交给我吧。'
-    : (actionRuntimeStatus?.reason || 'Work 尚未启用。');
-  actionContextStatus.textContent = project ? (available ? 'Work 运行时已准备就绪，可处理明确提交的任务。' : (actionRuntimeStatus?.reason || 'Work 运行时尚未启用。')) : '先创建或选择一个 Work Project。';
-  actionContextRuntime.textContent = available ? 'Mai Work · DeepSeek 独立工具调用' : '未启用 · Mai 聊天不受影响';
-  actionProjectStatus.textContent = project ? workProjectLabel(project) : '尚未选择项目。';
-  actionWorkspaceStatus.hidden = Boolean(project?.workspacePath);
-  renameWorkProjectButton.disabled = !project || isUngroupedWorkProject(project);
-  renderWorkspaceExplorer();
-  agentEnableButton.hidden = available;
-  agentCancelButton.hidden = !workBusy || !(activeActionSessionId || actionRuntimeStatus?.activeSessionId);
-  agentEventLog.replaceChildren();
-  for (const agentEvent of actionEvents.slice(-8)) {
-    const item = document.createElement('li');
-    item.textContent = `${agentEvent.type}${agentEvent.payload?.toolName ? ` · ${agentEvent.payload.toolName}` : ''}`;
-    agentEventLog.appendChild(item);
-  }
-  agentEventEmpty.hidden = actionEvents.length > 0;
-  messageInput.disabled = !available || !project || workBusy;
-  sendButton.disabled = !available || !project || workBusy;
-  messagesElement.innerHTML = '';
-  if (selectedSession) {
-    for (const item of selectedSession.messages || []) addMessage(item.role, item.content, { history: true, createdAt: item.createdAt, operationResults: item.operationResults });
-  } else if (!project) {
-    addMessage('assistant', '还没有 Work Project。创建一个项目，把相关任务和 Workspace 放在一起。');
-  } else if (!project.workspacePath) {
-    addMessage('assistant', '先为这个项目选择 Workspace，随后就可以浏览和读取其中的文件。');
-  } else {
-    addMessage('assistant', available ? '新任务已经准备好了。要我帮你完成什么工作？' : 'Work 现在还没有启用。你可以随时开启它，Chat 不会受影响。');
-  }
-  if (workState.executionPending) addPendingMessage();
-  renderWorkProjects();
-  globalThis.window?.maiPresentation?.endHistory({ preserve: preserveScroll, top: oldScroll, follow: wasFollowing });
-}
-
-function refreshWorkData() {
-  return workRendererBindings.refreshWorkData();
-}
-
-async function beginNewAction() {
-  const identity = workRendererBindings.getIdentity();
-  if (workRendererBindings.isCurrentModeBusy('agent')) { showNotice('请等待当前行动结束。'); return; }
-  if (!identity.projectId) { showNotice('请先创建一个 Work Project。'); return; }
-  try {
-    const session = await workRendererBindings.createWorkSession(identity);
-    if (session && workRendererBindings.isViewCurrent(session.rendererViewIdentity)
-      && session.rendererViewIdentity.projectId === session.projectId
-      && session.rendererViewIdentity.workSessionId === session.id) messageInput.focus();
-  } catch (error) {
-    if (workRendererBindings.isViewCurrent(identity)) showNotice(errorText(error));
-  }
-}
-
-async function createWorkProject() {
-  const identity = workRendererBindings.getIdentity();
-  if (workRendererBindings.isCurrentModeBusy('agent')) return;
-  const values = await openInputDialog({
-    title: '新建 Work Project', description: '项目会拥有自己的 Workspace 和独立工作记录。', submitLabel: '创建项目',
-    fields: [{ name: 'name', label: '项目名称', placeholder: '例如：课程资料', maxLength: 120 }]
-  });
-  if (!values?.name?.trim() || !workRendererBindings.isViewCurrent(identity)) return;
-  try {
-    const project = await workRendererBindings.createProject(values.name, identity);
-    const current = workRendererBindings.getIdentity();
-    if (!project || current.mode !== 'agent' || current.projectId !== project.id) return;
-    showNotice('项目已创建。请为它选择一个 Workspace。');
-    const selectedIdentity = await selectActionWorkspace();
-    if (selectedIdentity && workRendererBindings.isViewCurrent(selectedIdentity)) messageInput.focus();
-  } catch (error) {
-    if (workRendererBindings.isViewCurrent(identity)) showNotice(errorText(error));
-  }
-}
-
-async function renameCurrentWorkProject(project = activeWorkProject(), identity = workRendererBindings.getIdentity()) {
-  if (!project) { showNotice('请先选择一个 Work Project。'); return; }
-  const values = await openInputDialog({ title: '重命名 Work Project', submitLabel: '保存', fields: [{ name: 'name', label: '项目名称', value: project.name, maxLength: 120 }] });
-  if (!values?.name?.trim() || !workRendererBindings.isViewCurrent(identity)) return;
-  try { await workRendererBindings.renameProject(project.id, values.name, identity); }
-  catch (error) { if (workRendererBindings.isViewCurrent(identity)) showNotice(errorText(error)); }
-}
-
-function renderActionSteps(steps) {
-  const list = document.createElement('ol');
-  list.className = 'action-result-steps';
-  for (const step of steps) {
-    const item = document.createElement('li');
-    item.textContent = step.title || '已完成';
-    list.appendChild(item);
-  }
-  messagesElement.appendChild(list);
-}
-
-function refreshActionRuntimeStatus() {
-  return workRendererBindings.refreshRuntimeStatus();
-}
-
-async function selectActionWorkspace() {
-  const identity = workRendererBindings.getIdentity();
-  if (workRendererBindings.isCurrentModeBusy('agent')) { showNotice('请等待当前行动结束。'); return false; }
-  if (!identity.projectId) { showNotice('请先创建一个 Work Project。'); return false; }
-  const selected = await workRendererBindings.selectWorkspace(identity);
-  if (!selected) return null;
-  const selectedIdentity = workRendererBindings.getIdentity();
-  return selectedIdentity.mode === 'agent' && selectedIdentity.projectId === identity.projectId
-    ? selectedIdentity
-    : null;
-}
-
-async function enableActionRuntime() {
-  const identity = workRendererBindings.getIdentity();
-  try {
-    await workRendererBindings.configureEnabled(identity);
-    if (!workRendererBindings.isViewCurrent(identity)) return;
-    hideNotice();
-    messageInput.focus();
-  } catch (error) {
-    if (workRendererBindings.isViewCurrent(identity)) showNotice(errorText(error));
-  }
-}
-
-async function sendActionMessage() {
-  const content = messageInput.value.trim();
-  const identity = workRendererBindings.getIdentity();
-  if (!content || workRendererBindings.isCurrentModeBusy('agent') || actionRuntimeStatus?.available !== true || !identity.projectId) return;
-  const project = activeWorkProject();
-  if (!project?.workspacePath && /(?:文件|文件夹|目录|workspace|readme|读取|查看|浏览|打开)/i.test(content)) {
-    showNotice('请先选择这个项目的 Workspace；选择后即可浏览和读取其中的文件。');
-    await selectActionWorkspace();
-    return;
-  }
-  if (!workRendererBindings.isViewCurrent(identity)) return;
-  hideNotice();
-  messageInput.value = '';
-  const selectedPath = workspaceExplorerSelection?.relativePath || '';
-  const response = await workRendererBindings.executeAction(content, selectedPath, identity);
-  if (response && workRendererBindings.isViewCurrent(response.rendererViewIdentity)) messageInput.focus();
-}
-
-async function cancelAction() {
-  return workRendererBindings.cancelAction(workRendererBindings.getIdentity());
 }
 
 function renderHistory() {
@@ -2161,7 +1516,7 @@ const sessionScroll = new Map();
 let displayedSession = '';
 function projectChatState(state) {
   const next = String(state?.activeSessionId || '');
-  if (displayedSession && selectedRuntimeMode === 'chat') {
+  if (displayedSession) {
     sessionScroll.delete(displayedSession);
     const anchor = visibleHistoryAnchor();
     sessionScroll.set(displayedSession, { anchor, preserve: true, top: messagesElement.scrollTop, follow: globalThis.window?.maiPresentation?.isFollowing() });
@@ -2170,16 +1525,17 @@ function projectChatState(state) {
   const changed = displayedSession && next !== displayedSession;
   displayedSession = next;
   closeConversationContextMenu();
-  chatWorkspaceStatus = { granted: false, operations: [] };
-  renderChatWorkspaceCapability();
+  if (changed) {
+    ++attachmentSelection;
+    choosingAttachment = false;
+    pendingAttachment = null;
+    renderChatAttachment();
+  }
   runtimeSessions = Array.isArray(state?.sessions) ? state.sessions : [];
   loadHistory(Array.isArray(state?.messages) ? state.messages : [], { ...sessionScroll.get(next), targetId: state?.targetMessageId });
   if (changed) globalThis.window?.maiPresentation?.animateView(messagesElement);
   renderHistory();
   renderCompanionWorkspace();
-  refreshChatWorkspaceCapability().catch(() => {
-    if (!chatTurnCoordinator.getState().disposed) renderChatWorkspaceCapability();
-  });
 }
 
 function applyChatState(state) {
@@ -2243,7 +1599,7 @@ function visibleHistoryAnchor() {
 }
 
 function groupTimestamp(row, time, previous) {
-  if (selectedRuntimeMode !== 'chat' || !time.dateTime || !previous) return;
+  if (!time.dateTime || !previous) return;
   const now = new Date(time.dateTime), before = new Date(previous);
   if (now.toDateString() !== before.toDateString() || now < before || now - before >= 900000) return;
   row.classList.add('message--grouped');
@@ -2252,7 +1608,7 @@ function groupTimestamp(row, time, previous) {
 }
 
 function addMessage(role, content, options = {}) {
-  if (role === 'assistant' && selectedRuntimeMode === 'chat' && window.MaiStructuredReply) {
+  if (role === 'assistant' && window.MaiStructuredReply) {
     content = window.MaiStructuredReply.visibleHistoryText(content);
   }
   if (!options.history) messagesElement.querySelector('.runtime-welcome')?.remove();
@@ -2282,8 +1638,6 @@ function addMessage(role, content, options = {}) {
     time.dateTime = timestamp.iso;
   }
   article.append(bubble);
-  const operationCards = renderOperationResultCards(options.operationResults);
-  if (operationCards) article.append(operationCards);
   article.append(time);
   if (options.history) article.dataset.historyIndex = String(options.index);
   groupTimestamp(article, time, options.history ? options.previousAt : messagesElement.lastElementChild?.querySelector('time')?.dateTime);
@@ -2317,6 +1671,69 @@ function renderOperationResultCards(results) {
   return container;
 }
 
+function archiveGroup(label) {
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = label;
+  details.append(summary);
+  return details;
+}
+
+function archiveSessionEntry(session) {
+  const details = archiveGroup(session.title);
+  const transcript = document.createElement('div');
+  details.append(transcript);
+  let generation = 0;
+  details.addEventListener('toggle', async () => {
+    const request = ++generation;
+    if (!details.open) { transcript.replaceChildren(); return; }
+    transcript.textContent = '正在读取记录…';
+    try {
+      const record = await api.getWorkArchive(session.id);
+      if (request !== generation || !details.open || !details.isConnected) return;
+      transcript.textContent = record?.messages.length ? '' : '没有历史消息。';
+      for (const message of record?.messages || []) {
+        const article = document.createElement('article');
+        const heading = document.createElement('strong');
+        heading.textContent = (message.role === 'user' ? '你' : '麻衣') + ' · ' + new Date(message.createdAt).toLocaleString();
+        const body = document.createElement('p');
+        body.textContent = message.content;
+        article.append(heading, body);
+        if (message.toolSummary) {
+          const summary = document.createElement('small');
+          summary.textContent = message.toolSummary;
+          article.append(summary);
+        }
+        const operations = renderOperationResultCards(message.operationResults);
+        if (operations) article.append(operations);
+        transcript.append(article);
+      }
+    } catch (error) { if (request === generation) transcript.textContent = errorText(error); }
+  });
+  return details;
+}
+
+const workArchive = document.getElementById('work-archive');
+let archiveGeneration = 0;
+workArchive.addEventListener('toggle', async () => {
+  const request = ++archiveGeneration;
+  const content = document.getElementById('work-archive-content');
+  if (!workArchive.open) { content.replaceChildren(); return; }
+  content.textContent = '正在读取项目…';
+  try {
+    const { projects, sessions } = await api.getWorkArchive();
+    if (!workArchive.open || request !== archiveGeneration) return;
+    content.textContent = projects.length ? '' : '没有历史 Work 记录。';
+    for (const project of projects) {
+      const group = archiveGroup(project.name);
+      const records = sessions.filter(session => session.projectId === project.id);
+      if (!records.length) group.append(document.createTextNode('项目中没有历史会话。'));
+      for (const record of records) group.append(archiveSessionEntry(record));
+      content.append(group);
+    }
+  } catch (error) { if (request === archiveGeneration) content.textContent = errorText(error); }
+});
+
 function showWelcomeMessage() {
   messagesElement.innerHTML = '';
   conversation = [];
@@ -2330,15 +1747,15 @@ function showWelcomeMessage() {
   const description = document.createElement('p');
   description.textContent = chatConfig.configured
     ? '不必想好开场白，从此刻的心情开始就好。'
-    : '先连接模型。对话保存在本机，回复所需上下文会发送至你选择的模型服务。';
+    : '找不到内置模型。请重新安装完整版 Mai，再回来继续聊天。';
   const suggestions = document.createElement('div');
   suggestions.className = 'runtime-welcome__suggestions';
   if (!chatConfig.configured) {
     const connect = document.createElement('button');
     connect.type = 'button';
-    connect.id = 'welcome-connect-model';
-    connect.textContent = '连接模型';
-    connect.addEventListener('click', () => openSettings('model'));
+    connect.id = 'welcome-diagnostics';
+    connect.textContent = '查看诊断';
+    connect.addEventListener('click', () => openSettings('diagnostics'));
     suggestions.appendChild(connect);
   }
   const prompts = ['今天发生了一件事，想先告诉你', '陪我安静地聊一会儿', '帮我记住一个重要的约定'];
@@ -2386,11 +1803,6 @@ function resizeInput() {
 
 function configPayload() {
   return {
-    apiKey: modelProviderSelect.value === 'deepseek' ? apiKeyInput.value : '',
-    provider: modelProviderSelect.value,
-    model: modelSelect.value,
-    personality: personalitySelect.value,
-    customPrompt: customPromptInput.value,
     memoryEnabled: memoryEnabledInput.checked,
     proactiveGreetingEnabled: proactiveEnabledInput.checked,
     proactiveIntervalMinutes: Number(proactiveIntervalMinutesInput.value),
@@ -2403,33 +1815,6 @@ function configPayload() {
     weatherCity: weatherCityInput.value,
     appearance: appearancePayload()
   };
-}
-
-async function sendWorkspaceIntent(content, intent) {
-  const sessionId = activeChatSessionId();
-  const modeGeneration = runtimeModeGeneration;
-  const chatView = chatTurnCoordinator.getState();
-  const isCurrentChatView = () => !chatTurnCoordinator.getState().disposed
-    && selectedRuntimeMode === 'chat'
-    && runtimeModeGeneration === modeGeneration
-    && activeChatSessionId() === sessionId
-    && chatTurnCoordinator.isViewCurrent(chatView);
-  try {
-    const result = await api.executeChatWorkspaceCapability({
-      sessionId,
-      operation: intent.operation,
-      relativePath: intent.relativePath
-    });
-    if (!isCurrentChatView()) return null;
-    if (!result?.ok || !result.execution?.contextId) throw new Error(workspaceErrorText(result));
-    return sendMessage({ content, skipWorkspaceIntent: true, workspaceContextId: result.execution.contextId });
-  } catch (error) {
-    if (isCurrentChatView()) {
-      showNotice(errorText(error));
-      refreshChatWorkspaceCapability().catch(() => {});
-    }
-    return null;
-  }
 }
 
 function removeOptimisticMessage(targetConversation, message) {
@@ -2451,24 +1836,15 @@ async function cancelChatUiTurn() {
 }
 
 async function sendMessage(options = {}) {
-  if (selectedRuntimeMode !== 'chat') return null;
   const content = String(options.content ?? messageInput.value).trim();
   if (!content || chatTurnCoordinator.getState().busy) return;
   if (!chatConfig.configured) {
-    showNotice('先连接模型，再开始聊天。你的输入仍保留在聊天框中。');
-    openSettings('model');
+    showNotice('内置模型不可用。请重新安装完整版 Mai，你的草稿仍在这里。');
     return;
   }
 
-  if (options.skipWorkspaceIntent !== true) {
-    const intent = workspaceIntentFromChat(content);
-    if (intent) {
-      if (!chatWorkspaceStatus?.granted) {
-        if (!await selectChatWorkspaceCapability() || messageInput.value.trim() !== content) return;
-      }
-      return sendWorkspaceIntent(content, intent);
-    }
-  }
+  if (choosingAttachment) return;
+  const attachment = pendingAttachment;
 
   hideNotice();
   messageInput.value = '';
@@ -2496,6 +1872,8 @@ async function sendMessage(options = {}) {
     return null;
   }
 
+  pendingAttachment = null;
+  renderChatAttachment();
   let frame = 0;
   let visibleText = '';
   function paintStream() {
@@ -2510,7 +1888,7 @@ async function sendMessage(options = {}) {
     send: () => api.sendChat({
       sessionId: requestSessionId,
       messages: turnConversation,
-      workspaceContextId: options.workspaceContextId || ''
+      attachmentId: attachment?.id || ''
     }, text => {
       if (!turn.isCurrent() || !pending.isConnected) return;
       visibleText = text;
@@ -2545,7 +1923,7 @@ async function sendMessage(options = {}) {
     },
     onError: (error, currentTurn) => {
       if (!currentTurn.isCurrent()) return;
-      showChatFeedback('本次回复未完成。请稍后再次发送。');
+      showChatFeedback(attachment ? '本次附件消息未完成。请重新选择文件后发送。' : '本次回复未完成。请稍后再次发送。');
       // Keep the user's draft available. Retrying is an explicit edit/send, never an automatic request.
       if (!messageInput.value.trim()) messageInput.value = content;
       resizeInput();
@@ -2570,7 +1948,6 @@ function feedbackAction(container, label, action) {
 function showChatFeedback(message, editable = true) {
   showNotice(message, true);
   if (editable) feedbackAction(notice, '编辑后重试', () => messageInput.focus());
-  if (!chatConfig.configured) feedbackAction(notice, '模型连接', () => openSettings('model'));
   feedbackAction(notice, '查看诊断', () => openSettings('diagnostics'));
 }
 
@@ -2590,22 +1967,18 @@ async function submitSettings(afterSave, successMessage = '设置已保存。') 
       setSettingsStatus('设置已保存，正在执行操作…');
       await afterSave();
     }
-    setSettingsStatus(config.credentialStorageWarning || successMessage, Boolean(config.credentialStorageWarning));
+    setSettingsStatus(successMessage);
     hideNotice();
     if (messagesElement.querySelector('.runtime-welcome--chat')) showWelcomeMessage();
     if (!afterSave) refreshLifeState();
   } catch {
     setSettingsStatus(saved
-      ? '设置已保存，但后续操作未完成。请检查模型连接或稍后重试。'
+      ? '设置已保存，但后续操作未完成。请查看诊断或稍后重试。'
       : '设置未保存。输入仍保留在本窗口，请稍后重试或查看诊断。', true);
     feedbackAction(settingsStatus, '查看诊断', () => window.maiSettingsView.select('diagnostics', true));
   } finally {
     window.maiSettingsView.setBusy(false);
   }
-}
-
-async function testConnection() {
-  return submitSettings(() => api.testChatConnection(), '连接成功，现在可以返回聊天。');
 }
 
 async function previewGreeting() {
@@ -2617,25 +1990,6 @@ async function previewGirlfriendMessage() {
     const message = await api.sendGirlfriendMessage();
     if (message) setMood(message);
   }, '设置已保存，已完成女友消息请求。');
-}
-
-async function clearApiKey() {
-  if (window.maiSettingsView.isBusy()) return;
-  window.maiSettingsView.setBusy(true);
-  clearKeyButton.disabled = true;
-  try {
-    const config = await api.clearApiKey();
-    setConnection(config);
-    apiKeyInput.value = '';
-    keyHint.textContent = 'Key 会使用 Windows 系统加密并仅保存在本机。';
-    if (window.maiSettingsView?.isDirty()) updateAppearancePreview();
-    setSettingsStatus('本机保存的 API Key 已清除。');
-  } catch (error) {
-    setSettingsStatus(errorText(error), true);
-  } finally {
-    clearKeyButton.disabled = !chatConfig.configured;
-    window.maiSettingsView.setBusy(false);
-  }
 }
 
 const EPISODE_CATEGORY_LABELS = {
@@ -3100,7 +2454,7 @@ async function runContinuitySearch() {
     continuitySearchList.innerHTML = '';
     continuitySearchEmpty.classList.toggle('memory-empty--hidden', results.length > 0);
     continuitySearchEmpty.textContent = results.length ? '' : '没有找到相关内容。可以换一个更具体的关键词。';
-    continuitySearchSummary.textContent = `在本机找到 ${results.length} 条结果，没有调用 DeepSeek API。`;
+    continuitySearchSummary.textContent = `在本机找到 ${results.length} 条结果。`;
     for (const result of results) {
       const article = document.createElement('article');
       article.className = 'hub-item';
@@ -3434,7 +2788,6 @@ async function restoreFullBackup() {
     renderLifeState();
     renderMoments();
     const notes = [];
-    if (result.credentialsMissing) notes.push('本机没有可用 API Key，请在设置中重新配置');
     if (result.missingResources?.length) notes.push(`备份缺少：${result.missingResources.join('、')}`);
     if (result.unavailableKnowledgeSources?.length) notes.push(`${result.unavailableKnowledgeSources.length} 个知识资料源路径当前不可访问，已保留备份中的索引内容`);
     if (result.cleanupWarnings?.length) notes.push('恢复事务清理将在下次启动时继续');
@@ -3735,72 +3088,24 @@ function loadHistory(history, position) {
 
 composer.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (selectedRuntimeMode === 'agent') sendActionMessage();
-  else if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
+  if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
   else sendMessage();
 });
-document.getElementById('attach-folder').addEventListener('click', () => selectChatWorkspaceCapability());
+attachFileButton.addEventListener('click', selectChatAttachment);
 messageInput.addEventListener('input', resizeInput);
 messageInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
-  if (selectedRuntimeMode === 'agent') sendActionMessage();
-  else if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
+  if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
   else sendMessage();
 });
-runtimeSwitcherButton.addEventListener('click', () => {
-  const willOpen = runtimeSwitcherMenu.hidden;
-  runtimeSwitcherMenu.hidden = !willOpen;
-  runtimeSwitcherButton.setAttribute('aria-expanded', String(willOpen));
-});
-document.querySelectorAll('[data-mode-tab]').forEach((tab) => tab.addEventListener('click', () => setRuntimeMode(tab.dataset.modeTab)));
 document.getElementById('close-companion-inspector').addEventListener('click', () => setCompanionInspectorOpen(false));
-document.getElementById('close-work-inspector').addEventListener('click', () => setWorkInspectorOpen(false));
-for (const name of ['files', 'details']) {
-  const tab = document.getElementById(`work-${name}-tab`);
-  const select = () => {
-    for (const other of ['files', 'details']) {
-      const active = name === other;
-      const button = document.getElementById(`work-${other}-tab`);
-      button.setAttribute('aria-selected', String(active));
-      button.tabIndex = active ? 0 : -1;
-      document.getElementById(`work-${other}-panel`).hidden = !active;
-    }
-  };
-  tab.addEventListener('click', select);
-  tab.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 'files' : event.key === 'End' ? 'details' : name === 'files' ? 'details' : 'files';
-    const target = document.getElementById(`work-${next}-tab`);
-    target.click(); target.focus();
-  });
-}
-runtimeOptions.forEach((option) => option.addEventListener('click', () => setRuntimeMode(option.dataset.runtimeMode)));
-workInspectorToggle.addEventListener('click', () => setWorkInspectorOpen(!workInspectorOpen));
-workInspectorScrim.addEventListener('click', () => setWorkInspectorOpen(false));
 companionInspectorToggle.addEventListener('click', () => setCompanionInspectorOpen(!companionInspectorOpen));
 companionInspectorScrim.addEventListener('click', () => setCompanionInspectorOpen(false));
-agentEnableButton.addEventListener('click', enableActionRuntime);
-agentCancelButton.addEventListener('click', cancelAction);
-newActionButton.addEventListener('click', beginNewAction);
-newWorkProjectButton.addEventListener('click', createWorkProject);
-renameWorkProjectButton.addEventListener('click', () => renameCurrentWorkProject());
-refreshWorkDataButton.addEventListener('click', refreshWorkData);
-agentSettingsButton.addEventListener('click', openSettings);
 chooseCustomWallpaperButton.addEventListener('click', chooseCustomWallpaper);
 clearCustomWallpaperButton.addEventListener('click', clearCustomWallpaper);
-selectActionWorkspaceButton.addEventListener('click', selectActionWorkspace);
-refreshActionWorkspaceButton.addEventListener('click', () => { refreshWorkspaceExplorer().catch((error) => showNotice(errorText(error))); });
-closeWorkspacePreviewButton.addEventListener('click', () => {
-  workRendererBindings.closeWorkspacePreview(workRendererBindings.getExplorerIdentity());
-});
-workspacePreviewOverlay.addEventListener('pointerdown', (event) => {
-  if (event.target === workspacePreviewOverlay) closeWorkspacePreviewButton.click();
-});
 settingsButton.addEventListener('click', openSettings);
 maiAvatarButton.addEventListener('click', () => openAvatarPicker('mai'));
-agentAvatarButton.addEventListener('click', () => openAvatarPicker('mai'));
 userAvatarButton.addEventListener('click', () => openAvatarPicker('user'));
 memoryButton.addEventListener('click', openMemory);
 assistantButton.addEventListener('click', () => api.openAssistant('today'));
@@ -3857,48 +3162,22 @@ inputDialogCancel.addEventListener('click', () => closeInputDialog(null));
 inputDialogOverlay.addEventListener('pointerdown', (event) => { if (event.target === inputDialogOverlay) closeInputDialog(null); });
 conversationContextRename.addEventListener('click', async () => {
   const session = conversationContextSession();
-  const kind = conversationContextKind;
-  const workIdentity = conversationContextWorkIdentity;
-  const workProjectId = conversationContextWorkProjectId;
   closeConversationContextMenu();
-  if (kind === 'project') {
-    if (session && workRendererBindings.isViewCurrent(workIdentity)) await renameCurrentWorkProject(session, workIdentity);
-    return;
-  }
-  await renameConversationSession(session, kind, workIdentity, workProjectId);
+  await renameConversationSession(session);
 });
 conversationContextDelete.addEventListener('click', async () => {
   const session = conversationContextSession();
-  const kind = conversationContextKind;
-  const workIdentity = conversationContextWorkIdentity;
-  const workProjectId = conversationContextWorkProjectId;
   closeConversationContextMenu();
-  if (kind === 'project') {
-    if (!session || !workRendererBindings.isViewCurrent(workIdentity)) return;
-    if (workRendererBindings.isCurrentModeBusy('agent')) { showNotice('请先等待任务结束或停止任务。'); return; }
-    const count = allWorkSessions.filter(item => item.projectId === session.id).length;
-    if (!window.confirm(`删除项目“${session.name}”及其中的 ${count} 条任务记录？磁盘上的 Workspace 文件会保留。`)) return;
-    try {
-      if (await workRendererBindings.deleteProject(session.id, workIdentity)) showNotice('Work 项目已删除。');
-    } catch (error) { if (workRendererBindings.isViewCurrent(workIdentity)) showNotice(errorText(error)); }
-    return;
-  }
-  await deleteConversationSession(session, kind, workIdentity, workProjectId);
+  await deleteConversationSession(session);
 });
 document.addEventListener('pointerdown', (event) => {
   if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden') && !conversationContextMenu.contains(event.target)) closeConversationContextMenu();
-  if (!runtimeSwitcher.contains(event.target)) {
-    runtimeSwitcherMenu.hidden = true;
-    runtimeSwitcherButton.setAttribute('aria-expanded', 'false');
-  }
 });
 window.addEventListener('blur', closeConversationContextMenu);
-window.addEventListener('resize', () => { closeConversationContextMenu(); syncWorkInspectorDrawer(); syncCompanionInspectorDrawer(); });
+window.addEventListener('resize', () => { closeConversationContextMenu(); syncCompanionInspectorDrawer(); });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  if (!runtimeSwitcherMenu.hidden) { runtimeSwitcherMenu.hidden = true; runtimeSwitcherButton.setAttribute('aria-expanded', 'false'); }
-  else if (!workspacePreviewOverlay.hidden) closeWorkspacePreviewButton.click();
-  else if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
+  if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
   else if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden')) closeConversationContextMenu();
   else if (!avatarPickerOverlay.classList.contains('overlay--hidden')) closeAvatarPicker();
   else if (!settingsOverlay.classList.contains('overlay--hidden')) closeSettings();
@@ -3906,19 +3185,10 @@ document.addEventListener('keydown', (event) => {
   else if (!sharedLifeOverlay.classList.contains('overlay--hidden')) closeSharedLife();
   else if (!lifeOverlay.classList.contains('overlay--hidden')) closeLife();
   else if (!momentsOverlay.classList.contains('overlay--hidden')) closeMoments();
-  else if (workInspectorOpen) setWorkInspectorOpen(false);
   else if (companionInspectorOpen) setCompanionInspectorOpen(false);
   else if (!historySidebar.classList.contains('history-sidebar--closed')) closeHistory();
 });
 saveSettingsButton.addEventListener('click', saveSettings);
-testConnectionButton.addEventListener('click', testConnection);
-modelSelect.addEventListener('change', () => { modelDrafts[modelProviderSelect.value] = modelSelect.value; });
-modelProviderSelect.addEventListener('change', () => {
-  renderModelSettings();
-  if (modelProviderSelect.value === 'local') refreshLocalModels();
-});
-refreshLocalModelsButton.addEventListener('click', refreshLocalModels);
-clearKeyButton.addEventListener('click', clearApiKey);
 previewGreetingButton.addEventListener('click', previewGreeting);
 previewGirlfriendButton.addEventListener('click', previewGirlfriendMessage);
 clearMemoryButton.addEventListener('click', clearAllMemory);
@@ -3978,15 +3248,13 @@ try {
 }
 window.addEventListener('beforeunload', () => {
   chatTurnCoordinator.dispose();
-  workRendererBindings.dispose();
   clearTimeout(portraitReactionTimer);
 });
 
 Promise.all([
   api.getChatConfig(), api.getChatState(), api.getMemories(), api.getMemoryDiagnostics(),
   api.getSharedLife(), api.getLifeHub(), api.getContinuity(), api.getLifeState(), api.getMomentsState(),
-  api.getActionStatus().catch((error) => ({ enabled: false, available: false, reason: errorText(error) })), api.getWorkData().catch(() => ({ projects: [], sessions: [], lastOpenedProjectId: '' }))
-]).then(([config, chatState, storedMemories, storedMemoryDiagnostics, storedSharedLife, storedLifeHub, storedContinuity, storedLifeState, storedMomentsState, storedActionRuntimeStatus, storedWorkData]) => {
+]).then(([config, chatState, storedMemories, storedMemoryDiagnostics, storedSharedLife, storedLifeHub, storedContinuity, storedLifeState, storedMomentsState]) => {
   if (chatTurnCoordinator.getState().disposed) return;
   setConnection(config);
   memories = storedMemories;
@@ -3996,10 +3264,8 @@ Promise.all([
   continuityState = storedContinuity;
   lifeState = storedLifeState;
   momentsState = storedMomentsState;
-  workRendererBindings.setInitialRuntimeStatus(storedActionRuntimeStatus);
-  workRendererBindings.setInitialData(storedWorkData);
   renderMemories(); renderSharedLife(); renderLifeState(); renderMoments(); applyChatState(chatState);
-  setRuntimeMode('chat');
+  syncCompanionInspectorDrawer();
   if (!config.configured) openSettings(); else messageInput.focus();
 }).catch((error) => {
   if (!chatTurnCoordinator.getState().disposed) showNotice(errorText(error));
@@ -4011,21 +3277,14 @@ api.onMomentsUpdated((state) => { momentsState = state; renderMoments(); });
 api.onSharedLifeUpdated((state) => { sharedLifeState = state; renderSharedLife(); });
 api.onLifeHubUpdated((state) => { lifeHubState = state; renderSharedLife(); });
 api.onContinuityUpdated((state) => { continuityState = state; renderSharedLife(); renderCompanionWorkspace(); });
-window.addEventListener('focus', () => {
-  if (selectedRuntimeMode !== 'agent') return;
-  workRendererBindings.markWorkspaceStale(workRendererBindings.getExplorerIdentity());
-});
 api.onChatProactiveGreeting(async (payload) => {
   if (chatTurnCoordinator.getState().disposed) return;
   const eventView = chatTurnCoordinator.getState();
   if (!payload?.sessionId || payload.sessionId === eventView.sessionId) {
-    const renderInChat = selectedRuntimeMode === 'chat';
-    if (renderInChat) addMessage('assistant', payload.content, { proactive: true, createdAt: payload.createdAt, messageId: payload.id });
+    addMessage('assistant', payload.content, { proactive: true, createdAt: payload.createdAt, messageId: payload.id });
     conversation.push({ role: 'assistant', content: payload.content });
     conversation = conversation.slice(-MAX_RENDER_CONTEXT_MESSAGES);
-    if (renderInChat) {
       setMood(payload);
-    }
   }
   try {
     const refreshed = await chatTurnCoordinator.refreshSessionMetadata(() => api.getChatState());

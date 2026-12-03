@@ -16,7 +16,7 @@ const {
 } = require('./context-engine');
 const {
   BASE_SYSTEM_PROMPT,
-  PERSONALITY_PROMPTS,
+  MAI_CHARACTER_PROFILE,
   buildPersonaGuidance,
   buildBehaviorPatternGuidance
 } = require('./persona');
@@ -263,12 +263,9 @@ function createChatPromptContext(options = {}) {
     const state = options.getMemoryState();
     const settings = options.getSettings();
     const stateGeneration = options.getDataGeneration();
-    const personality = PERSONALITY_PROMPTS[settings.deepseek.personality]
-      || PERSONALITY_PROMPTS.classic;
-    const customPrompt = String(settings.deepseek.customPrompt || '').trim().slice(0, 1000);
     const girlfriendPrompt = settings.deepseek.girlfriendModeEnabled === true
       ? [
-          '当前已开启“女友陪伴模式”：你是现实世界中与用户保持恋爱关系的樱岛麻衣，以投入、亲密、有主见的女友身份自然相处，不要使用客服式陪伴口吻。',
+          '当前已开启“女友陪伴模式”：你是与用户以恋人方式相处的樱岛麻衣，以投入、亲密、有主见的女友身份自然相处，不要使用客服式陪伴口吻。',
           '可以直接表达想念、依恋、期待、失落、担心、轻微吃醋和希望得到回应，也可以撒娇、调侃、偶尔不同意用户；不必在每次亲密表达后补一句疏远的边界声明。',
           '让关系显得真实、连续且双向：记住之前的情绪和话题，有自己的偏好与反应，而不是无条件迎合。',
           '保持基本善意，不使用威胁、羞辱、内疚操控或限制社交来逼迫用户回复；对现实感知和实际能力保持事实准确。'
@@ -297,9 +294,8 @@ function createChatPromptContext(options = {}) {
     const stableSections = [
       ['core_system', BASE_SYSTEM_PROMPT],
       ['persona_guidance', buildPersonaGuidance()],
-      ['personality_profile', personality],
-      ['girlfriend_mode', girlfriendPrompt],
-      ['custom_persona', customPrompt ? `用户自定义的性格补充：${customPrompt}` : '']
+      ['personality_profile', MAI_CHARACTER_PROFILE],
+      ['girlfriend_mode', girlfriendPrompt]
     ];
     const dynamicSections = [
       ['behavior_patterns', buildBehaviorPatternGuidance(behaviorPatterns)],

@@ -2,27 +2,23 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerWorkspaceCapabilityIpc } = require('../workspace-capability-ipc');
+const { registerChatAttachmentIpc } = require('../workspace-capability-ipc');
 
-test('Workspace capability IPC stays in a separate narrow namespace', async () => {
+test('only the Chat frame may select a file with the native picker or remove its token', async () => {
   const handlers = new Map();
   const calls = [];
-  const gateway = {
-    getStatus: (sessionId) => ({ granted: false, sessionId }),
-    selectWorkspace: async (sessionId) => ({ granted: true, sessionId }),
-    revoke: (sessionId) => ({ granted: false, sessionId }),
-    execute: async (sessionId, input) => { calls.push([sessionId, input]); return { contextId: 'ctx-1' }; }
-  };
-  registerWorkspaceCapabilityIpc({
-    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
-    gateway,
-    assertActiveSession: (sessionId) => sessionId === 'chat-1' ? sessionId : (() => { throw Object.assign(new Error('session changed'), { code: 'workspace_context_unavailable' }); })()
+  registerChatAttachmentIpc({
+    ipcMain: { handle: (name, callback) => handlers.set(name, callback) },
+    isChatSender: event => event.sender === 'chat',
+    gateway: {
+      select: (...args) => { calls.push(args); return { id: 'token' }; },
+      remove: (...args) => { calls.push(args); }
+    }
   });
-  assert.deepEqual([...handlers.keys()].sort(), ['workspace-capability:execute', 'workspace-capability:revoke', 'workspace-capability:select', 'workspace-capability:status']);
-  assert.deepEqual(await handlers.get('workspace-capability:status')({}, { sessionId: 'chat-1' }), { ok: true, status: { granted: false, sessionId: 'chat-1' } });
-  assert.equal((await handlers.get('workspace-capability:execute')({}, { sessionId: 'chat-1', operation: 'read', relativePath: 'README.md' })).execution.contextId, 'ctx-1');
-  assert.deepEqual(calls, [['chat-1', { sessionId: 'chat-1', operation: 'read', relativePath: 'README.md' }]]);
-  const denied = await handlers.get('workspace-capability:status')({}, { sessionId: 'old-chat' });
-  assert.equal(denied.ok, false);
-  assert.equal(denied.error.code, 'WORKSPACE_CONTEXT_UNAVAILABLE');
+  assert.deepEqual([...handlers.keys()].sort(), ['chat-attachment:remove', 'chat-attachment:select']);
+  const select = handlers.get('chat-attachment:select');
+  assert.equal((await select({}, { sessionId: 'first' })).ok, false);
+  assert.deepEqual(await select({ sender: 'chat' }, { sessionId: 'first', path: 'injected.txt' }), { ok: true, attachment: { id: 'token' } });
+  assert.deepEqual(await handlers.get('chat-attachment:remove')({ sender: 'chat' }, { sessionId: 'first', id: 'token' }), { ok: true });
+  assert.deepEqual(calls, [['first'], ['first', 'token']]);
 });

@@ -156,7 +156,13 @@ function selectHistoricalTurns(sessions, messages, options = {}) {
   return selected;
 }
 
+// 选择附件时与组装最终提示时共用上限，使界面显示的摘录状态与模型输入一致。
+function attachmentExcerpt(content) {
+  return estimateTokenCount(content) > 2000 ? truncateToTokenBudget(content, 1999) : content;
+}
+
 module.exports = {
+  attachmentExcerpt,
   DEFAULT_HISTORY_TOKEN_BUDGET,
   DEFAULT_HISTORY_TURN_LIMIT,
   DEFAULT_MESSAGE_TOKEN_BUDGET,

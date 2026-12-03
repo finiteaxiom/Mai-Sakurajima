@@ -1,22 +1,18 @@
 'use strict';
 
-const { workspaceErrorDetails } = require('./agent/workspace-error');
+const { AttachmentError } = require('./workspace-capability-gateway');
 
-function registerWorkspaceCapabilityIpc({ ipcMain, gateway, assertActiveSession }) {
-  if (!ipcMain || typeof ipcMain.handle !== 'function') throw new TypeError('Workspace capability IPC requires ipcMain.handle().');
-  if (!gateway || typeof gateway.getStatus !== 'function') throw new TypeError('Workspace capability IPC requires a gateway.');
-  if (typeof assertActiveSession !== 'function') throw new TypeError('Workspace capability IPC requires assertActiveSession().');
-
-  const session = (input) => assertActiveSession(String(input?.sessionId || ''));
-  const run = async (callback) => {
-    try { return await callback(); }
-    catch (error) { return { ok: false, error: workspaceErrorDetails(error) }; }
-  };
-
-  ipcMain.handle('workspace-capability:status', (_event, input) => run(async () => ({ ok: true, status: gateway.getStatus(session(input)) })));
-  ipcMain.handle('workspace-capability:select', (_event, input) => run(async () => ({ ok: true, status: await gateway.selectWorkspace(session(input)) })));
-  ipcMain.handle('workspace-capability:revoke', (_event, input) => run(async () => ({ ok: true, status: gateway.revoke(session(input)) })));
-  ipcMain.handle('workspace-capability:execute', (_event, input) => run(async () => ({ ok: true, execution: await gateway.execute(session(input), input) })));
+function registerChatAttachmentIpc({ ipcMain, gateway, isChatSender }) {
+  const handle = (channel, action) => ipcMain.handle(channel, async (event, input) => {
+    try {
+      if (!isChatSender(event)) throw new AttachmentError('请在当前聊天中选择附件。');
+      return { ok: true, ...await action(input || {}) };
+    } catch (error) {
+      return { ok: false, error: { userMessage: error instanceof AttachmentError ? error.message : '无法读取这个文件，请重新选择。' } };
+    }
+  });
+  handle('chat-attachment:select', async ({ sessionId }) => ({ attachment: await gateway.select(sessionId) }));
+  handle('chat-attachment:remove', ({ sessionId, id }) => { gateway.remove(sessionId, id); });
 }
 
-module.exports = { registerWorkspaceCapabilityIpc };
+module.exports = { registerChatAttachmentIpc };

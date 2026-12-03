@@ -26,7 +26,18 @@ function launch(index) {
 }
 try {
   const first = launch(1);
+  const settingsFile = path.join(root, 'mai-pet-deepseek-settings.json');
+  const legacy = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  legacy.model = { provider: 'local', localModel: 'legacy-model' };
+  legacy.deepseek.customPrompt = '旧设置中的人格';
+  legacy.deepseek.apiKeyEncrypted = 'opaque-test-cipher';
+  fs.writeFileSync(settingsFile, JSON.stringify(legacy));
   const next = launch(2);
+  const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  assert.equal(saved.model.provider, 'embedded');
+  assert.equal(saved.deepseek.customPrompt, legacy.deepseek.customPrompt);
+  assert.equal(saved.deepseek.apiKeyEncrypted, legacy.deepseek.apiKeyEncrypted);
+  for (const { question, reply, captures } of [first, next]) console.log(JSON.stringify({ question, reply, captures }));
   assert.ok(next.previous.includes(first.reply), 'First reply should still be readable after restart');
 } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 console.log('Passed first-run offline Chat, model settings, local generation and restart persistence.');

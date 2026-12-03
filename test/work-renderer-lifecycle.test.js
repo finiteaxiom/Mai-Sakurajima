@@ -249,21 +249,10 @@ async function withIntegration(callback, options = {}) {
   }
 }
 
-test('Work Renderer scripts are classic IIFEs loaded before chat.js', () => {
-  const page = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.html'), 'utf8');
-  const scripts = [
-    'chat-turn-coordinator.js',
-    'work-renderer-controller.js',
-    'workspace-explorer-controller.js',
-    'work-renderer-bindings.js',
-    'chat.js'
-  ].map((file) => page.indexOf(`<script src="${file}"></script>`));
-  assert.ok(scripts.every((index) => index >= 0));
-  assert.deepEqual([...scripts].sort((a, b) => a - b), scripts);
-  for (const file of scripts.slice(1, 4)) {
-    const name = ['work-renderer-controller.js', 'workspace-explorer-controller.js', 'work-renderer-bindings.js'][scripts.indexOf(file) - 1];
-    assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', name), 'utf8'), /^\(function attach/);
-  }
+test('production Chat omits all retired Work scripts', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.html'), 'utf8');
+  assert.match(html, /chat-turn-coordinator\.js/);
+  assert.doesNotMatch(html, /work-renderer-|workspace-explorer-controller\.js/);
 });
 
 test('Work refresh and project/session selection preserve the Work mode through real WorkStore and IPC', async () => {
@@ -281,79 +270,6 @@ test('Work refresh and project/session selection preserve the Work mode through 
     assert.equal(integration.bindings.getIdentity().workSessionId, integration.sessionB2.id);
     await waitFor(() => integration.bindings.getExplorerState().listings.has('') && !integration.bindings.getExplorerState().loading, 'selected project Explorer should settle');
     assert.ok(integration.apiCalls.some((call) => call.channel === 'agent:open-project' && call.args[0] === integration.projectB.id));
-  });
-});
-
-test('a delayed configure callback cannot run Chat UI effects after changing to Chat', async () => {
-  await withIntegration(async (integration) => {
-    await integration.initialize({ agent: true });
-    const configure = integration.deferNext('configure');
-    let focused = 0;
-    let hidden = 0;
-    const sandbox = {
-      workRendererBindings: integration.bindings,
-      messageInput: { focus() { focused += 1; } },
-      hideNotice() { hidden += 1; },
-      showNotice() {},
-      errorText: (error) => String(error?.message || error)
-    };
-    const enableActionRuntime = loadRendererFunction(sandbox, 'async function enableActionRuntime()', '\nasync function sendActionMessage()', 'enableActionRuntime');
-    const pending = enableActionRuntime();
-    await configure.started;
-    integration.bindings.activateMode('chat');
-    configure.gate.resolve();
-    await pending;
-    assert.equal(focused, 0);
-    assert.equal(hidden, 0);
-  });
-});
-
-test('Work session rename/delete UI waits are bound to the captured project view and use controller methods', async () => {
-  await withIntegration(async (integration) => {
-    await integration.initialize({ agent: true });
-    const identity = integration.bindings.getIdentity();
-    const notices = [];
-    let resolveDialog;
-    const sandbox = {
-      conversationContextKind: 'work',
-      workRendererBindings: integration.bindings,
-      api: integration.api,
-      showNotice: (message) => notices.push(message),
-      errorText: (error) => String(error?.message || error),
-      openInputDialog: () => new Promise((resolve) => { resolveDialog = resolve; }),
-      window: { confirm: () => true }
-    };
-    const rename = loadRendererFunction(sandbox, 'async function renameConversationSession(', '\nasync function deleteConversationSession(', 'renameConversationSession');
-    const renamePending = rename(integration.workStore.getSession(integration.sessionA.id), 'work', identity);
-    integration.bindings.activateMode('chat');
-    resolveDialog({ title: '切换期间的旧操作' });
-    assert.equal(await renamePending, false);
-    assert.equal(integration.workStore.getSession(integration.sessionA.id).title, 'A 记录一');
-    assert.equal(notices.length, 0);
-
-    integration.bindings.activateMode('agent');
-    const current = integration.bindings.getIdentity();
-    sandbox.openInputDialog = async () => ({ title: '重命名后的记录' });
-    assert.equal(await rename(integration.workStore.getSession(integration.sessionA.id), 'work', current), true);
-    assert.equal(integration.workStore.getSession(integration.sessionA.id).title, '重命名后的记录');
-    assert.equal(notices.at(-1), '对话名称已更新。');
-    assert.ok(integration.apiCalls.some((call) => call.channel === 'agent:rename-work-session'
-      && call.args[0].projectId === integration.projectA.id
-      && call.args[0].workSessionId === integration.sessionA.id));
-
-    assert.equal(await rename(integration.workStore.getSession(integration.sessionB.id), 'work', current, integration.projectB.id), true);
-    assert.equal(integration.workStore.getSession(integration.sessionB.id).title, '重命名后的记录');
-    assert.ok(integration.apiCalls.some((call) => call.channel === 'agent:rename-work-session'
-      && call.args[0].projectId === integration.projectB.id
-      && call.args[0].workSessionId === integration.sessionB.id));
-
-    const remove = loadRendererFunction(sandbox, 'async function deleteConversationSession(', '\nfunction setConnection(', 'deleteConversationSession');
-    assert.equal(await remove(integration.workStore.getSession(integration.sessionA.id), 'work', current), true);
-    assert.equal(integration.workStore.getSession(integration.sessionA.id), null);
-    assert.equal(notices.at(-1), '这条 Work 记录已删除。');
-    assert.ok(integration.apiCalls.some((call) => call.channel === 'agent:delete-work-session'
-      && call.args[0].projectId === integration.projectA.id
-      && call.args[0].workSessionId === integration.sessionA.id));
   });
 });
 
@@ -506,44 +422,6 @@ test('Work event subscriptions dispose once and mode-specific busy projection st
   });
 });
 
-test('Workspace intent read completing after a Work switch cannot start a hidden Chat send', async () => {
-  await withIntegration(async (integration) => {
-    await integration.initialize();
-    const capabilityGate = deferred();
-    let capabilityStarted;
-    const capabilityStart = new Promise((resolve) => { capabilityStarted = resolve; });
-    const coordinator = createChatTurnCoordinator({ api: {} });
-    coordinator.applyChatState({ activeSessionId: 'chat-session', messages: [] });
-    const sandbox = {
-      selectedRuntimeMode: 'chat',
-      runtimeModeGeneration: 0,
-      chatTurnCoordinator: coordinator,
-      workRendererBindings: integration.bindings,
-      activeChatSessionId: () => coordinator.getState().sessionId,
-      api: { executeChatWorkspaceCapability: async () => { capabilityStarted(); return capabilityGate.promise; } },
-      sendMessageCalls: [],
-      sendMessage(options) { this.sendMessageCalls.push(options); },
-      showNotice() {},
-      errorText: (error) => String(error?.message || error),
-      refreshChatWorkspaceCapability: async () => {}
-    };
-    const sendWorkspaceIntent = loadRendererFunction(sandbox, 'async function sendWorkspaceIntent(', '\nfunction removeOptimisticMessage(', 'sendWorkspaceIntent');
-    const pending = sendWorkspaceIntent('请看看 README', { operation: 'read', relativePath: 'README.md' });
-    await capabilityStart;
-    integration.bindings.activateMode('agent');
-    sandbox.selectedRuntimeMode = 'agent';
-    sandbox.runtimeModeGeneration += 1;
-    const workMessages = ['当前 Work DOM'];
-    const sendMessage = loadRendererFunction({ selectedRuntimeMode: 'agent' }, 'async function sendMessage(options = {})', '\nasync function saveSettings()', 'sendMessage');
-    assert.equal(await sendMessage({ content: '不能进入 Work' }), null);
-    capabilityGate.resolve({ ok: true, execution: { contextId: 'one-time-context' } });
-    assert.equal(await pending, null);
-    assert.deepEqual(sandbox.sendMessageCalls, []);
-    assert.deepEqual(workMessages, ['当前 Work DOM']);
-    coordinator.dispose();
-  });
-});
-
 test('Chat history actions keep Chat routing even after the Work context menu was last used', async () => {
   await withIntegration(async (integration) => {
     await integration.initialize({ agent: true });
@@ -577,51 +455,29 @@ test('Chat history actions keep Chat routing even after the Work context menu wa
   });
 });
 
-test('a Chat proactive greeting updates Chat memory and metadata while Work is visible, then renders on return', async () => {
+test('a proactive greeting renders in Chat and updates metadata', async () => {
+  const state = { activeSessionId: 'chat-session', sessions: [{ id: 'chat-session', messageCount: 2 }] };
   const metadata = [];
-  const coordinator = createChatTurnCoordinator({
-    api: { async getChatState() { return { activeSessionId: 'chat-session', sessions: [{ id: 'chat-session', messageCount: 2 }] }; } },
-    onApplySessionMetadata: (state) => metadata.push(state)
-  });
-  coordinator.applyChatState({ activeSessionId: 'chat-session', messages: [] });
-  const integration = createIntegration();
+  const coordinator = createChatTurnCoordinator({ api: {}, onApplySessionMetadata: value => metadata.push(value) });
+  coordinator.applyChatState({ ...state, messages: [] });
   const rendered = [];
   const sandbox = {
-    selectedRuntimeMode: 'agent',
     chatTurnCoordinator: coordinator,
-    conversation: [{ role: 'user', content: '先前的 Chat 消息' }],
-    runtimeSessions: [],
+    conversation: [],
     MAX_RENDER_CONTEXT_MESSAGES: 30,
     addMessage: (...args) => rendered.push(args),
-    setMood: () => assert.fail('hidden Chat mood must not render into Work mode'),
-    api: { getChatState: async () => ({ activeSessionId: 'chat-session', sessions: [{ id: 'chat-session', messageCount: 2 }] }) },
+    setMood() {},
+    api: { getChatState: async () => state },
     refreshLifeState: async () => {}
   };
   try {
-    await integration.initialize();
-    integration.bindings.activateMode('agent');
-    await waitFor(() => integration.bindings.getExplorerState().listings.has(''), 'Work Workspace root should load before the greeting test');
     const greeting = loadProactiveGreetingCallback(sandbox);
-    await greeting({ id: 'greeting-1', sessionId: 'chat-session', content: 'Work 期间到来的 Chat 问候', createdAt: '2026-10-20T00:00:00.000Z' });
-    assert.equal(sandbox.conversation.at(-1).content, 'Work 期间到来的 Chat 问候');
-    assert.equal(rendered.length, 0);
+    await greeting({ id: 'greeting', sessionId: 'chat-session', content: '早上好' });
+    assert.equal(rendered.length, 1);
+    assert.equal(rendered[0][1], '早上好');
+    assert.equal(sandbox.conversation[0].content, '早上好');
     assert.equal(metadata.length, 1);
-    integration.bindings.activateMode('chat');
-    sandbox.selectedRuntimeMode = 'chat';
-    const loadHistory = loadRendererFunction({
-      conversation: [],
-      messagesElement: { innerHTML: '' },
-      addMessage: (...args) => rendered.push(args),
-      MAX_RENDER_CONTEXT_MESSAGES: 30,
-      setMood() {}
-    }, 'function loadHistory(history, position)', '\ncomposer.addEventListener(', 'loadHistory');
-    loadHistory(sandbox.conversation);
-    assert.ok(rendered.some(([role, content]) => role === 'assistant' && content === 'Work 期间到来的 Chat 问候'));
-  } finally {
-    integration.dispose();
-    fs.rmSync(integration.root, { recursive: true, force: true });
-    coordinator.dispose();
-  }
+  } finally { coordinator.dispose(); }
 });
 
 test('delete a non-selected Work project and then the final selected project via bindings and IPC', async () => {

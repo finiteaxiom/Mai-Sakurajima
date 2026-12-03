@@ -1,4 +1,6 @@
-# Ollama 本地聊天
+# 历史记录 · Ollama 本地聊天
+
+以下为旧版开发记录。当前桌面端固定使用随包 Qwen，运行说明见 [内置模型](MODEL-PROVIDERS.md)。
 
 ## 使用
 

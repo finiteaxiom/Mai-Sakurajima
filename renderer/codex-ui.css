@@ -407,7 +407,7 @@
   box-shadow: 0 0 0 3px rgba(40, 38, 38, 0.055), var(--codex-shadow-float);
 }
 
-.ui-chat .chat-workspace-capability {
+.ui-chat .chat-attachment {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -416,7 +416,7 @@
   color: var(--codex-text-muted);
   font-size: 12px;
 }
-.ui-chat .chat-workspace-capability__chip {
+.ui-chat .chat-attachment__chip {
   display: inline-flex;
   align-items: center;
   max-width: min(100%, 360px);
@@ -430,8 +430,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ui-chat .chat-workspace-capability button,
-.ui-chat .workspace-capability-request button {
+.ui-chat .chat-attachment button {
   min-height: 27px;
   padding: 3px 9px;
   color: var(--codex-text-soft);
@@ -441,22 +440,7 @@
   font: inherit;
   cursor: pointer;
 }
-.ui-chat .chat-workspace-capability button:hover,
-.ui-chat .workspace-capability-request button:hover { color: var(--codex-text); background: var(--codex-surface-hover); }
-.ui-chat .workspace-capability-request {
-  width: min(100%, 580px);
-  margin: 10px auto;
-  padding: 14px;
-  border: 1px solid var(--codex-border);
-  border-radius: 14px;
-  background: var(--codex-surface);
-  box-shadow: var(--codex-shadow-float);
-}
-.ui-chat .workspace-capability-request strong { display: block; color: var(--codex-text); }
-.ui-chat .workspace-capability-request p { margin: 6px 0 10px; color: var(--codex-text-muted); font-size: 13px; line-height: 1.5; }
-.ui-chat .workspace-capability-request__actions { display: flex; gap: 8px; }
-.ui-chat .workspace-capability-request__actions button:first-child { color: #fff; border-color: var(--codex-accent); background: var(--codex-accent); }
-
+.ui-chat .chat-attachment button:hover { color: var(--codex-text); background: var(--codex-surface-hover); }
 .ui-chat #message-input {
   min-height: 42px;
   padding: 9px 3px;

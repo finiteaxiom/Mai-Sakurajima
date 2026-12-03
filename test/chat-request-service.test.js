@@ -179,6 +179,17 @@ test('Chat request service passes bounded Workspace data only through the system
   assert.equal(generation.messages[1].content, '看看 README');
 });
 
+test('long Chinese attachment leaves room for the compact model persona and recalled facts', async () => {
+  const { workspaceContextText } = require('../chat-request-service');
+  const { estimateTokenCount } = require('../context-engine');
+  const content = '开头信息' + '文本'.repeat(6000) + '末尾信息';
+  const prompt = workspaceContextText({ payload: { kind: 'workspace_file', relativePath: '笔记.md', content, contentChars: content.length } });
+  assert.match(prompt, /开头摘录/);
+  assert.match(prompt, /开头信息/);
+  assert.doesNotMatch(prompt, /末尾信息/);
+  assert.ok(estimateTokenCount(prompt) < 2300);
+});
+
 test('Chat request service emits optional cache diagnostics after a successful model response', async () => {
   const diagnostics = [];
   const { service } = createHarness({

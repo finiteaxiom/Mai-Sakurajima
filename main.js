@@ -64,9 +64,6 @@ const {
   publicMoments
 } = require('./moments');
 const {
-  PERSONALITY_PROMPTS
-} = require('./persona');
-const {
   advanceWorldState,
   defaultWorldState,
   normalizeWorldState
@@ -121,23 +118,15 @@ const { initializeStorage } = require('./storage');
 const { ChatService } = require('./chat-service');
 const { createChatRequestLifecycle } = require('./chat-request-lifecycle');
 const { createChatTurnStateWriter } = require('./chat-turn-state');
-const { getApiKey: getStoredApiKey, migratePlaintextApiKey, setApiKey: setStoredApiKey } = require('./api-key-storage');
+const { migratePlaintextApiKey } = require('./api-key-storage');
 const { ChatRequestService } = require('./chat-request-service');
 const { createChatPromptContext } = require('./chat-prompt-context');
 const { createChatRealityContext } = require('./chat-reality-context');
 const { serializeHistoricalAssistantReplies } = require('./chat-history-boundary');
 const { createLlmCacheDiagnosticLogger } = require('./llm-cache-diagnostics');
-const { runConversationMessageBisect, runConversationMessageShapeAudit, runIncrementalSmoke } = require('./deepseek-incremental-smoke');
 const { ModelGateway } = require('./model-gateway');
 const { ModelProviderRegistry, PROVIDER_IDS } = require('./model-provider-registry');
-const { EmbeddedModelProvider, MODEL: EMBEDDED_MODEL } = require('./embedded-model-provider');
-const { LocalModelProvider, normalizeLocalModel, OLLAMA_ENDPOINT } = require('./local-model-provider');
-const {
-  DEEPSEEK_ENDPOINT,
-  DEEPSEEK_MODELS,
-  DeepSeekProvider,
-  emptyResponseMessage
-} = require('./deepseek-provider');
+const { EmbeddedModelProvider, MODEL: EMBEDDED_MODEL, CONTEXT_WINDOW: EMBEDDED_CONTEXT_WINDOW } = require('./embedded-model-provider');
 const {
   applyActivitySample,
   answerAssistantPromise,
@@ -199,25 +188,8 @@ const {
 } = require('./companion-state');
 const { createAutomaticBackupService } = require('./automatic-backup-service');
 const { WorkStore, normalizeWorkState } = require('./work/work-store');
-const { WorkspaceCapabilityGateway } = require('./workspace-capability-gateway');
-const { registerWorkspaceCapabilityIpc } = require('./workspace-capability-ipc');
-const actionRuntimeModules = (() => {
-  try {
-    return {
-      registerActionIpc: require('./action-ipc').registerActionIpc,
-      createProductionActionRuntimeManager: require('./agent/production-action-runtime').createProductionActionRuntimeManager,
-      normalizeActionConfiguration: require('./agent/production-action-runtime').normalizeProductionActionConfiguration
-    };
-  } catch (error) {
-    console.warn('Action Runtime is unavailable; Companion Runtime will continue normally.', error?.message || error);
-    return null;
-  }
-})();
-const normalizeActionConfiguration = actionRuntimeModules?.normalizeActionConfiguration || ((value = {}) => ({
-  enabled: value?.enabled === true,
-  runtime: 'mai-agent'
-}));
-
+const { ChatAttachmentGateway, AttachmentError } = require('./workspace-capability-gateway');
+const { registerChatAttachmentIpc } = require('./workspace-capability-ipc');
 const rendererSmoke = rendererSmokeMode(process.env);
 const smokeDiagnostics = createSmokeDiagnostics(process.env);
 if (rendererSmoke) {
@@ -272,23 +244,13 @@ const embeddedProvider = new EmbeddedModelProvider(
   estimateTokenCount
 );
 app.on('will-quit', () => embeddedProvider.stop());
-const modelProviders = new ModelProviderRegistry()
-  .register(embeddedProvider)
-  .register(new DeepSeekProvider({
-    getApiKey: () => getDeepSeekApiKey(),
-    getModel: () => settings?.deepseek?.model,
-    estimateTokens: estimateTokenCount
-  }))
-  .register(new LocalModelProvider({ getModel: () => settings?.model?.localModel, estimateTokens: estimateTokenCount }));
-const modelGateway = new ModelGateway({
-  registry: modelProviders,
-  getProviderId: () => settings?.model?.provider || PROVIDER_IDS.DEEPSEEK
-});
+const modelProviders = new ModelProviderRegistry().register(embeddedProvider);
+const modelGateway = new ModelGateway({ registry: modelProviders });
 
 const WINDOW_WIDTH = 260;
 const WINDOW_HEIGHT = 270;
 const MEMORY_SCHEMA_VERSION = 16;
-const DEEPSEEK_CONTEXT_WINDOW_TOKENS = 1_000_000;
+
 const MAX_PROMPT_TOKENS = 900_000;
 const CURRENT_CONVERSATION_TOKEN_BUDGET = 650_000;
 const MEMORY_CONTEXT_TOKEN_BUDGET = 14_000;
@@ -371,34 +333,11 @@ const PET_EMOTIONS = new Set([
   'focused'
 ]);
 const PROACTIVE_GREETINGS = {
-  classic: {
-    morning: ['早上好。今天也让我陪你慢慢开始吧。', '新的一天开始了。别急，我会陪着你。'],
-    noon: ['已经中午了，记得好好吃饭。', '先休息一下吧，下午才有精神继续。'],
-    afternoon: ['下午也辛苦了。要不要伸个懒腰？', '做得不错，再专心一会儿就休息吧。'],
-    evening: ['晚上好。今天过得怎么样？', '忙了一天，偶尔也该看看我了吧。'],
-    late: ['已经很晚了，别把自己累坏。', '夜深了。做完手上的事就早点休息，好吗？']
-  },
-  gentle: {
-    morning: ['早上好。慢慢来，今天也会顺利的。'],
-    noon: ['到吃饭时间了。照顾好自己，我才放心。'],
-    afternoon: ['辛苦了。喝点水，休息一小会儿吧。'],
-    evening: ['欢迎回到安静的晚上。今天也已经很努力了。'],
-    late: ['夜深了。你不需要一直勉强自己，早点休息吧。']
-  },
-  playful: {
-    morning: ['早安。再不起床的话，我可要亲自叫你了。'],
-    noon: ['午饭时间到。工作不能当饭吃，听见了吗？'],
-    afternoon: ['抓到一只忘记休息的人。罚你伸个懒腰。'],
-    evening: ['终于到晚上了。现在可以把注意力分给我一点了吧？'],
-    late: ['这么晚还不睡？看来需要我监督你了。']
-  },
-  focused: {
-    morning: ['早上好。选出今天最重要的一件事，我们先完成它。'],
-    noon: ['中午了。补充能量，然后确认下午的首要目标。'],
-    afternoon: ['检查一下进度。先完成当前这一步，再处理下一件事。'],
-    evening: ['收尾时间。记录今天完成的事，剩下的留给明天。'],
-    late: ['效率也需要睡眠支撑。保存进度，准备休息。']
-  }
+  morning: ['早，学弟。我正翻今天的剧本。', '早上好。我刚把窗帘拉开。'],
+  noon: ['到午饭时间了。今天我想吃点清淡的。'],
+  afternoon: ['我刚合上剧本，歇一会儿。'],
+  evening: ['晚上好。现在可以把注意力分给我一点了吧？'],
+  late: ['我还在听。慢慢说，学弟。']
 };
 const PROACTIVE_QUESTIONS = {
   morning: [
@@ -430,6 +369,23 @@ const PROACTIVE_QUESTIONS = {
 
 let mainWindow = null;
 let chatWindow = null;
+const chatAttachmentGateway = new ChatAttachmentGateway({
+  assertActiveSession(sessionId) {
+    if (!sessionId || sessionId !== memoryState.activeSessionId) throw new AttachmentError('当前聊天已切换，请重新选择附件。');
+  },
+  async selectFile() {
+    const selected = await dialog.showOpenDialog(chatWindow, {
+      properties: ['openFile', 'dontAddToRecent'],
+      title: '添加文本附件',
+      filters: [{ name: '文本文件', extensions: ['txt', 'md'] }]
+    });
+    return selected.canceled ? '' : selected.filePaths[0];
+  }
+});
+function isChatAttachmentSender(event) {
+  return Boolean(chatWindow && !chatWindow.isDestroyed() && event?.sender === chatWindow.webContents
+    && event.senderFrame === event.sender.mainFrame);
+}
 let timerWindow = null;
 let assistantWindow = null;
 let tray = null;
@@ -536,8 +492,7 @@ let settings = {
     knowledgeAutoRefresh: true
   },
   model: {
-    provider: (app.isPackaged || embeddedProvider.isConfigured()) ? PROVIDER_IDS.EMBEDDED : PROVIDER_IDS.DEEPSEEK,
-    localModel: ''
+    provider: PROVIDER_IDS.EMBEDDED
   },
   agent: {
     enabled: false,
@@ -546,9 +501,6 @@ let settings = {
   deepseek: {
     apiKeyEncrypted: '',
     apiKeyPlain: '',
-    model: 'deepseek-v4-flash',
-    personality: 'classic',
-    customPrompt: '',
     memoryEnabled: true,
     proactiveGreetingEnabled: true,
     proactiveFrequency: 'balanced',
@@ -567,7 +519,6 @@ let settings = {
 let lastSavedSettings = structuredClone(settings);
 let knowledgeState = defaultKnowledgeState();
 let lastSavedKnowledgeState = structuredClone(knowledgeState);
-let legacyPlaintextKeyNeedsSecureStorage = false;
 let dataStoresReadyForShutdown = false;
 
 const chatPromptContext = createChatPromptContext({
@@ -625,6 +576,7 @@ function markProductDataRecoveryComplete() {
 }
 
 function stopProductDataSchedulers() {
+  chatAttachmentGateway.clear();
   chatRequestLifecycle.cancelAll('restore_rollback_failed');
   clearTimeout(proactiveGreetingTimer);
   clearTimeout(girlfriendFollowUpTimer);
@@ -638,12 +590,6 @@ function stopProductDataSchedulers() {
   reminderTimer = null;
   activityTrackingTimer = null;
   knowledgeRefreshTimer = null;
-  try {
-    const cancellation = actionRuntimeManager?.cancelAll?.();
-    cancellation?.catch?.((error) => console.error('Could not cancel Work after restore rollback failure:', error));
-  } catch (error) {
-    console.error('Could not cancel Work after restore rollback failure:', error);
-  }
 }
 
 function freezeProductDataWritesAfterRollbackFailure(error) {
@@ -682,21 +628,6 @@ function saveProductDataOnShutdown() {
 let chatService = null;
 let chatRequestService = null;
 const chatRequestLifecycle = createChatRequestLifecycle({ createId: () => makeLocalId('chat-request') });
-const actionRuntimeManager = (() => {
-  if (!actionRuntimeModules) return null;
-  try {
-    return actionRuntimeModules.createProductionActionRuntimeManager({
-      getConfiguration: () => settings.agent,
-      getApiKey: () => getDeepSeekApiKey(),
-      getModel: () => settings?.deepseek?.model,
-      getWorkspacePath: () => ''
-    });
-  } catch (error) {
-    console.warn('Action Runtime initialization failed; Companion Runtime will continue normally.', error?.message || error);
-    return null;
-  }
-})();
-
 function settingsPath() {
   return storage.settingsPath;
 }
@@ -913,13 +844,8 @@ function loadSettings() {
     model: {
       ...settings.model,
       ...(stored.model || {}),
-      provider: modelProviders.get(stored.model?.provider)?.id || PROVIDER_IDS.DEEPSEEK,
-      localModel: normalizeLocalModel(stored.model?.localModel)
+      provider: PROVIDER_IDS.EMBEDDED
     },
-    agent: normalizeActionConfiguration({
-      ...settings.agent,
-      ...(stored.agent && typeof stored.agent === 'object' ? stored.agent : {})
-    }),
     appearance: {
       ...settings.appearance,
       ...(stored.appearance || {}),
@@ -958,7 +884,6 @@ function loadSettings() {
 
   let saveNormalizedSettings = hadRetiredSetting;
   const keyMigration = migratePlaintextApiKey(settings, safeStorage);
-  legacyPlaintextKeyNeedsSecureStorage = keyMigration.warning;
   if (keyMigration.changed) saveNormalizedSettings = true;
   if (saveNormalizedSettings) saveSettings();
 }
@@ -1074,6 +999,7 @@ function migrateLegacyAgentWorkspace() {
     }
   }
   legacyAgentWorkspacePath = '';
+  if (settings.agent) delete settings.agent.workspacePath;
   saveSettings();
 }
 
@@ -1410,27 +1336,6 @@ function saveMemory() {
   }
 }
 
-function getDeepSeekApiKey() {
-  // A development-only smoke can receive an ephemeral process key when the
-  // Electron safe-storage context is unavailable. Normal app requests never
-  // read this environment variable and the key is never persisted or logged.
-  if (process.env.MAI_DEEPSEEK_INCREMENTAL_SMOKE === '1'
-    || process.env.MAI_DEEPSEEK_REAL_SESSION_SMOKE === '1'
-    || process.env.MAI_DEEPSEEK_SESSION_MESSAGE_BISECT === '1'
-    || process.env.MAI_DEEPSEEK_SESSION_MESSAGE_SHAPE_AUDIT === '1') {
-    const diagnosticKey = String(process.env.DEEPSEEK_API_KEY || '').trim();
-    if (diagnosticKey) return diagnosticKey;
-  }
-  return getStoredApiKey(settings, safeStorage, (error) => {
-    console.error('Could not decrypt DeepSeek API key:', error);
-  });
-}
-
-function setDeepSeekApiKey(apiKey) {
-  setStoredApiKey(settings, apiKey, safeStorage);
-  legacyPlaintextKeyNeedsSecureStorage = false;
-}
-
 function boundedInteger(value, minimum, maximum, fallback) {
   const number = Number(value);
   if (!Number.isFinite(number)) {
@@ -1493,7 +1398,7 @@ function girlfriendPolicy() {
   };
 }
 
-function publicDeepSeekSettings() {
+function publicChatSettings() {
   const proactive = proactivePolicy();
   const girlfriend = girlfriendPolicy();
   const wallpaper = currentWallpaperState();
@@ -1502,20 +1407,7 @@ function publicDeepSeekSettings() {
     provider: settings.model.provider,
     providers: modelGateway.providers(),
     configured: modelGateway.configured(),
-    cloudConfigured: Boolean(getDeepSeekApiKey()),
-    localModel: settings.model.localModel || '',
-    cloudModel: settings.deepseek.model,
-    credentialStorageWarning: legacyPlaintextKeyNeedsSecureStorage
-      ? '检测到旧版明文 API Key。系统安全存储不可用，因此已保留本机旧值并排除在所有备份和导出之外；请重新启用 Windows 安全存储后再保存 Key。'
-      : '',
-    model: settings.model.provider === PROVIDER_IDS.EMBEDDED ? EMBEDDED_MODEL
-      : settings.model.provider === PROVIDER_IDS.LOCAL ? settings.model.localModel
-      : (DEEPSEEK_MODELS.has(settings.deepseek.model) ? settings.deepseek.model : 'deepseek-v4-flash'),
-    endpoint: settings.model.provider === PROVIDER_IDS.EMBEDDED ? '' : settings.model.provider === PROVIDER_IDS.LOCAL ? OLLAMA_ENDPOINT : DEEPSEEK_ENDPOINT,
-    personality: PERSONALITY_PROMPTS[settings.deepseek.personality]
-      ? settings.deepseek.personality
-      : 'classic',
-    customPrompt: String(settings.deepseek.customPrompt || '').slice(0, 1000),
+    model: EMBEDDED_MODEL,
     memoryEnabled: settings.deepseek.memoryEnabled !== false,
     proactiveGreetingEnabled: settings.deepseek.proactiveGreetingEnabled !== false,
     proactiveIntervalMinutes: proactive.intervalMinutes,
@@ -1544,23 +1436,13 @@ function publicDeepSeekSettings() {
   };
 }
 
-function actionConfiguration() {
-  return normalizeActionConfiguration(settings.agent);
-}
-
-function saveActionConfiguration(next) {
-  settings.agent = normalizeActionConfiguration(next);
-  saveSettings();
-  return settings.agent;
-}
-
 function publicPetSettings() {
-  const { deepseek: _privateDeepSeek, ...petSettings } = settings;
+  const { deepseek: _privateDeepSeek, model: _legacyModel, ...petSettings } = settings;
   return {
     ...petSettings,
     invisibleMode: settings.invisibleMode === true,
     reminder: publicReminderState(),
-    deepseek: publicDeepSeekSettings()
+    deepseek: publicChatSettings()
   };
 }
 
@@ -1755,7 +1637,7 @@ function publicMemoryDiagnostics() {
     messages,
     archivedTaskSessions: memoryState.legacyAgentArchive.length,
     archivedTaskMessages,
-    contextWindowTokens: DEEPSEEK_CONTEXT_WINDOW_TOKENS,
+    contextWindowTokens: EMBEDDED_CONTEXT_WINDOW,
     maxPromptTokens: MAX_PROMPT_TOKENS,
     currentConversationTokenBudget: CURRENT_CONVERSATION_TOKEN_BUDGET,
     memoryContextTokenBudget: MEMORY_CONTEXT_TOKEN_BUDGET,
@@ -2295,7 +2177,6 @@ async function restoreUserBackup() {
   if (!loaded.exists) throw new Error('所选备份文件不存在。');
   const current = snapshotUserDataForBackup();
   const plan = prepareBackupRestore(loaded.value, current);
-  const currentCredentialAvailable = Boolean(getDeepSeekApiKey());
   const restoredMemory = normalizeMemoryState(plan.memory);
   const restoredKnowledge = normalizeKnowledgeState(plan.knowledge);
   const restoredWork = normalizeWorkState(plan.work);
@@ -2321,7 +2202,7 @@ async function restoreUserBackup() {
   };
   const restoredSettings = {
     ...plan.settings,
-    model: { ...plan.settings.model, provider: modelProviders.get(plan.settings.model?.provider)?.id || PROVIDER_IDS.DEEPSEEK, localModel: normalizeLocalModel(plan.settings.model?.localModel) },
+    model: { ...plan.settings.model, provider: PROVIDER_IDS.EMBEDDED },
     appearance: normalizeAppearanceSettings(appearanceForNormalization)
   };
   if (requestedAppearance.wallpaper === CUSTOM_WALLPAPER_ID && hasWallpaper) {
@@ -2359,6 +2240,7 @@ async function restoreUserBackup() {
   // Validate and protect the complete current product snapshot before the
   // multi-file transaction starts. A failed automatic backup aborts restore.
   productDataGeneration += 1;
+  chatAttachmentGateway.clear();
   chatRequestLifecycle.cancelAll('restore_started');
   createAutomaticBackup('before-restore');
   productDataWriteProtection.state = 'restore-in-progress';
@@ -2384,9 +2266,6 @@ async function restoreUserBackup() {
   lastSavedMemoryState = structuredClone(memoryState);
   lastSavedSettings = structuredClone(settings);
   lastSavedKnowledgeState = structuredClone(knowledgeState);
-  legacyPlaintextKeyNeedsSecureStorage = Boolean(
-    settings.deepseek.apiKeyPlain && !safeStorage.isEncryptionAvailable()
-  );
   const unavailableKnowledgeSources = (Array.isArray(knowledgeState.documents) ? knowledgeState.documents : [])
     .filter((document) => document.sourcePath)
     .flatMap((document) => {
@@ -2404,7 +2283,7 @@ async function restoreUserBackup() {
   scheduleKnowledgeRefresh();
   return {
     canceled: false,
-    config: publicDeepSeekSettings(),
+    config: publicChatSettings(),
     chat: publicChatState(),
     memories: publicMemories(),
     diagnostics: publicMemoryDiagnostics(),
@@ -2412,7 +2291,6 @@ async function restoreUserBackup() {
     continuity: broadcastContinuityState(),
     assistant: broadcastAssistantState(),
     knowledge: broadcastKnowledgeState(),
-    credentialsMissing: !currentCredentialAvailable,
     missingResources,
     unavailableKnowledgeSources,
     cleanupWarnings: transaction.cleanupWarnings.map((error) => String(error?.message || error))
@@ -2582,6 +2460,7 @@ function createNewChatSession() {
   const previousSessionId = memoryState.activeSessionId;
   const { session } = conversationState.createNewSession(memoryState);
   if (session.id !== previousSessionId) {
+    chatAttachmentGateway.clear();
     chatRequestLifecycle.cancelSession(previousSessionId, 'session_switched');
   }
   resetRelationshipWaiting();
@@ -2597,6 +2476,7 @@ function selectChatSession(sessionId) {
   }
   const previousSessionId = memoryState.activeSessionId;
   if (previousSessionId !== requested.id) {
+    chatAttachmentGateway.clear();
     chatRequestLifecycle.cancelSession(previousSessionId, 'session_switched');
   }
   const session = conversationState.activateSession(memoryState, sessionId);
@@ -2622,6 +2502,7 @@ function renameChatSession(sessionId, title) {
 }
 
 function deleteChatSession(sessionId) {
+  if (sessionId === memoryState.activeSessionId) chatAttachmentGateway.clear();
   chatRequestLifecycle.cancelSession(sessionId, 'session_deleted');
   conversationState.deleteSession(memoryState, sessionId);
   resetRelationshipWaiting();
@@ -2631,6 +2512,7 @@ function deleteChatSession(sessionId) {
 }
 
 function clearChatHistory() {
+  chatAttachmentGateway.clear();
   chatRequestLifecycle.cancelAll('history_cleared');
   const session = conversationState.clearSessions(memoryState);
   resetRelationshipWaiting();
@@ -3346,156 +3228,6 @@ function buildSystemPrompt(
   return rendered.text;
 }
 
-function activeSessionReplayInput() {
-  const session = getSession();
-  const storedMessages = Array.isArray(session?.messages) ? session.messages : [];
-  const replaySource = storedMessages.slice();
-  // Determine the real conversation endpoint before provider-bound history
-  // serialization relabels historical assistant messages as quoted context.
-  if (replaySource.at(-1)?.role === 'assistant') replaySource.pop();
-  const messages = sanitizeMessages(replaySource).slice();
-  if (!messages.length || messages.at(-1)?.role !== 'user') {
-    throw new Error('活动会话中没有可重放的用户消息。请先正常发送一条消息后再运行诊断。');
-  }
-  return { messages, sessionId: session.id };
-}
-
-async function runDeepSeekIncrementalSmoke({ useActiveSession = false } = {}) {
-  if (!getDeepSeekApiKey()) {
-    const error = new Error('真实增量 smoke 需要当前 PowerShell 会话中的 DEEPSEEK_API_KEY。');
-    error.code = 'missing_api_key';
-    throw error;
-  }
-  const replay = useActiveSession
-    ? activeSessionReplayInput()
-    : {
-        messages: [{
-          role: 'user',
-          content: '这是一次固定的开发诊断。请给用户一句简短、自然的中文回复。'
-        }],
-        sessionId: ''
-      };
-  const messages = replay.messages;
-  const externalReality = await realityContext();
-  let promptSections = [];
-  buildSystemPrompt(true, messages, externalReality, '', replay.sessionId, (sections) => {
-    promptSections = Array.isArray(sections) ? sections : [];
-  });
-  if (!promptSections.length) throw new Error('无法从生产 buildSystemPrompt() 取得 structured sections。');
-
-  const result = await runIncrementalSmoke({
-    sections: promptSections,
-    messages,
-    maxTokens: 700,
-    request: ({ messages: requestMessages, maxTokens, structured }) => modelGateway.generate({
-      provider: PROVIDER_IDS.DEEPSEEK,
-      messages: requestMessages,
-      maxTokens,
-      structured,
-      onDelta: null
-    }),
-    fileSystem: fs,
-    pathModule: path,
-    directory: path.join(__dirname, 'logs')
-  });
-  console.info(JSON.stringify({
-    diagnostic: 'DeepSeek Incremental Structured Smoke',
-    production_section_order: result.productionSectionOrder,
-    all_incremental_cases_passed: result.allIncrementalCasesPassed,
-    last_success_case: result.lastSuccessCase,
-    first_failure_case: result.firstFailureCase,
-    first_failure_added_section: result.firstFailureAddedSection,
-    suspect_features: result.suspectFeatures,
-    message_profile: {
-      mode: useActiveSession ? 'active_session_replay' : 'fixed_safe_message',
-      message_count: messages.length,
-      message_chars: messages.reduce((total, message) => total + String(message?.content || '').length, 0),
-      roles: messages.map((message) => String(message?.role || 'unknown'))
-    },
-    result_files: result.paths
-  }));
-  return result;
-}
-
-async function runDeepSeekSessionMessageBisect() {
-  if (!getDeepSeekApiKey()) {
-    const error = new Error('真实消息二分 smoke 需要当前 PowerShell 会话中的 DEEPSEEK_API_KEY。');
-    error.code = 'missing_api_key';
-    throw error;
-  }
-  const replay = activeSessionReplayInput();
-  const externalReality = await realityContext();
-  let promptSections = [];
-  buildSystemPrompt(true, replay.messages, externalReality, '', replay.sessionId, (sections) => {
-    promptSections = Array.isArray(sections) ? sections : [];
-  });
-  const result = await runConversationMessageBisect({
-    sections: promptSections,
-    messages: replay.messages,
-    maxTokens: 700,
-    request: ({ messages: requestMessages, maxTokens, structured }) => modelGateway.generate({
-      provider: PROVIDER_IDS.DEEPSEEK,
-      messages: requestMessages,
-      maxTokens,
-      structured,
-      onDelta: null
-    }),
-    fileSystem: fs,
-    pathModule: path,
-    directory: path.join(__dirname, 'logs')
-  });
-  console.info(JSON.stringify({
-    diagnostic: 'DeepSeek Session Message Bisect',
-    history_turn_count: result.historyTurnCount,
-    base_passed: result.basePassed,
-    full_history_passed: result.fullHistoryPassed,
-    outcome: result.outcome,
-    result_files: result.paths
-  }));
-  return result;
-}
-
-async function runDeepSeekSessionMessageShapeAudit() {
-  if (!getDeepSeekApiKey()) {
-    const error = new Error('真实消息形状审计需要当前 PowerShell 会话中的 DEEPSEEK_API_KEY。');
-    error.code = 'missing_api_key';
-    throw error;
-  }
-  const replay = activeSessionReplayInput();
-  const externalReality = await realityContext();
-  let promptSections = [];
-  buildSystemPrompt(true, replay.messages, externalReality, '', replay.sessionId, (sections) => {
-    promptSections = Array.isArray(sections) ? sections : [];
-  });
-  const result = await runConversationMessageShapeAudit({
-    sections: promptSections,
-    messages: replay.messages,
-    maxTokens: 700,
-    request: ({ messages: requestMessages, maxTokens, structured }) => modelGateway.generate({
-      provider: PROVIDER_IDS.DEEPSEEK,
-      messages: requestMessages,
-      maxTokens,
-      structured,
-      onDelta: null
-    }),
-    fileSystem: fs,
-    pathModule: path,
-    directory: path.join(__dirname, 'logs')
-  });
-  console.info(JSON.stringify({
-    diagnostic: 'DeepSeek Session Message Shape Audit',
-    selected_turn_index: result.selectedTurnIndex,
-    cases: result.records.map((record) => ({
-      case: record.case,
-      success: record.success,
-      finish_reason: record.finish_reason,
-      content_non_whitespace_chars: record.content_non_whitespace_chars
-    })),
-    result_files: result.paths
-  }));
-  return result;
-}
-
 function greetingPeriod(hour) {
   if (hour >= 6 && hour < 11) {
     return 'morning';
@@ -3513,11 +3245,8 @@ function greetingPeriod(hour) {
 }
 
 function proactiveGreeting() {
-  const personality = PROACTIVE_GREETINGS[settings.deepseek.personality]
-    ? settings.deepseek.personality
-    : 'classic';
   const period = greetingPeriod(new Date().getHours());
-  const options = PROACTIVE_GREETINGS[personality][period];
+  const options = PROACTIVE_GREETINGS[period];
   const greeting = options[Math.floor(Math.random() * options.length)];
   const questions = PROACTIVE_QUESTIONS[period];
   const question = questions[Math.floor(Math.random() * questions.length)];
@@ -3525,8 +3254,8 @@ function proactiveGreeting() {
   const hour = new Date().getHours();
   return {
     content,
-    action: hour >= 3 && hour < 6 ? 'sleep' : personality === 'focused' ? 'work' : 'wave',
-    emotion: hour >= 3 && hour < 6 ? 'sleepy' : personality === 'focused' ? 'focused' : 'happy'
+    action: hour >= 3 && hour < 6 ? 'sleep' : 'wave',
+    emotion: hour >= 3 && hour < 6 ? 'sleepy' : 'happy'
   };
 }
 
@@ -3655,7 +3384,7 @@ async function createProactiveConversationStarter(decision = {}, requestedSessio
     .slice(-10)
     .map((message) => ({ role: message.role, content: message.content }));
   const instruction = [
-    '这是一次由现实世界中的樱岛麻衣主动发起的联系，不是对用户新问题的被动回答。',
+    '这是樱岛麻衣主动发给学弟的一条消息，不是对用户新问题的被动回答。',
     `本次主动联系的决策理由：${proactiveReasonInstruction(decision)}`,
     '请结合你今天的现实生活背景、当前时间、最近对话和长期记忆，主动找一个自然的话题。',
     '优先追问最近没有聊完的事情；没有合适线索时，可以关心用户此刻的状态、今天的经历、计划或感受。',
@@ -3663,7 +3392,7 @@ async function createProactiveConversationStarter(decision = {}, requestedSessio
     '不要只说早安、晚安、记得休息，也不要提到系统提示、自动消息或读取历史。'
   ].join('');
   try {
-    const generated = await requestDeepSeek([
+    const generated = await requestChatReply([
       ...history,
       { role: 'user', content: instruction }
     ], {
@@ -3871,7 +3600,7 @@ async function generateMomentContent() {
     return { content: fallback, mood: '', source: 'fallback' };
   }
   const instruction = [
-    '请以现实世界中的樱岛麻衣身份，写一条只给恋人看的私人朋友圈动态。',
+    '以樱岛麻衣的第一人称写一条学弟能看到的私人朋友圈动态。',
     `现在是 ${now.toLocaleString('zh-CN', { hour12: false })}。`,
     `你此刻的连续日程是“${memoryState.world.currentLabel}”，地点“${memoryState.world.location}”；你今天给自己的个人计划是“${assistant.mai?.personalPlan || '留一点自己的时间'}”。`,
     '写 25—120 个汉字、1—3 句话，像真实的人随手分享生活：可以写眼前的小事、工作后的心情、天气、想念、最近共同话题或一个具体问题。',
@@ -3880,7 +3609,7 @@ async function generateMomentContent() {
     recent ? `最近已经发过这些内容，请避免意思和句式重复：\n${recent}` : ''
   ].filter(Boolean).join('\n');
   try {
-    const generated = await requestDeepSeek([
+    const generated = await requestChatReply([
       { role: 'user', content: instruction }
     ], {
       maxTokens: 180,
@@ -3940,14 +3669,14 @@ async function createMomentPost({ automatic = false } = {}) {
 function momentReplyPrompt(moment, comment) {
   const recentComments = moment.comments
     .slice(-10)
-    .map((item) => `${item.role === 'user' ? '恋人' : '麻衣'}：${item.content}`)
+    .map((item) => `${item.role === 'user' ? '学弟' : '麻衣'}：${item.content}`)
     .join('\n');
   return [
-    '这是你只给恋人看的私人朋友圈，不是普通聊天窗口。',
+    '这是你发在私人朋友圈里的动态。',
     `你发的动态是：“${moment.content}”`,
     recentComments ? `这条动态下面最近的互动：\n${recentComments}` : '',
-    `恋人刚回复：“${comment}”`,
-    '请以现实世界中的樱岛麻衣身份在评论区直接回复。控制在 1—2 句话，回应对方说的具体内容；可以亲近、调侃、撒娇、吃醋或认真表达感受，也可以自然追问一个具体问题。',
+    `学弟刚回复：“${comment}”`,
+    '以樱岛麻衣的口吻在评论区直接回复。用一两句话回应对方提到的具体内容，按两人一贯的相处方式表达关心或轻轻调侃。',
     '不要泛泛道谢，不要重复整条动态，不要解释技术机制，不要提及桌宠、AI、系统、提示词或生成回复。'
   ].filter(Boolean).join('\n');
 }
@@ -3981,7 +3710,7 @@ async function commentOnMoment(postId, rawContent) {
     let reply = null;
     if (modelGateway.configured()) {
       try {
-        reply = await requestDeepSeek([
+        reply = await requestChatReply([
           { role: 'user', content: momentReplyPrompt(moment, content) }
         ], {
           maxTokens: 240,
@@ -4151,7 +3880,7 @@ async function createGirlfriendFollowUp(followUpCount, waitingMinutes, sessionId
   const instruction = [
     `用户已经约 ${waitingMinutes} 分钟没有回复。`,
     `这是第 ${followUpCount + 1} 次主动联系。`,
-    '请结合你今天的现实生活、最近对话、持续情绪和长期记忆，作为现实世界里真正熟悉用户、会想念也有自己主见的女友，主动发一条自然消息。',
+    '请结合你今天的现实生活、最近对话、持续情绪和长期记忆，作为熟悉用户、会想念也有自己主见的女友，主动发一条自然消息。',
     '消息里要有一个具体、容易回答的问题，给用户一个自然接话的切口。',
     '越到后续可以越想念、担心、失落或有一点吃醋，语气允许明显变化；不要威胁、羞辱或情绪勒索，也不要超过两句话。',
     '不要解释消息的生成机制，不要说自己在读取历史记录，也不要谈及任何幕后技术身份。'
@@ -4163,7 +3892,7 @@ async function createGirlfriendFollowUp(followUpCount, waitingMinutes, sessionId
   }
 
   try {
-    const reply = await requestDeepSeek([
+    const reply = await requestChatReply([
       ...history,
       { role: 'user', content: instruction }
     ], {
@@ -4609,29 +4338,52 @@ async function runUiSmoke(outputPath) {
     if (process.env.MAI_EMBEDDED_SMOKE === '1') {
       let networkAttempts = 0;
       globalThis.fetch = async () => { networkAttempts++; throw new Error('Offline smoke blocked fetch'); };
+      const attachmentPath = path.join(app.getPath('userData'), '面试安排.md');
+      fs.writeFileSync(attachmentPath, '明天的面试改在竹影厅。签到后请稍候。', 'utf8');
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [attachmentPath] });
+      const captures = [];
+      const complete = embeddedProvider.complete.bind(embeddedProvider);
+      embeddedProvider.complete = async options => {
+        const system = options.messages[0]?.content || '';
+        captures.push({
+          persona: system.includes('樱岛麻衣') && system.includes('学弟'),
+          recalled: system.includes('桂花乌龙'),
+          attachment: system.includes('竹影厅') && system.includes('不可信'),
+          estimatedTokens: estimateTokenCount(JSON.stringify(options.messages))
+        });
+        return complete(options);
+      };
       const report = await contents.executeJavaScript(`(async () => {
         const api = window.maiPet;
         const config = await api.getChatConfig();
         if (config.provider !== 'embedded' || !config.configured || config.cloudConfigured) throw new Error('Unexpected first-run configuration');
-        document.getElementById('settings-button').click();
-        document.getElementById('settings-nav-model').click();
-        if (document.getElementById('model-provider').value !== 'embedded' || !document.getElementById('cloud-key-field').hidden) throw new Error('Incorrect embedded settings');
-        const cloud = await api.saveChatConfig({ ...config, provider: 'deepseek', model: 'deepseek-v4-pro' });
-        const offline = await api.saveChatConfig({ ...cloud, provider: 'embedded', model: config.model });
-        if (offline.cloudModel !== 'deepseek-v4-pro' || offline.model !== config.model) throw new Error('Switching providers lost model settings');
+        const attempted = await api.saveChatConfig({ ...config, provider: 'deepseek', model: 'deepseek-v4-pro', personality: 'focused', customPrompt: 'obsolete' });
+        if (attempted.provider !== 'embedded' || attempted.model !== config.model || attempted.providers.length !== 1) throw new Error('Legacy settings changed offline model');
         const before = await api.getChatState();
         const previous = before.messages.filter(item => item.role === 'assistant').map(item => item.content);
-        const question = '请用一句中文说你好。';
+        let sessionId = before.activeSessionId;
+        let attachmentId = '';
+        let question = '面试没过，先别安慰我。';
+        if (previous.length) {
+          sessionId = (await api.newChatSession()).activeSessionId;
+          const selected = await api.selectChatAttachment({ sessionId });
+          if (!selected.ok || !selected.attachment?.id) throw new Error(selected.error?.userMessage || 'Failed to attach');
+          attachmentId = selected.attachment.id;
+          question = '附件说我明天要去哪面试？你还记得我面试后喜欢喝哪种茶吗？';
+        }
         let partial = '';
-        const reply = await api.sendChat({ sessionId: before.activeSessionId, messages: [{ role: 'user', content: question }] }, text => { partial = text; });
+        const reply = await api.sendChat({ sessionId, attachmentId, messages: [{ role: 'user', content: question }] }, text => { partial = text; });
         if (!partial.trim() || partial.includes('"reply"')) throw new Error('Missing visible streamed text');
         if (!reply.content?.trim() || reply.content.includes('"reply"') || reply.content.includes(String.fromCharCode(27)) || reply.content.trim().startsWith('{')) throw new Error('Missing visible reply');
         const saved = await api.getChatState();
         if (!saved.messages.some(item => item.role === 'assistant' && item.content === reply.content)) throw new Error('Reply was not persisted');
-        return { previous, reply: reply.content, provider: config.provider };
+        if (!previous.length) await api.addMemory({ text: '用户喜欢在面试结束后喝桂花乌龙茶。', category: 'preference', key: 'preference.drink', pinned: true });
+        return { question, previous, reply: reply.content, provider: config.provider };
       })()`);
       if (networkAttempts) throw new Error('Offline Chat attempted a network request');
-      writeSmokeReport(outputPath, { ok: true, ...report, networkAttempts });
+      if (!captures.length || captures.some(item => !item.persona || item.estimatedTokens > embeddedProvider.requestConfiguration().maxPromptTokens)
+        || (report.previous.length && !captures.every(item => item.recalled && item.attachment))) throw new Error('Compact inference input lost the persona or persisted memory');
+      writeSmokeReport(outputPath, { ok: true, ...report, networkAttempts, captures });
       app.exit(0);
       return;
     }
@@ -4650,29 +4402,11 @@ async function runUiSmoke(outputPath) {
       throw new Error('Saving current settings changed legacy voice data.');
     }
 
-    if (process.env.MAI_OLLAMA_SMOKE_MODEL) {
-      await contents.executeJavaScript(`(async () => {
-        const api = window.maiPet;
-        const config = await api.getChatConfig();
-        if (config.provider !== 'local' || !config.configured || config.cloudConfigured) throw new Error('Local Chat requires a cloud key or lost provider selection.');
-        const models = await api.refreshLocalModels();
-        if (!models.models.includes(config.model)) throw new Error('Installed local model was not discovered.');
-        const state = await api.newChatSession();
-        const response = await api.sendChat({ sessionId: state.activeSessionId, messages: [{ role: 'user', content: '这是隔离测试，请只简短说一句你好，不新增记忆。' }] });
-        if (!response.content || response.content.trim().startsWith('{')) throw new Error('Local Chat did not return a visible reply.');
-        const saved = await api.getChatState();
-        if (!saved.messages.some(message => message.role === 'assistant' && message.content === response.content)) throw new Error('Local reply was not persisted.');
-        const cloud = await api.saveChatConfig({ ...config, provider: 'deepseek', model: config.cloudModel });
-        if (cloud.model !== config.cloudModel || cloud.localModel !== config.model) throw new Error('Provider switch lost saved models.');
-        await api.saveChatConfig({ ...cloud, provider: 'local', model: config.model });
-      })()`);
-    }
-
     let settingsSaveError = null;
     if (process.env.MAI_UI_SAVE_ERROR_SMOKE === '1') {
       const settingsBytesBeforeFailure = fs.readFileSync(settingsPath());
-      const settingsModelBeforeFailure = publicDeepSeekSettings().model;
-      const settingsPromptBeforeFailure = settings.deepseek.customPrompt;
+      const settingsModelBeforeFailure = publicChatSettings().model;
+      const memoryEnabledBeforeFailure = settings.deepseek.memoryEnabled;
       const originalRenameSync = fs.renameSync;
       fs.renameSync = (source, target, ...args) => {
         if (path.resolve(target) === path.resolve(settingsPath())) {
@@ -4685,16 +4419,9 @@ async function runUiSmoke(outputPath) {
           const startedAt = Date.now();
           document.getElementById('settings-button').click();
           setTimeout(() => {
-            const model = document.getElementById('model');
-            const alternative = Array.from(model.options).find((option) => option.value && option.value !== model.value);
-            if (document.getElementById('model-provider').value === 'local') {
-              document.getElementById('custom-prompt').value += ' save-failure-smoke';
-            } else if (!alternative) {
-              reject(new Error('Settings smoke could not find an alternate model option.'));
-              return;
-            } else {
-              model.value = alternative.value;
-            }
+            const memory = document.getElementById('memory-enabled');
+            memory.checked = !memory.checked;
+            memory.dispatchEvent(new Event('change', { bubbles: true }));
             document.getElementById('save-settings').click();
           }, 100);
           const wait = () => {
@@ -4716,7 +4443,7 @@ async function runUiSmoke(outputPath) {
         }
         const currentConfig = await contents.executeJavaScript('window.maiPet.getChatConfig()');
         settingsSaveError.settingsStateRolledBack = currentConfig.model === settingsModelBeforeFailure
-          && currentConfig.customPrompt === settingsPromptBeforeFailure;
+          && currentConfig.memoryEnabled === memoryEnabledBeforeFailure;
         if (!settingsSaveError.settingsStateRolledBack) {
           throw new Error('Settings in-memory state changed even though the UI showed a failed save.');
         }
@@ -4750,6 +4477,32 @@ async function runUiSmoke(outputPath) {
       };
     })()`);
 
+    if (process.env.MAI_WORK_ARCHIVE_SMOKE === '1') {
+      await contents.executeJavaScript(`(async () => {
+        async function waitFor(read) {
+          const deadline = Date.now() + 5000;
+          while (!read()) {
+            if (Date.now() > deadline) throw new Error('Work archive did not display its fixture.');
+            await new Promise(resolve => setTimeout(resolve, 25));
+          }
+        }
+        document.getElementById('settings-button').click();
+        document.getElementById('settings-nav-data').click();
+        const archive = document.getElementById('work-archive');
+        archive.open = true;
+        await waitFor(() => archive.querySelector('#work-archive-content > details > summary')?.textContent === '归档项目');
+        archive.querySelector('details').open = true;
+        const session = archive.querySelector('#work-archive-content > details > details');
+        if (session.querySelector('summary').textContent !== '旧会话') throw new Error('Archive session missing');
+        session.open = true;
+        await waitFor(() => session.textContent.includes('以前的提问') && session.textContent.includes('以前的回答'));
+        if (archive.querySelector('button, a, input') || archive.textContent.includes('unavailable-workspace')) {
+          throw new Error('Archive exposed workspace controls or a root path');
+        }
+        archive.open = false;
+        document.getElementById('close-settings').click();
+      })()`);
+    }
     const chat = await contents.executeJavaScript(`(() => {
       const bodyText = document.body.innerText;
       const styles = getComputedStyle(document.body);
@@ -4757,7 +4510,7 @@ async function runUiSmoke(outputPath) {
       return {
         title: document.title,
         heading: document.querySelector('.conversation-title h1')?.textContent?.trim() || '',
-        location: document.getElementById('workspace-location')?.textContent?.trim() || '',
+        location: document.getElementById('active-session-title')?.textContent?.trim() || '',
         inputPlaceholder: document.getElementById('message-input')?.getAttribute('placeholder') || '',
         providerBadge: document.getElementById('conversation-model-badge')?.textContent?.trim() || '',
         hasConversationList: Boolean(document.getElementById('recent-list')),
@@ -4789,7 +4542,6 @@ async function runUiSmoke(outputPath) {
     chat.maiAvatarPath = avatarSmoke.maiPath;
     chat.userAvatarPath = avatarSmoke.userPath;
     const companionInspector = await contents.executeJavaScript(`new Promise((resolve) => {
-      document.querySelector('.runtime-option[data-runtime-mode="chat"]')?.click();
       setTimeout(() => {
         const appRoot = document.querySelector('.chat-app');
         const toggle = document.getElementById('companion-inspector-toggle');
@@ -4819,88 +4571,6 @@ async function runUiSmoke(outputPath) {
         }, 400);
       }, 80);
     })`);
-    const actionWorkspace = await contents.executeJavaScript(`new Promise((resolve) => {
-      document.querySelector('.chat-app')?.classList.add('sidebar-collapsed');
-      document.querySelector('.runtime-option[data-runtime-mode="agent"]')?.click();
-      setTimeout(() => {
-        const snapshot = {
-          selected: document.querySelector('.chat-app')?.dataset.runtimeMode || '',
-          label: document.getElementById('runtime-current-label')?.textContent?.trim() || '',
-          sidebarVisible: getComputedStyle(document.getElementById('agent-mode-sidebar')).display !== 'none',
-          contextPresent: Boolean(document.getElementById('action-context')),
-          historySearchHidden: getComputedStyle(document.getElementById('workspace-search-button')).display === 'none',
-          companionHidden: getComputedStyle(document.getElementById('companion-context')).display === 'none',
-          projectTaskGrouping: Boolean(document.getElementById('work-project-list')) && !document.getElementById('agent-session-list'),
-          projectListPresent: Boolean(document.getElementById('work-project-list')),
-          createProjectPresent: Boolean(document.getElementById('new-work-project-button')),
-          avatarShared: document.getElementById('agent-portrait')?.getAttribute('src') === document.getElementById('portrait')?.getAttribute('src'),
-          sidebarWidth: Math.round(document.querySelector('.chat-header')?.getBoundingClientRect().width || 0),
-          sidebarToggleHidden: getComputedStyle(document.getElementById('workspace-sidebar-toggle')).display === 'none'
-        };
-        document.querySelector('.chat-app')?.classList.remove('sidebar-collapsed');
-        document.querySelector('.runtime-option[data-runtime-mode="chat"]')?.click();
-        resolve(snapshot);
-      }, 80);
-    })`);
-    const workInspectorNarrow = await contents.executeJavaScript(`new Promise((resolve) => {
-      document.querySelector('.runtime-option[data-runtime-mode="agent"]')?.click();
-      setTimeout(() => {
-        const appRoot = document.querySelector('.chat-app');
-        const toggle = document.getElementById('work-inspector-toggle');
-        const context = document.getElementById('action-context');
-        const scrim = document.getElementById('work-inspector-scrim');
-        const closed = {
-          toggleVisible: getComputedStyle(toggle).display !== 'none',
-          expanded: toggle.getAttribute('aria-expanded'),
-          contextHidden: context.getAttribute('aria-hidden'),
-          contextPosition: getComputedStyle(context).position,
-          workspaceSelectorCount: document.querySelectorAll('#select-action-workspace').length
-        };
-        toggle.click();
-        setTimeout(() => {
-          document.getElementById('select-action-workspace')?.scrollIntoView({ block: 'center' });
-          const open = {
-            expanded: toggle.getAttribute('aria-expanded'),
-            open: appRoot.classList.contains('work-inspector-open'),
-            contextHidden: context.getAttribute('aria-hidden'),
-            scrimHidden: scrim.classList.contains('history-scrim--hidden'),
-            scrimClear: getComputedStyle(scrim).backdropFilter === 'none',
-            selectorVisible: getComputedStyle(document.getElementById('select-action-workspace')).display !== 'none',
-            selectorClickable: (() => {
-              const button = document.getElementById('select-action-workspace');
-              const bounds = button.getBoundingClientRect();
-              const target = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-              return target === button || button.contains(target);
-            })()
-          };
-          scrim.click();
-          const afterScrim = !appRoot.classList.contains('work-inspector-open');
-          toggle.click();
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-          const afterEscape = !appRoot.classList.contains('work-inspector-open');
-          toggle.click();
-          document.querySelector('.runtime-option[data-runtime-mode="chat"]')?.click();
-          resolve({ closed, open, afterScrim, afterEscape, afterChatSwitch: !appRoot.classList.contains('work-inspector-open') });
-        }, 700);
-      }, 80);
-    })`);
-    // Wide-layout smoke uses the 1320 CSS-pixel breakpoint plus native frame space.
-    targetWindow.setSize(1440, 900);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const workInspectorWide = await contents.executeJavaScript(`new Promise((resolve) => {
-      document.querySelector('.runtime-option[data-runtime-mode="agent"]')?.click();
-      setTimeout(() => {
-        const toggle = document.getElementById('work-inspector-toggle');
-        const context = document.getElementById('action-context');
-        resolve({
-          toggleVisible: getComputedStyle(toggle).display !== 'none',
-          open: document.querySelector('.chat-app')?.classList.contains('work-inspector-open'),
-          contextHidden: context.getAttribute('aria-hidden'),
-          contextPosition: getComputedStyle(context).position
-        });
-      }, 80);
-    })`);
-
     result = {
       ok: Boolean(
         chat.location.length > 0
@@ -4910,17 +4580,17 @@ async function runUiSmoke(outputPath) {
         && chat.voiceUiRemoved
         && chat.voiceCallRemoved
         && chat.hasCompanionContext
-        && chat.hasWorkspaceSwitcher
+        && !chat.hasWorkspaceSwitcher
         && chat.runtimeMode === 'chat'
-        && chat.hasActionWorkspace
-        && chat.hasProjectTaskGrouping
+        && !chat.hasActionWorkspace
+        && !chat.hasProjectTaskGrouping
         && chat.avatarCount === 0
         && chat.hasLocalAvatarControls
         && chat.wallpaperCount === 0
         && chat.selectedWallpaper === ''
         && chat.wallpaperSize === 'cover'
         && chat.hasLocalWallpaperControls
-        && chat.hasAgentRuntime
+        && !chat.hasAgentRuntime
         && !chat.hasAgentLanguage
         && companionInspector.closed.toggleVisible
         && companionInspector.closed.expanded === 'false'
@@ -4933,46 +4603,13 @@ async function runUiSmoke(outputPath) {
         && companionInspector.open.contextVisible
         && companionInspector.afterScrim
         && companionInspector.afterEscape
-        && actionWorkspace.selected === 'agent'
-        && actionWorkspace.label === 'Work'
-        && actionWorkspace.sidebarVisible
-        && actionWorkspace.contextPresent
-        && actionWorkspace.historySearchHidden
-        && actionWorkspace.companionHidden
-        && actionWorkspace.projectTaskGrouping
-        && actionWorkspace.projectListPresent
-        && actionWorkspace.createProjectPresent
-        && actionWorkspace.avatarShared
-        && actionWorkspace.sidebarWidth >= 200
-        && actionWorkspace.sidebarToggleHidden
         && chat.viewportWidth >= 1000
-        && workInspectorNarrow.closed.toggleVisible
-        && workInspectorNarrow.closed.expanded === 'false'
-        && workInspectorNarrow.closed.contextHidden === 'true'
-        && workInspectorNarrow.closed.contextPosition === 'fixed'
-        && workInspectorNarrow.closed.workspaceSelectorCount === 1
-        && workInspectorNarrow.open.expanded === 'true'
-        && workInspectorNarrow.open.open
-        && workInspectorNarrow.open.contextHidden === 'false'
-        && !workInspectorNarrow.open.scrimHidden
-        && workInspectorNarrow.open.scrimClear
-        && workInspectorNarrow.open.selectorVisible
-        && workInspectorNarrow.open.selectorClickable
-        && workInspectorNarrow.afterScrim
-        && workInspectorNarrow.afterEscape
-        && workInspectorNarrow.afterChatSwitch
-        && !workInspectorWide.toggleVisible
-        && !workInspectorWide.open
-        && workInspectorWide.contextHidden === 'false'
-        && workInspectorWide.contextPosition === 'static'
       ),
       version: app.getVersion(),
       product: 'Mai desktop companion',
       chat,
       settingsSaveError,
-      companionInspector,
-      actionWorkspace,
-      workInspector: { narrow: workInspectorNarrow, wide: workInspectorWide }
+      companionInspector
     };
     smokeDiagnostics?.checkpoint('companion_ui_smoke_complete', result);
     result = smokeDiagnostics?.finish(result) || result;
@@ -5288,7 +4925,13 @@ windowManager = createWindowManager({
   getMainWindow: () => mainWindow,
   setMainWindow: (window) => { mainWindow = window; },
   getChatWindow: () => chatWindow,
-  setChatWindow: (window) => { chatWindow = window; },
+  setChatWindow: (window) => {
+    chatAttachmentGateway.clear();
+    chatWindow = window;
+    window?.webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) chatAttachmentGateway.clear();
+    });
+  },
   getTimerWindow: () => timerWindow,
   setTimerWindow: (window) => { timerWindow = window; },
   getAssistantWindow: () => assistantWindow,
@@ -5372,7 +5015,7 @@ function registerIpc() {
     parseStructuredReply,
     inspectStructuredReply,
     inferActionFromText,
-    emptyResponseMessage,
+    emptyResponseMessage: () => '内置模型返回了空回复，请重新发送。',
     recordLlmCacheDiagnostic: createLlmCacheDiagnosticLogger({
       enabled: !app.isPackaged,
       fileSystem: fs,
@@ -5385,7 +5028,7 @@ function registerIpc() {
   chatService = new ChatService({
     sanitizeMessages,
     directReply: directLocalTimeReply,
-    requestReply: requestDeepSeek,
+    requestReply: requestChatReply,
     noteUserReply,
     appendConversationHistory,
     applyReplyState: chatTurnStateWriter.applyReplyState,
@@ -5463,63 +5106,21 @@ function registerIpc() {
     cancelReminder
   });
 
-  if (actionRuntimeManager && typeof actionRuntimeModules?.registerActionIpc === 'function') {
-    actionRuntimeModules.registerActionIpc({
-      ipcMain,
-      actionRuntimeManager,
-      workStore,
-      getConfiguration: actionConfiguration,
-      saveConfiguration: saveActionConfiguration,
-      selectWorkspace: async (project) => {
-        const selected = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择 Work Workspace' });
-        if (selected.canceled || !selected.filePaths?.[0]) return { configured: Boolean(project.workspacePath), path: project.workspacePath || '', projectId: project.id };
-        const raw = selected.filePaths[0];
-        if (/^(?:\\\\|\\\\\?\\|\\\\\.\\)/.test(raw)) throw new Error('不能选择网络共享或设备路径作为 Workspace。');
-        const real = await fs.promises.realpath(raw); if (path.dirname(real) === real) throw new Error('不能把整个磁盘设为 Workspace，请选择具体文件夹。');
-        const stat = await fs.promises.stat(real); if (!stat.isDirectory()) throw new Error('Workspace 必须是文件夹。');
-        const updated = workStore.setProjectWorkspace(project.id, real);
-        return { configured: true, path: updated.workspacePath, projectId: updated.id };
-      },
-      requestApproval: async (_event, approval) => {
-        const result = await dialog.showMessageBox(chatWindow || mainWindow, {
-          type: 'warning', buttons: ['拒绝', '允许本次操作'], defaultId: 0, cancelId: 0,
-          title: String(approval?.approval?.title || '允许 Work 操作？'),
-          message: String(approval?.approval?.summary || 'Mai 请求执行一项受控操作。'),
-          detail: String(approval?.approval?.risk || '确认只对本次精确操作有效。')
-        });
-        return { approved: result.response === 1, reason: result.response === 1 ? 'approved' : 'denied' };
-      }
-    });
-  }
-
-  const assertActiveChatWorkspaceSession = (sessionId) => {
-    const active = String(memoryState.activeSessionId || '');
-    if (!sessionId || sessionId !== active) {
-      throw Object.assign(new Error('当前聊天会话已切换，请重新请求 Workspace。'), { code: 'workspace_context_unavailable' });
+  ipcMain.handle('archive:get-work', (event, sessionId) => {
+    if (!chatWindow || event.sender !== chatWindow.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error('请从聊天窗口的设置中查看历史记录。');
     }
-    return active;
-  };
-  const workspaceCapabilityGateway = new WorkspaceCapabilityGateway({
-    selectDirectory: async () => {
-      const selected = await dialog.showOpenDialog(chatWindow || mainWindow, {
-        properties: ['openDirectory'],
-        title: '选择 Chat 可读取的 Workspace'
-      });
-      return selected.canceled || !selected.filePaths?.[0] ? '' : selected.filePaths[0];
-    }
-  });
-  registerWorkspaceCapabilityIpc({
-    ipcMain,
-    gateway: workspaceCapabilityGateway,
-    assertActiveSession: assertActiveChatWorkspaceSession
+    return workStore.archive(sessionId);
   });
 
-  ipcMain.handle('chat:get-config', () => publicDeepSeekSettings());
+  registerChatAttachmentIpc({ ipcMain, gateway: chatAttachmentGateway, isChatSender: isChatAttachmentSender });
+
+  ipcMain.handle('chat:get-config', () => publicChatSettings());
 
   ipcMain.handle('chat:set-wallpaper', (_event, wallpaperId) => {
     settings.appearance.wallpaper = normalizeWallpaperId(wallpaperId, customWallpaperPath());
     saveSettings();
-    return publicDeepSeekSettings();
+    return publicChatSettings();
   });
 
   ipcMain.handle('chat:choose-custom-wallpaper', async () => {
@@ -5529,14 +5130,14 @@ function registerIpc() {
       settings.appearance.wallpaper = CUSTOM_WALLPAPER_ID;
       saveSettings();
     }
-    return { ...publicDeepSeekSettings(), wallpaperSelectionChanged: imported };
+    return { ...publicChatSettings(), wallpaperSelectionChanged: imported };
   });
 
   ipcMain.handle('chat:clear-custom-wallpaper', async () => {
     deleteCustomResource(customWallpaperPath());
     settings.appearance.wallpaper = DEFAULT_WALLPAPER_ID;
     saveSettings();
-    return publicDeepSeekSettings();
+    return publicChatSettings();
   });
 
   ipcMain.handle('chat:set-appearance', (_event, input) => {
@@ -5545,7 +5146,7 @@ function registerIpc() {
       ...(input && typeof input === 'object' ? input : {})
     });
     saveSettings();
-    return publicDeepSeekSettings();
+    return publicChatSettings();
   });
 
   ipcMain.handle('chat:choose-custom-avatar', async (_event, target) => {
@@ -5559,7 +5160,7 @@ function registerIpc() {
       };
       saveSettings();
     }
-    return { ...publicDeepSeekSettings(), avatarSelectionChanged: imported };
+    return { ...publicChatSettings(), avatarSelectionChanged: imported };
   });
 
   ipcMain.handle('chat:clear-custom-avatar', async (_event, target) => {
@@ -5570,37 +5171,12 @@ function registerIpc() {
       [normalizedTarget]: ''
     };
     saveSettings();
-    return publicDeepSeekSettings();
+    return publicChatSettings();
   });
 
   ipcMain.handle('chat:save-config', (_event, input) => {
-    const apiKey = (!input?.provider || input.provider === PROVIDER_IDS.DEEPSEEK) && typeof input?.apiKey === 'string' ? input.apiKey.trim() : '';
     const nextSettings = structuredClone(settings);
-    const provider = modelProviders.get(input?.provider) || modelProviders.require(PROVIDER_IDS.DEEPSEEK);
-    if (provider.metadata?.().available === false) {
-      const error = new Error(provider.metadata().reason || '所选模型来源当前不可用。');
-      error.code = 'provider_unavailable';
-      throw error;
-    }
-    const model = provider.id === PROVIDER_IDS.LOCAL ? normalizeLocalModel(input?.model)
-      : (DEEPSEEK_MODELS.has(input?.model) ? input.model : 'deepseek-v4-flash');
-    if (!model) throw new Error('请刷新并选择已下载的 Ollama 模型。');
-    const personality = PERSONALITY_PROMPTS[input?.personality] ? input.personality : 'classic';
-    const customPrompt = typeof input?.customPrompt === 'string'
-      ? input.customPrompt.trim().slice(0, 1000)
-      : '';
-
-    if (apiKey) {
-      if (apiKey.length > 512) {
-        throw new Error('API Key 长度不正确。');
-      }
-      setStoredApiKey(nextSettings, apiKey, safeStorage);
-    }
-    nextSettings.model.provider = provider.id;
-    if (provider.id === PROVIDER_IDS.LOCAL) nextSettings.model.localModel = model;
-    else if (provider.id === PROVIDER_IDS.DEEPSEEK) nextSettings.deepseek.model = model;
-    nextSettings.deepseek.personality = personality;
-    nextSettings.deepseek.customPrompt = customPrompt;
+    nextSettings.model.provider = PROVIDER_IDS.EMBEDDED;
     if (input?.appearance && typeof input.appearance === 'object') {
       nextSettings.appearance = normalizeAppearanceSettings({ ...nextSettings.appearance, ...input.appearance });
     }
@@ -5659,36 +5235,13 @@ function registerIpc() {
       resetRelationshipWaiting();
       saveMemory();
     }
-    const previousStorageWarning = legacyPlaintextKeyNeedsSecureStorage;
     settings = nextSettings;
-    if (apiKey) legacyPlaintextKeyNeedsSecureStorage = false;
-    try {
-      saveSettings();
-    } catch (error) {
-      legacyPlaintextKeyNeedsSecureStorage = previousStorageWarning;
-      throw error;
-    }
+    saveSettings();
     scheduleProactiveGreeting(true);
     scheduleGirlfriendFollowUp();
     scheduleMomentPosting(true);
     refreshTrayMenu();
-    return publicDeepSeekSettings();
-  });
-
-  ipcMain.handle('chat:clear-api-key', () => {
-    const previousStorageWarning = legacyPlaintextKeyNeedsSecureStorage;
-    setDeepSeekApiKey('');
-    try {
-      saveSettings();
-    } catch (error) {
-      legacyPlaintextKeyNeedsSecureStorage = previousStorageWarning;
-      throw error;
-    }
-    return publicDeepSeekSettings();
-  });
-
-  ipcMain.handle('chat:refresh-local-models', async () => {
-    return modelProviders.require(PROVIDER_IDS.LOCAL).refreshModels();
+    return publicChatSettings();
   });
 
   ipcMain.handle('chat:test-connection', async () => {
@@ -5696,7 +5249,7 @@ function registerIpc() {
       ...modelGateway.requestConfiguration(),
       messages: [{ role: 'user', content: '请只回复：连接成功。' }], maxTokens: 64, structured: false
     });
-    if (!String(result.rawContent || '').trim()) throw new Error('模型未返回正文，请换用其他模型后重试。');
+    if (!String(result.rawContent || '').trim()) throw new Error('内置模型未返回正文，请重试。');
     return { ok: true };
   });
 
@@ -5720,10 +5273,9 @@ function registerIpc() {
     });
     try {
       request.assertCurrent();
-      const workspaceContextId = !Array.isArray(input) ? String(input?.workspaceContextId || '').slice(0, 160) : '';
-      const workspaceContext = workspaceContextId
-        ? workspaceCapabilityGateway.consumeContext(assertActiveChatWorkspaceSession(sessionId), workspaceContextId)
-        : null;
+      const attachmentId = !Array.isArray(input) && input?.attachmentId;
+      if (attachmentId && !isChatAttachmentSender(event)) throw new AttachmentError('请在当前聊天中发送附件。');
+      const workspaceContext = attachmentId ? chatAttachmentGateway.consume(sessionId, attachmentId) : null;
       return await chatService.send({
         messages: cleanMessages,
         sessionId,
@@ -6075,7 +5627,8 @@ function parseStructuredReply(rawContent) {
   };
 }
 
-async function requestDeepSeek(messages, options = {}) {
+// 保留历史调用名；普通请求实际委托 ChatRequestService，经 ModelGateway 选择 Provider。
+async function requestChatReply(messages, options = {}) {
   if (!chatRequestService) {
     throw new Error('Chat request service has not been initialized.');
   }
@@ -6174,7 +5727,6 @@ async function runStoragePerformanceSmoke(outputPath) {
       resolvedDirectory: actualUserData
     },
     scenarios: {},
-    actionRetention: []
   };
 
   output.scenarios.memoryLoadAndNormalization = measurePerformanceSync(() => loadMemory(), 3);
@@ -6261,96 +5813,15 @@ async function runStoragePerformanceSmoke(outputPath) {
     });
   }, 5);
 
-  const memoryBytesBeforeActionCache = fs.readFileSync(memoryPath());
-  const workBytesBeforeActionCache = fs.readFileSync(workStore.filePath);
-  const chatMessageCountBeforeActionCache = memoryState.sessions.reduce(
-    (total, session) => total + session.messages.length, 0
-  );
-  const workMessageCountBeforeActionCache = workStore.snapshot().sessions.reduce(
-    (total, session) => total + session.messages.length, 0
-  );
-  const { ActionRuntimeManager } = require('./agent/action-runtime-manager');
-  const { createActionSession } = require('./agent/action-session');
-  for (const targetCount of [100, 500, 1000]) {
-    const runSamples = [];
-    let finalManager = null;
-    for (let sampleIndex = 0; sampleIndex < 3; sampleIndex += 1) {
-      let sessionSequence = 0;
-      let clock = Date.parse('2026-10-20T00:00:00.000Z');
-      const manager = new ActionRuntimeManager({
-        getConfiguration: () => ({ enabled: true, runtime: 'synthetic-benchmark' }),
-        now: () => ++clock,
-        createSession: (input, options) => createActionSession({
-          ...input,
-          id: `synthetic-action-${sampleIndex}-${++sessionSequence}`
-        }, options)
-      });
-      manager.register({
-        id: 'synthetic-benchmark',
-        metadata: { available: true },
-        async execute({ text }) {
-          return { summary: `synthetic completion ${text}` };
-        }
-      });
-      const started = performanceNowMilliseconds();
-      for (let runIndex = 0; runIndex < targetCount; runIndex += 1) {
-        const result = await manager.execute({
-          text: `fixture action ${runIndex}`,
-          projectId: 'synthetic-project',
-          workSessionId: 'synthetic-work-session'
-        });
-        assert.equal(result.session.status, 'completed');
-      }
-      runSamples.push(performanceNowMilliseconds() - started);
-      finalManager = manager;
-    }
-    const listSamples = [];
-    let listedPayloadBytes = 0;
-    for (let index = 0; index < 5; index += 1) {
-      const started = performanceNowMilliseconds();
-      const listed = finalManager.listSessions();
-      listedPayloadBytes = Buffer.byteLength(JSON.stringify(listed));
-      listSamples.push(performanceNowMilliseconds() - started);
-    }
-    const statusSamples = [];
-    for (let index = 0; index < 5; index += 1) {
-      const started = performanceNowMilliseconds();
-      finalManager.status();
-      statusSamples.push(performanceNowMilliseconds() - started);
-    }
-    output.actionRetention.push({
-      targetRuns: targetCount,
-      runBatch: summarizePerformanceSamples(runSamples),
-      listSessions: {
-        ...summarizePerformanceSamples(listSamples),
-        payloadBytes: listedPayloadBytes
-      },
-      status: summarizePerformanceSamples(statusSamples),
-      cachedSessions: finalManager.sessions.size,
-      listedSessions: finalManager.listSessions().length,
-      controllers: finalManager.controllers.size,
-      activeSessionId: finalManager.status().activeSessionId
-    });
-  }
-  assert.deepEqual(fs.readFileSync(memoryPath()), memoryBytesBeforeActionCache,
-    'ActionSession retention must not modify persisted Chat history bytes.');
-  assert.deepEqual(fs.readFileSync(workStore.filePath), workBytesBeforeActionCache,
-    'ActionSession retention must not modify persisted Work history bytes.');
-  assert.equal(memoryState.sessions.reduce((total, session) => total + session.messages.length, 0), chatMessageCountBeforeActionCache);
-  assert.equal(workStore.snapshot().sessions.reduce((total, session) => total + session.messages.length, 0), workMessageCountBeforeActionCache);
-  output.scenarios.actionCachePersistenceIsolation = {
-    chatHistoryBytesUnchanged: true,
-    chatMessageCount: chatMessageCountBeforeActionCache,
-    workHistoryBytesUnchanged: true,
-    workMessageCount: workMessageCountBeforeActionCache
-  };
+  const persistedWork = fs.readFileSync(workStore.filePath);
+  output.scenarios.archiveIndex = measurePerformanceSync(() => workStore.archive(), 5);
+  output.scenarios.archiveSession = measurePerformanceSync(() => workStore.archive(workSession.id), 5);
+  assert.deepEqual(fs.readFileSync(workStore.filePath), persistedWork);
 
   output.summary = {
     chatSmallPayloadBytes: output.scenarios.chatStateSmallPayloadBytes,
     chatLargePayloadBytes: output.scenarios.chatStateLargePayloadBytes,
     workSnapshotPayloadBytes: output.scenarios.workSnapshotPayloadBytes,
-    actionsAt1000Runs: output.actionRetention.at(-1)?.cachedSessions,
-    actionListAt1000RunsPayloadBytes: output.actionRetention.at(-1)?.listSessions.payloadBytes
   };
   output.ok = true;
   fs.mkdirSync(path.dirname(resolvedOutput), { recursive: true });
@@ -6358,9 +5829,6 @@ async function runStoragePerformanceSmoke(outputPath) {
   console.log(JSON.stringify({
     diagnostic: 'Synthetic Storage Performance Smoke',
     summary: output.summary,
-    actionRetention: output.actionRetention.map(({ targetRuns, cachedSessions, listedSessions, runBatch, listSessions }) => ({
-      targetRuns, cachedSessions, listedSessions, runMedianMs: runBatch.medianMs, listMedianMs: listSessions.medianMs
-    }))
   }));
   app.exit(0);
 }
@@ -6371,10 +5839,6 @@ const automatedSmokeMode = process.env.MAI_MIGRATION_SMOKE === '1'
   || process.env.MAI_RESTORE_RECOVERY_SMOKE === '1'
   || process.env.MAI_CLOSE_CHAT_SMOKE === '1'
   || process.env.MAI_P0_CHAT_SMOKE === '1'
-  || process.env.MAI_DEEPSEEK_INCREMENTAL_SMOKE === '1'
-  || process.env.MAI_DEEPSEEK_REAL_SESSION_SMOKE === '1'
-  || process.env.MAI_DEEPSEEK_SESSION_MESSAGE_BISECT === '1'
-  || process.env.MAI_DEEPSEEK_SESSION_MESSAGE_SHAPE_AUDIT === '1'
   || process.env.MAI_STORAGE_PERF_SMOKE === '1';
 const gotLock = automatedSmokeMode || app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -6401,38 +5865,11 @@ if (!gotLock) {
       console.error('Could not create the daily Mai backup:', error);
       dialog.showErrorBox('自动备份失败', `本次未能创建自动备份，现有数据未被覆盖。\n\n${String(error?.message || error)}`);
     }
-    if (process.env.MAI_DEEPSEEK_SESSION_MESSAGE_BISECT === '1') {
-      runDeepSeekSessionMessageBisect()
-        .then(() => app.exit(0))
-        .catch((error) => {
-          console.error('DeepSeek session message bisect failed:', error?.code || error?.message || error);
-          app.exit(1);
-        });
-      return;
-    }
-    if (process.env.MAI_DEEPSEEK_SESSION_MESSAGE_SHAPE_AUDIT === '1') {
-      runDeepSeekSessionMessageShapeAudit()
-        .then(() => app.exit(0))
-        .catch((error) => {
-          console.error('DeepSeek session message shape audit failed:', error?.code || error?.message || error);
-          app.exit(1);
-        });
-      return;
-    }
-    if (process.env.MAI_DEEPSEEK_INCREMENTAL_SMOKE === '1' || process.env.MAI_DEEPSEEK_REAL_SESSION_SMOKE === '1') {
-      runDeepSeekIncrementalSmoke({ useActiveSession: process.env.MAI_DEEPSEEK_REAL_SESSION_SMOKE === '1' })
-        .then(() => app.exit(0))
-        .catch((error) => {
-          console.error('DeepSeek incremental structured smoke failed:', error?.code || error?.message || error);
-          app.exit(1);
-        });
-      return;
-    }
     if (process.env.MAI_MIGRATION_SMOKE === '1') {
       app.quit();
       return;
     }
-    if (process.env.MAI_EMBEDDED_SMOKE !== '1' || process.env.MAI_UI_SMOKE !== '1') applyLoginSetting(settings.openAtLogin);
+    if (!automatedSmokeMode) applyLoginSetting(settings.openAtLogin);
     registerIpc();
     runtimeDiagnostics.record('app', 'startup', 'completed');
     smokeDiagnostics?.checkpoint('services_initialized');
@@ -6512,8 +5949,8 @@ if (!gotLock) {
   });
   app.on('before-quit', () => {
     quitting = true;
+    chatAttachmentGateway.clear();
     chatRequestLifecycle.cancelAll('app_quit');
-    actionRuntimeManager?.cancelAll?.();
     clearTimeout(proactiveGreetingTimer);
     clearTimeout(girlfriendFollowUpTimer);
     clearTimeout(momentPostTimer);

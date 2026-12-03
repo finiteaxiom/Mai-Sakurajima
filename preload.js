@@ -48,7 +48,6 @@ contextBridge.exposeInMainWorld('maiPet', {
     ipcRenderer.on('timer:state', (_event, state) => callback(state));
   },
   getChatConfig: () => ipcRenderer.invoke('chat:get-config'),
-  refreshLocalModels: () => ipcRenderer.invoke('chat:refresh-local-models'),
   setWallpaper: (wallpaperId) => ipcRenderer.invoke('chat:set-wallpaper', wallpaperId),
   chooseCustomWallpaper: () => ipcRenderer.invoke('chat:choose-custom-wallpaper'),
   clearCustomWallpaper: () => ipcRenderer.invoke('chat:clear-custom-wallpaper'),
@@ -56,41 +55,10 @@ contextBridge.exposeInMainWorld('maiPet', {
   chooseCustomAvatar: (target) => ipcRenderer.invoke('chat:choose-custom-avatar', target),
   clearCustomAvatar: (target) => ipcRenderer.invoke('chat:clear-custom-avatar', target),
   saveChatConfig: (config) => ipcRenderer.invoke('chat:save-config', config),
-  clearApiKey: () => ipcRenderer.invoke('chat:clear-api-key'),
-  testChatConnection: () => ipcRenderer.invoke('chat:test-connection'),
-  getActionStatus: () => ipcRenderer.invoke('agent:get-status'),
-  configureAction: (input) => ipcRenderer.invoke('agent:configure', input),
-  executeAction: (input) => ipcRenderer.invoke('agent:execute', input),
-  getWorkData: () => ipcRenderer.invoke('agent:get-work-data'),
-  createWorkProject: (input) => ipcRenderer.invoke('agent:create-project', input),
-  deleteWorkProject: (input) => ipcRenderer.invoke('agent:delete-project', input),
-  renameWorkProject: (input) => ipcRenderer.invoke('agent:rename-project', input),
-  openWorkProject: (projectId) => ipcRenderer.invoke('agent:open-project', projectId),
-  createWorkSession: (input) => ipcRenderer.invoke('agent:create-work-session', input),
-  getWorkSession: (sessionId) => ipcRenderer.invoke('agent:get-work-session', sessionId),
-  renameWorkSession: (input) => ipcRenderer.invoke('agent:rename-work-session', input),
-  deleteWorkSession: (input) => ipcRenderer.invoke('agent:delete-work-session', input),
-  cancelAction: (sessionId) => ipcRenderer.invoke('agent:cancel', sessionId),
-  getActionWorkspace: (projectId) => ipcRenderer.invoke('agent:get-workspace', projectId),
-  selectActionWorkspace: (projectId) => ipcRenderer.invoke('agent:select-workspace', projectId),
-  listActionWorkspaceDirectory: (input) => ipcRenderer.invoke('agent:list-workspace-directory', input),
-  previewActionWorkspaceFile: (input) => ipcRenderer.invoke('agent:preview-workspace-file', input),
-  getChatWorkspaceCapability: (input) => ipcRenderer.invoke('workspace-capability:status', input),
-  selectChatWorkspaceCapability: (input) => ipcRenderer.invoke('workspace-capability:select', input),
-  revokeChatWorkspaceCapability: (input) => ipcRenderer.invoke('workspace-capability:revoke', input),
-  executeChatWorkspaceCapability: (input) => ipcRenderer.invoke('workspace-capability:execute', input),
-  getActionSession: (sessionId) => ipcRenderer.invoke('agent:get-session', sessionId),
-  listActionSessions: () => ipcRenderer.invoke('agent:list-sessions'),
-  onActionSessionStarted: (callback) => {
-    const listener = (_event, session) => callback(session);
-    ipcRenderer.on('agent:session-started', listener);
-    return () => ipcRenderer.removeListener('agent:session-started', listener);
-  },
-  onAgentEvent: (callback) => {
-    const listener = (_event, agentEvent) => callback(agentEvent);
-    ipcRenderer.on('agent:event', listener);
-    return () => ipcRenderer.removeListener('agent:event', listener);
-  },
+  getWorkArchive: (sessionId) => ipcRenderer.invoke('archive:get-work', sessionId),
+  selectChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:select', input),
+  removeChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:remove', input),
+  // Chat 发送和停止都交给 Main；Renderer 不直接操作模型请求或会话文件。
   sendChat: async (payload, onText) => {
     if (typeof onText !== 'function') return ipcRenderer.invoke('chat:send', payload);
     const viewId = crypto.randomUUID();

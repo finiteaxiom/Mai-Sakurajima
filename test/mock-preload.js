@@ -127,13 +127,8 @@ const noop = () => {};
 const mockWallpapers = [];
 const mockConfig = {
   configured: true,
-  provider: 'deepseek',
-  providers: [{ id: 'deepseek', available: true }, { id: 'local', available: true, local: true, models: ['fixture:4b'] }],
-  cloudConfigured: true,
-  cloudModel: 'deepseek-v4-flash',
-  localModel: '',
-  model: 'deepseek-v4-flash',
-  personality: 'classic',
+  provider: 'embedded',
+  model: 'Qwen3.5-4B',
   memoryEnabled: true,
   proactiveGreetingEnabled: true,
   proactiveIntervalMinutes: 45,
@@ -157,7 +152,6 @@ const mockWorkSession = {
   id: 'preview-work-session', projectId: mockWorkProject.id, title: '检查 README', createdAt: now, updatedAt: now,
   messages: [{ role: 'assistant', content: '文件操作反馈会显示在这里。', createdAt: now, operationResults: [{ operation: 'write', title: '已修改', ok: true, path: 'Workspace/README.md', sourcePath: '', destinationPath: '', kind: '', error: null }] }]
 };
-let mockChatWorkspaceStatus = { granted: false, operations: ['list', 'read'] };
 function mockWorkspaceListing(request = {}) {
   if (request.path === 'docs') return { path: 'Workspace/docs', relativePath: 'docs', name: 'docs', entries: [], truncated: false };
   return { path: 'Workspace', relativePath: '', name: 'Mai Workspace', truncated: false, entries: [
@@ -263,28 +257,20 @@ contextBridge.exposeInMainWorld('maiPet', {
   }),
   cancelAction: async () => ({ id: 'preview-action', status: 'cancelled' }),
   getActionSession: async () => null,
+  getWorkArchive: async sessionId => sessionId ? (sessionId === mockWorkSession.id ? mockWorkSession : null)
+    : { projects: [{id: mockWorkProject.id, name: mockWorkProject.name}],
+      sessions: [{id: mockWorkSession.id, projectId: mockWorkProject.id, title: mockWorkSession.title}] },
   getWorkData: async () => ({ version: 1, projects: [mockWorkProject], sessions: [mockWorkSession], lastOpenedProjectId: mockWorkProject.id }),
   listActionWorkspaceDirectory: async (request) => mockWorkspaceListing(request),
   previewActionWorkspaceFile: async (request) => request.path === 'README.md'
     ? { ok: true, data: { path: 'Workspace/README.md', relativePath: 'README.md', content: '# Mai Workspace\n\nLocal preview.' } }
     : { ok: false, error: { code: 'UNSUPPORTED_FILE', userMessage: '当前文件类型不在允许的文本读取范围内。', retryable: false } },
-  getChatWorkspaceCapability: async () => ({ ok: true, status: mockChatWorkspaceStatus }),
-  selectChatWorkspaceCapability: async () => {
-    mockChatWorkspaceStatus = { granted: true, workspaceId: 'preview-chat-workspace', displayName: 'Mai Workspace', operations: ['list', 'read'] };
-    return { ok: true, status: mockChatWorkspaceStatus };
-  },
-  revokeChatWorkspaceCapability: async () => {
-    mockChatWorkspaceStatus = { granted: false, operations: ['list', 'read'] };
-    return { ok: true, status: mockChatWorkspaceStatus };
-  },
-  executeChatWorkspaceCapability: async (request) => ({
-    ok: true,
-    execution: { contextId: 'preview-context', operation: request.operation, result: { relativePath: request.relativePath, entries: [], truncated: false } }
-  }),
+  selectChatAttachment: async () => ({ ok: true, attachment: { id: 'preview-context', name: 'README.md', contentTruncated: false } }),
+  removeChatAttachment: async () => ({ ok: true }),
   sendChat: async (input) => {
     if (failNextChat) { failNextChat = false; throw new Error('fixture: network unavailable'); }
     return ({
-    content: input?.workspaceContextId ? '我已经根据这次授权的 Workspace 内容回答你。' : '我在。',
+    content: input?.attachmentId ? '我看了你这次添加的文件。' : '我在。',
     action: 'wave', emotion: 'happy', createdAt: now, sessionId: 'preview', sessions: []
     });
   },

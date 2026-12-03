@@ -9,6 +9,7 @@ const { EventEmitter, once } = require('node:events');
 const { extractStreamingReply } = require('./deepseek-stream');
 
 const MODEL = 'Qwen3.5-4B';
+const CONTEXT_WINDOW = 16384;
 const PROMPT_LIMIT = 12000;
 const END = ' [end of text]';
 function failure(code, message) { return Object.assign(new Error(message), { code }); }
@@ -80,7 +81,7 @@ class EmbeddedModelProvider {
     const pipeName = '\\\\.\\pipe\\mai-inference-' + randomUUID();
     const limit = Math.max(16, Math.min(4096, Math.trunc(options.maxTokens) || 700));
     const args = ['--offline', '-m', this.weights, '--file', pipeName, '--no-conversation', '--no-display-prompt',
-      '--color', 'off', '--simple-io', '--no-escape', '--no-warmup', '--no-context-shift', '-c', '16384', '-n', String(limit)];
+      '--color', 'off', '--simple-io', '--no-escape', '--no-warmup', '--no-context-shift', '-c', String(CONTEXT_WINDOW), '-n', String(limit)];
     if (options.structured !== false) args.push('--json-schema', '{"type":"object","additionalProperties":true}');
 
     return new Promise((resolve, reject) => {
@@ -150,4 +151,4 @@ class EmbeddedModelProvider {
   }
 }
 
-module.exports = { EmbeddedModelProvider, MODEL, formatPrompt };
+module.exports = { EmbeddedModelProvider, MODEL, CONTEXT_WINDOW, formatPrompt };

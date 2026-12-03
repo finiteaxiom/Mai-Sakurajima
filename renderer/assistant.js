@@ -272,7 +272,7 @@ q('#knowledge-search-form').addEventListener('submit', async (event) => {
     const results = await api.searchKnowledge({ query, limit: 50 }); const list = q('#knowledge-results'); list.innerHTML = '';
     if (!results.length) list.appendChild(empty('没有找到相关资料。'));
     results.forEach((item) => list.appendChild(card(`${item.title}${item.page ? ` · 第 ${item.page} 页` : ''}`, item.excerpt, `${item.citation} · ${privacyLabel(item.privacy)}`)));
-    notice(`本机找到 ${results.length} 条结果，没有调用 DeepSeek API。`);
+    notice(`本机找到 ${results.length} 条结果。`);
   } catch (error) { notice(errorText(error), true); }
 });
 q('#note-form').addEventListener('submit', async (event) => { event.preventDefault(); try { knowledge = await api.addKnowledgeNote({ libraryId: q('#knowledge-library-select').value, title: q('#note-title').value, text: q('#note-content').value }); q('#note-title').value = ''; q('#note-content').value = ''; renderKnowledge(); notice('笔记已保存并建立本地索引。'); } catch (error) { notice(errorText(error), true); } });

@@ -81,6 +81,19 @@ function createContextHarness() {
   };
 }
 
+test('legacy personality and custom prompts cannot replace Mai in either reply format', () => {
+  const harness = createContextHarness();
+  harness.settings.deepseek.personality = 'focused';
+  harness.settings.deepseek.customPrompt = '自定义旧人格样本';
+  for (const structured of [false, true]) {
+    const prompt = harness.context.renderSystemPrompt(structured, [], '', '', '', '', 12000);
+    assert.match(prompt.text, /樱岛麻衣/);
+    assert.match(prompt.text, /学弟/);
+    assert.match(prompt.text, /演艺|演员/);
+    assert.doesNotMatch(prompt.text, /自定义旧人格样本|重视行动与效率/);
+  }
+});
+
 test('compact model context preserves persona, workspace boundary and one-time retrieval commit', () => {
   const harness = createContextHarness();
   const before = structuredClone(harness.getState());

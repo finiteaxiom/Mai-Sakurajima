@@ -589,7 +589,7 @@ spriteSheet.src = '../assets/spritesheet-original.png';
 desktopApi.getSettings().then((settings) => {
   userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
   if (settings.firstLaunch) {
-    showSpeech('我在这里，学弟。双击我就能打开聊天；第一次使用，先在聊天页连接模型。');
+    showSpeech('我在这里，学弟。双击我，就能接着聊。');
   }
   scheduleAutonomy(settings.firstLaunch ? 13000 : 8000);
 });

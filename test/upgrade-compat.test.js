@@ -7,7 +7,7 @@ const packageJson = require('../package.json');
 const { initializeStorage, MEMORY_FILE, SETTINGS_FILE } = require('../storage');
 const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 
-test('v7.1 keeps the stable app identity and packages companion plus optional action runtime', () => {
+test('v7.1 keeps the stable app identity and packages offline companion and read-only historical Work data', () => {
   assert.equal(packageJson.version, '7.1.0');
   assert.equal(packageJson.build.appId, 'com.mai.sakurajima.desktop');
   assert.equal(packageJson.build.productName, 'Mai Sakurajima');
@@ -28,9 +28,9 @@ test('v7.1 keeps the stable app identity and packages companion plus optional ac
     'chat-history-boundary.js',
     'model-gateway.js',
     'model-provider-registry.js',
-    'local-model-provider.js',
-    'deepseek-provider.js',
-    'deepseek-incremental-smoke.js',
+    'embedded-model-provider.js',
+    'workspace-capability-ipc.js',
+    'work/**/*',
     'smoke-diagnostics.js',
     'wallpaper-catalog.js',
     'avatar-catalog.js'
@@ -41,8 +41,8 @@ test('v7.1 keeps the stable app identity and packages companion plus optional ac
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'voice-engine')), false);
   assert.equal(packageJson.build.files.includes('assets/wallpapers/**/*'), false);
   assert.equal(packageJson.build.files.includes('assets/avatars/**/*'), false);
-  assert.ok(packageJson.build.files.includes('action-ipc.js'));
-  assert.ok(packageJson.build.files.includes('agent/**/*'));
+  assert.ok(!packageJson.build.files.includes('action-ipc.js'));
+  assert.ok(!packageJson.build.files.includes('agent/**/*'));
   assert.equal(packageJson.scripts['dist:portable'], undefined);
   assert.deepEqual(packageJson.build.win.target.map((target) => target.target), ['nsis']);
 });
@@ -76,10 +76,9 @@ test('initializing v7 never overwrites an existing memory database or settings',
   }
 });
 
-test('v7 preserves old task archives while loading Action Runtime as an optional subsystem', () => {
-  assert.match(mainSource, /const actionRuntimeModules = \(\(\) =>/);
-  assert.match(mainSource, /Action Runtime is unavailable; Companion Runtime will continue normally/);
-  assert.match(mainSource, /enabled: false/);
+test('v7 retains task archives without registering an action runtime', () => {
+  assert.doesNotMatch(mainSource, /registerActionIpc|createProductionActionRuntimeManager/);
+  assert.match(mainSource, /ipcMain\.handle\('archive:get-work'/);
   assert.match(mainSource, /function normalizeLegacyAgentArchive\(stored\)/);
   assert.match(mainSource, /legacyAgentArchive/);
   const chatServiceSource = fs.readFileSync(path.join(__dirname, '..', 'chat-service.js'), 'utf8');

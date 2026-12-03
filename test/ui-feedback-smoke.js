@@ -45,28 +45,26 @@ getChatState: async () =>`);
     async function capture(name){await wait(160);await run('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());}
     await win.loadFile(path.join(__dirname,'../renderer/chat.html'));await wait(600);
     await run(`chatConfig.configured=false;showWelcomeMessage();messageInput.value='保留的开场白';void sendMessage();`);
-    await check('unconfigured opens model without sending or clearing draft',`!document.getElementById('settings-panel-model').hidden && messageInput.value==='保留的开场白' && feedbackTest.counts().send===0`);
+    await check('missing model retains draft without sending',`notice.textContent.includes('内置模型') && messageInput.value==='保留的开场白' && feedbackTest.counts().send===0`);
     await capture('first-connection');
-    await run(`chatConfig.configured=true;openSettings('companion');customPromptInput.value='延迟保存草稿';customPromptInput.dispatchEvent(new Event('input',{bubbles:true}));feedbackTest.saveDelay(650);void saveSettings();`);
-    await check('all submit paths and fields inert',`customPromptInput.inert && saveSettingsButton.inert && testConnectionButton.inert && document.getElementById('discard-settings').inert && clearKeyButton.inert`);
+    await run(`chatConfig.configured=true;openSettings('companion');weatherEnabledInput.click();weatherCityInput.value='延迟保存草稿';weatherCityInput.dispatchEvent(new Event('input',{bubbles:true}));feedbackTest.saveDelay(650);void saveSettings();`);
+    await check('all submit paths and fields inert',`weatherCityInput.inert && saveSettingsButton.inert && document.getElementById('discard-settings').inert`);
     await run(`document.getElementById('close-settings').focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));`);
     await check('busy modal focus loop skips inert controls',`document.activeElement.id!=='close-settings' && !document.activeElement.closest('[inert]')`);
-    await run(`void testConnection();void previewGreeting();void previewGirlfriendMessage();void clearApiKey();document.getElementById('discard-settings').click();window.maiSettingsView.select('model');closeSettings();openSettings('companion');customPromptInput.focus();`);
-    await check('busy reopen preserves draft and cannot focus locked field',`customPromptInput.value==='延迟保存草稿' && document.activeElement!==customPromptInput && settingsStatus.textContent.includes('正在保存') && feedbackTest.counts().save===1 && feedbackTest.counts().test===0`);
+    await run(`void previewGreeting();void previewGirlfriendMessage();document.getElementById('discard-settings').click();window.maiSettingsView.select('appearance');closeSettings();openSettings('companion');weatherCityInput.focus();`);
+    await check('busy reopen preserves draft and cannot focus locked field',`weatherCityInput.value==='延迟保存草稿' && document.activeElement!==weatherCityInput && settingsStatus.textContent.includes('正在保存') && feedbackTest.counts().save===1 && feedbackTest.counts().test===0`);
     await capture('saving');await wait(700);
-    await check('save unlocks with matching persisted fixture',`!customPromptInput.inert && !window.maiSettingsView.isDirty() && window.maiUiTest.savedConfig().customPrompt==='延迟保存草稿'`);
-    await run(`customPromptInput.value='失败保留';customPromptInput.dispatchEvent(new Event('input',{bubbles:true}));window.maiUiTest.failNextSave();void saveSettings();closeSettings();`);await wait(700);
+    await check('save unlocks with matching persisted fixture',`!weatherCityInput.inert && !window.maiSettingsView.isDirty() && window.maiUiTest.savedConfig().weatherCity==='延迟保存草稿'`);
+    await run(`weatherCityInput.value='失败保留';weatherCityInput.dispatchEvent(new Event('input',{bubbles:true}));window.maiUiTest.failNextSave();void saveSettings();closeSettings();`);await wait(700);
     await run(`openSettings('companion')`);
-    await check('failed save draft survives close and reopen',`customPromptInput.value==='失败保留' && window.maiSettingsView.isDirty() && !customPromptInput.inert`);
+    await check('failed save draft survives close and reopen',`weatherCityInput.value==='失败保留' && window.maiSettingsView.isDirty() && !weatherCityInput.inert`);
     await run(`feedbackTest.saveDelay(0);window.maiUiTest.failNextSave();saveSettings()`);
     await check('failure has safe copy and diagnostics',`settingsStatus.textContent.includes('设置未保存') && !settingsStatus.textContent.includes('fixture:') && !!settingsStatus.querySelector('button')`);
     await capture('save-failed');
     await run(`settingsStatus.querySelector('button').click()`);
-    await check('diagnostics reachable without dropping draft',`!document.getElementById('settings-panel-diagnostics').hidden && customPromptInput.value==='失败保留'`);
-    await run(`feedbackTest.failTest();testConnection()`);
-    await check('saved but test failed is distinct',`settingsStatus.textContent.includes('设置已保存，但后续操作未完成') && !settingsStatus.textContent.includes('private-provider') && !window.maiSettingsView.isDirty()`);
-    await run(`testConnection()`);
-    await check('connection success and welcome refreshed',`settingsStatus.textContent.includes('连接成功') && !document.getElementById('welcome-connect-model')`);
+    await check('diagnostics reachable without dropping draft',`!document.getElementById('settings-panel-diagnostics').hidden && weatherCityInput.value==='失败保留'`);
+    await run("saveSettings()");
+    await check('save succeeds after retry', "!window.maiSettingsView.isDirty() && settingsStatus.textContent.includes('已保存')");
     await run(`closeSettings();feedbackTest.sendDelay(1100);messageInput.value='停止测试';void sendMessage();void sendMessage();`);
     await check('single request with accessible waiting state',`feedbackTest.counts().send===1 && sendButton.textContent==='停止' && document.querySelector('.message--pending').getAttribute('role')==='status'`);
     await wait(180);
@@ -116,12 +114,17 @@ getChatState: async () =>`);
       })()`);
       await capture(`reading-${theme}`);
     }
-    await run(`(async () => { await revokeChatWorkspaceCapability(); messageInput.value='读取 README.md'; await sendMessage(); })()`);
-    await check('workspace selection grants and sends in one interaction',
-      `chatWorkspaceStatus.granted && messageInput.value==='' && !document.querySelector('.workspace-capability-request') && !document.getElementById('runtime-privacy-note')`);
+    await run("closeLife();closeMemory();selectChatAttachment()");
+    await check('chosen file is named', "attachmentChip.textContent.includes('README.md')");
+    await run("attachmentChip.querySelector('button').click()");
+    await check('removed file is cleared', "attachmentChip.childElementCount===0");
+    await run("selectChatAttachment()");
+    await run("messageInput.value='看一下这份文件';sendMessage()");
+    await check('only this turn uses the selected file', "attachmentChip.childElementCount===0 && messagesElement.lastElementChild.textContent.includes('我看了你这次添加的文件')");
+
     const pet=new BrowserWindow({width:260,height:270,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
     await pet.loadFile(path.join(__dirname,'../renderer/index.html'));await wait(500);
-    assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*连接模型/);checks.push('first-run pet points to chat and model');
+    assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*聊/);checks.push('first-run pet points to chat');
     assert.equal(await pet.webContents.executeJavaScript(`!document.querySelector('#hint,.status,.speech') &&
       getComputedStyle(document.getElementById('speech-text')).clipPath === 'inset(50%)' &&
       document.getElementById('sprite').getBoundingClientRect().bottom <= innerHeight`),true);

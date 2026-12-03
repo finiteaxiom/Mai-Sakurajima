@@ -239,6 +239,26 @@ class WorkStore {
     return this.snapshot();
   }
 
+  // 归档目录只公开名称和归属，展开会话时才读取历史正文。
+  archive(sessionId) {
+    if (this.loadBlockedError) throw this.loadBlockedError;
+    if (sessionId === undefined) {
+      return {
+        projects: this.state.projects.map(({ id, name }) => ({ id, name })),
+        sessions: this.state.sessions.map(({ id, title, projectId }) => ({ id, title, projectId }))
+      };
+    }
+    if (typeof sessionId !== 'string') return null;
+    const session = this.state.sessions.find(({ id }) => id === sessionId);
+    if (!session) return null;
+    return {
+      title: session.title,
+      messages: session.messages.map(({ role, content, createdAt, toolSummary, operationResults }) => ({
+        role, content, createdAt, toolSummary, operationResults: structuredClone(operationResults)
+      }))
+    };
+  }
+
   snapshot() {
     return {
       version: WORK_STORE_VERSION,

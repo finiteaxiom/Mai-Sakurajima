@@ -9,7 +9,7 @@
   let busy = false;
   // Inert preserves each field's own disabled state (provider dependencies).
   // Independent resource buttons and diagnostics remain available.
-  const submissionControls = [...overlay.querySelectorAll('input, textarea, select, #save-settings, #test-connection, #preview-greeting, #preview-girlfriend, #discard-settings, #clear-key')];
+  const submissionControls = [...overlay.querySelectorAll('input, textarea, select, #save-settings, #preview-greeting, #preview-girlfriend, #discard-settings')];
   function setBusy(value) {
     busy = Boolean(value);
     for (const control of submissionControls) {
@@ -47,7 +47,6 @@
   overlay.querySelectorAll('[data-settings-link]').forEach(button => button.addEventListener('click', () => {
     document.getElementById(button.dataset.settingsLink)?.click();
   }));
-  document.getElementById('test-connection').textContent = '保存并测试连接';
   document.getElementById('preview-greeting').textContent = '保存并试主动聊天';
   document.getElementById('preview-girlfriend').textContent = '保存并试女友消息';
   document.getElementById('save-settings').textContent = '保存更改';

@@ -23,9 +23,8 @@
     ['settings-overlay', 'close-settings'], ['memory-overlay', 'close-memory'],
     ['shared-life-overlay', 'close-shared-life'], ['life-overlay', 'close-life'],
     ['moments-overlay', 'close-moments'], ['avatar-picker-overlay', 'close-avatar-picker'],
-    ['input-dialog-overlay', 'input-dialog-close'], ['workspace-preview-overlay', 'close-workspace-preview'],
-    ['history-sidebar', 'close-history'], ['companion-context', 'close-companion-inspector'],
-    ['action-context', 'close-work-inspector']
+    ['input-dialog-overlay', 'input-dialog-close'],
+    ['history-sidebar', 'close-history'], ['companion-context', 'close-companion-inspector']
   ].map(([id, close]) => ({ element: document.getElementById(id), close: document.getElementById(close) }));
   let stack = [];
   let lastTrigger = null;
@@ -34,7 +33,7 @@
   const visible = (entry) => {
     const el = entry.element;
     if (el.hidden || el.classList.contains('overlay--hidden') || el.classList.contains('input-dialog-overlay--hidden') || el.classList.contains('history-sidebar--closed')) return false;
-    if (el.id === 'companion-context' || el.id === 'action-context') {
+    if (el.id === 'companion-context') {
       return el.getAttribute('aria-hidden') === 'false' && getComputedStyle(el).position === 'fixed' && getComputedStyle(el).display !== 'none';
     }
     return true;
@@ -47,8 +46,7 @@
     stack = stack.filter(visible);
     for (const entry of pairs) {
       const open = visible(entry);
-      const docked = entry.element.id === 'action-context' && getComputedStyle(entry.element).position === 'static';
-      entry.element.inert = !open && !docked;
+      entry.element.inert = !open;
       if (open && !stack.includes(entry)) {
         entry.opener = lastTrigger || document.activeElement;
         stack.push(entry);
@@ -59,8 +57,7 @@
     main.inert = !!top && !main.contains(top.element);
     for (const child of main.children) child.inert = !!top && main.contains(top.element) && child !== top.element && !child.classList.contains('history-scrim');
     for (const entry of pairs) {
-      const docked = entry.element.id === 'action-context' && getComputedStyle(entry.element).position === 'static';
-      entry.element.inert = stack.includes(entry) ? entry !== top : !docked;
+      entry.element.inert = entry !== top;
     }
     if (top && !top.element.contains(document.activeElement)) {
       const opener = removed.at(-1)?.opener;
