@@ -5,12 +5,13 @@ const path = require('node:path');
 
 const assetsDirectory = path.join(__dirname, '..', 'assets');
 
-test('rounded app icon PNG keeps an alpha channel for transparent corners', () => {
+test('desktop icon uses the approved rabbit artwork color format at 512 pixels', () => {
   const png = fs.readFileSync(path.join(assetsDirectory, 'mai-icon.png'));
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(png.readUInt32BE(16), 512);
   assert.equal(png.readUInt32BE(20), 512);
-  assert.equal(png[25], 6, 'PNG must use RGBA color type');
+  const artwork = fs.readFileSync(path.join(assetsDirectory, 'branding', 'mai-rabbit-approved.png'));
+  assert.equal(png[25], artwork[25], 'export must preserve the approved artwork color type');
 });
 
 test('Windows ICO contains standard small and high-DPI icon sizes', () => {

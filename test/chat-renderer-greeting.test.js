@@ -1,0 +1,49 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createChatTurnCoordinator } = require('../renderer/chat-turn-coordinator');
+
+function loadProactiveGreetingCallback(sandbox) {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.js'), 'utf8');
+  const registration = source.indexOf('api.onChatProactiveGreeting(async (payload) => {');
+  const start = source.indexOf('async (payload) => {', registration);
+  const end = source.indexOf('\n});', start) + 2;
+  assert.ok(registration >= 0 && start > registration && end > start, 'proactive greeting callback should exist');
+  vm.runInNewContext(`this.handleProactiveGreeting = (${source.slice(start, end)});`, sandbox);
+  return sandbox.handleProactiveGreeting;
+}
+
+test('production Chat omits all retired Work scripts', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.html'), 'utf8');
+  assert.match(html, /chat-turn-coordinator\.js/);
+  assert.doesNotMatch(html, /work-renderer-|workspace-explorer-controller\.js/);
+});
+
+test('a proactive greeting renders in Chat and updates metadata', async () => {
+  const state = { activeSessionId: 'chat-session', sessions: [{ id: 'chat-session', messageCount: 2 }] };
+  const metadata = [];
+  const coordinator = createChatTurnCoordinator({ api: {}, onApplySessionMetadata: value => metadata.push(value) });
+  coordinator.applyChatState({ ...state, messages: [] });
+  const rendered = [];
+  const sandbox = {
+    chatTurnCoordinator: coordinator,
+    conversation: [],
+    MAX_RENDER_CONTEXT_MESSAGES: 30,
+    addMessage: (...args) => rendered.push(args),
+    setMood() {},
+    api: { getChatState: async () => state },
+    refreshLifeState: async () => {}
+  };
+  try {
+    const greeting = loadProactiveGreetingCallback(sandbox);
+    await greeting({ id: 'greeting', sessionId: 'chat-session', content: '早上好' });
+    assert.equal(rendered.length, 1);
+    assert.equal(rendered[0][1], '早上好');
+    assert.equal(sandbox.conversation[0].content, '早上好');
+    assert.equal(metadata.length, 1);
+  } finally { coordinator.dispose(); }
+});

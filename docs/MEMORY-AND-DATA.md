@@ -51,7 +51,7 @@ memoryState (Schema v16)
 
 `sessions` 保存会话标题、创建/更新时间和用户/助手消息；`activeSessionId` 指向当前会话。`legacyAgentArchive` 仅保存 v5 旧 Agent 会话的只读兼容归档，不进入 Renderer、Prompt、模型上下文或执行流程。
 
-Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单条新消息最多 12000 个字符；会话或消息超限时 Main 会在模型请求前拒绝新的 Chat turn。Work 每个项目最多新建 300 段记录，每段最多新增到 2000 条消息，并在启动 Action Runtime 前为用户消息和最终回复预留两个位置；单条新 Work 消息最多 12000 个字符。上述上限只约束新写入，不会在加载、归一化或保存时删除超限旧记录；历史正文也不会因新消息字符上限而被截短。模型 Prompt 与 Renderer 当前上下文仍可按预算使用较短的消息窗口，持久历史完整保留。
+Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单条新消息最多 12000 个字符；会话或消息超限时 Main 会在模型请求前拒绝新的 Chat turn。Work 历史仅供查阅。聊天上限只约束新写入，不会在加载、归一化或保存时删除超限旧记录；历史正文也不会因新消息字符上限而被截短。模型 Prompt 与 Renderer 当前上下文仍可按预算使用较短的消息窗口，持久历史完整保留。
 
 ### Long-term memory 与共同生活
 
@@ -82,7 +82,7 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 | `assistant` | `life-assistant.js`：默认值、normalization、focus、briefing、app usage、cue ledger、Promise 回应 | 生活助手 UI、Prompt、主动消息 | Main 保留 life item 联动、保存、广播、timer |
 | `settings` | Main settings 流程，API Key 经 `safeStorage` 路径处理 | Renderer 的公开设置、Provider、窗口 | Main 保存并通知窗口 |
 | `knowledgeState` | Main 知识资料流程，使用 `knowledge-engine.js` / `knowledge-importer.js` | 知识 UI、Chat context | Main 保存知识索引并广播 |
-| Work Project / WorkSession | `work/work-store.js`：项目、Workspace、Work 会话、用户/最终消息与操作结果 | Work Renderer、`action-ipc.js` | Work IPC 调用 Owner；Action Runtime 不持久化它 |
+| Work Project / WorkSession | `work/work-store.js`：项目、Workspace、Work 会话、用户/最终消息与操作结果 | 设置中的历史记录 | 启动迁移与备份恢复 |
 
 下列子域有明确的纯领域算法，但当前正常 Writer 仍以 Main 编排为主，不能在文档中假称已存在独立 state service：
 
@@ -105,11 +105,11 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 
 ## 备份、恢复与迁移
 
-完整备份格式 v2 包含 Memory、Settings（移除 API Key 及加密凭据字段）、Knowledge 索引/文档 chunks、Work 项目与工作记录、自定义壁纸和头像 JPEG；Knowledge 文档的外部 `sourcePath` 只作为引用，不会复制外部源文件。自动备份、手动完整备份和数据导出共用该数据快照和凭据排除规则。旧格式 v1 仍可读取；因旧备份没有 Work 和资源字段，恢复时保留当前 Work 与自定义资源。恢复任何格式都忽略备份中的凭据并保留本机当前 API Key；若本机没有可用凭据，恢复后提示重新配置。
+完整备份格式 v2 包含 Memory、Settings（移除 API Key 及加密凭据字段）、Knowledge 索引/文档 chunks、Work 项目与工作记录、自定义壁纸和头像 JPEG；Knowledge 文档的外部 `sourcePath` 只作为引用，不会复制外部源文件。自动备份、手动完整备份和数据导出共用该数据快照和凭据排除规则。旧格式 v1 仍可读取；因旧备份没有 Work 和资源字段，恢复时保留当前 Work 与自定义资源。恢复任何格式都忽略备份中的凭据并保留本机当前 API Key。
 
 恢复前会先完成结构/校验值验证、归一化和资源检查，并创建一份不含凭据的恢复前自动备份。Memory、Settings、Knowledge、Work、壁纸与两张头像通过 `file-set-transaction.js` 的恢复日志和原字节副本共同提交；中途失败会回滚，若进程中断则下次启动先恢复事务，再加载产品数据。缺失自定义资源会明确报告并回退相应外观选择；外部 Knowledge 源文件不属于备份内容，恢复后不可访问的引用会在结果中列出。恢复不会清理既有历史备份。
 
-如果恢复在当前进程内无法完成回滚，Main 会进入 `restore-rollback-failed` 数据保护状态：Memory、Settings、Knowledge、WorkStore、自动/手动备份、数据导出、自定义资源导入/删除及退出保存都拒绝写入；后台定时器停止，Action Runtime 会收到取消请求，已在等待中的异步资源导入在提交文件前重新检查保护状态。Chat UI 会持续显示恢复失败、写入已停止和重启重试步骤，不会报告恢复成功。普通提交失败但事务已成功回滚时，保护状态仍保持可写。下次启动必须先成功处理事务日志及原始副本，Main 才开放产品数据加载和写入；启动恢复失败则停止启动，不执行退出自动保存。
+如果恢复在当前进程内无法完成回滚，Main 会进入 `restore-rollback-failed` 数据保护状态：Memory、Settings、Knowledge、WorkStore、自动/手动备份、数据导出、自定义资源导入/删除及退出保存都拒绝写入；后台定时器停止，已在等待中的异步资源导入在提交文件前重新检查保护状态。Chat UI 会持续显示恢复失败、写入已停止和重启重试步骤，不会报告恢复成功。普通提交失败但事务已成功回滚时，保护状态仍保持可写。下次启动必须先成功处理事务日志及原始副本，Main 才开放产品数据加载和写入；启动恢复失败则停止启动，不执行退出自动保存。
 
 新 API Key 只允许写入通过验证的 Electron `safeStorage` 加密字段；安全存储不可用时保存请求失败。已有旧明文 Key 在安全存储可用且加密回读验证成功前保留在本机设置中，并在 UI 显示处理提示；它不会进入备份或导出。
 

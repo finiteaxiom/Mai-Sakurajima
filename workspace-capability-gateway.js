@@ -3,9 +3,13 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { isNetworkOrDevicePath } = require('./agent/workspace-sandbox');
 
 const { attachmentExcerpt } = require('./context-engine');
+
+function isNetworkOrDevicePath(target) {
+  const raw = String(target || '').trim().replace(/\//g, '\\');
+  return /^\\\\/.test(raw) || /^\\[?.]\\/.test(raw);
+}
 
 const MAX_BYTES = 128 * 1024;
 const MAX_CHARS = 12 * 1024;

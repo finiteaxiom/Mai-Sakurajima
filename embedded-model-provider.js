@@ -6,7 +6,7 @@ const net = require('node:net');
 const { randomUUID } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { EventEmitter, once } = require('node:events');
-const { extractStreamingReply } = require('./deepseek-stream');
+const { extractStreamingReply } = require('./streaming-reply');
 
 const MODEL = 'Qwen3.5-4B';
 const CONTEXT_WINDOW = 16384;

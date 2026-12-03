@@ -152,21 +152,11 @@ const mockWorkSession = {
   id: 'preview-work-session', projectId: mockWorkProject.id, title: '检查 README', createdAt: now, updatedAt: now,
   messages: [{ role: 'assistant', content: '文件操作反馈会显示在这里。', createdAt: now, operationResults: [{ operation: 'write', title: '已修改', ok: true, path: 'Workspace/README.md', sourcePath: '', destinationPath: '', kind: '', error: null }] }]
 };
-function mockWorkspaceListing(request = {}) {
-  if (request.path === 'docs') return { path: 'Workspace/docs', relativePath: 'docs', name: 'docs', entries: [], truncated: false };
-  return { path: 'Workspace', relativePath: '', name: 'Mai Workspace', truncated: false, entries: [
-    { name: 'docs', relativePath: 'docs', type: 'folder', extension: '', size: 0, modifiedAt: now, readable: false },
-    { name: 'README.md', relativePath: 'README.md', type: 'file', extension: '.md', size: 28, modifiedAt: now, readable: true },
-    { name: 'image.png', relativePath: 'image.png', type: 'file', extension: '.png', size: 60, modifiedAt: now, readable: false }
-  ] };
-}
 let failNextConfigSave = false;
 let failNextChat = false;
-let failNextLocalRefresh = false;
 contextBridge.exposeInMainWorld('maiUiTest', {
   failNextSave: () => { failNextConfigSave = true; },
   failNextChat: () => { failNextChat = true; },
-  failNextLocalRefresh: () => { failNextLocalRefresh = true; },
   savedConfig: () => ({ ...mockConfig })
 });
 contextBridge.exposeInMainWorld('maiPet', {
@@ -178,10 +168,6 @@ contextBridge.exposeInMainWorld('maiPet', {
   getTimerState: async () => ({ active: false, remainingMs: 0, label: '番茄钟', mode: 'study' }),
   onTimerState: () => () => {},
   getChatConfig: async () => ({ ...mockConfig }),
-  refreshLocalModels: async () => {
-    if (failNextLocalRefresh) { failNextLocalRefresh = false; throw new Error('Ollama 服务不可用'); }
-    return { models: ['fixture:4b'], available: true, reason: '' };
-  },
   saveChatConfig: async (payload) => {
     if (failNextConfigSave) { failNextConfigSave = false; throw new Error('fixture: settings save failed'); }
     const { apiKey, ...publicFields } = payload;
@@ -249,22 +235,9 @@ contextBridge.exposeInMainWorld('maiPet', {
   createBackup: async () => ({ canceled: true }),
   restoreBackup: async () => ({ canceled: true }),
   exportData: async () => ({ canceled: true }),
-  getActionStatus: async () => ({ enabled: true, available: true, reason: '', activeSessionId: null }),
-  configureAction: async () => ({ enabled: true, available: true, reason: '', activeSessionId: null }),
-  executeAction: async ({ text }) => ({
-    session: { id: 'preview-action', status: 'completed' },
-    presentation: { content: `我帮你整理好了。${text}`, steps: [] }
-  }),
-  cancelAction: async () => ({ id: 'preview-action', status: 'cancelled' }),
-  getActionSession: async () => null,
   getWorkArchive: async sessionId => sessionId ? (sessionId === mockWorkSession.id ? mockWorkSession : null)
     : { projects: [{id: mockWorkProject.id, name: mockWorkProject.name}],
       sessions: [{id: mockWorkSession.id, projectId: mockWorkProject.id, title: mockWorkSession.title}] },
-  getWorkData: async () => ({ version: 1, projects: [mockWorkProject], sessions: [mockWorkSession], lastOpenedProjectId: mockWorkProject.id }),
-  listActionWorkspaceDirectory: async (request) => mockWorkspaceListing(request),
-  previewActionWorkspaceFile: async (request) => request.path === 'README.md'
-    ? { ok: true, data: { path: 'Workspace/README.md', relativePath: 'README.md', content: '# Mai Workspace\n\nLocal preview.' } }
-    : { ok: false, error: { code: 'UNSUPPORTED_FILE', userMessage: '当前文件类型不在允许的文本读取范围内。', retryable: false } },
   selectChatAttachment: async () => ({ ok: true, attachment: { id: 'preview-context', name: 'README.md', contentTruncated: false } }),
   removeChatAttachment: async () => ({ ok: true }),
   sendChat: async (input) => {
@@ -279,8 +252,6 @@ contextBridge.exposeInMainWorld('maiPet', {
   commentOnMoment: async () => momentsState,
   onShowChatSettings: noop,
   onShowLifePanel: noop,
-  onActionSessionStarted: noop,
-  onAgentEvent: noop,
   onMomentsUpdated: noop,
   onSharedLifeUpdated: noop,
   onLifeHubUpdated: noop,

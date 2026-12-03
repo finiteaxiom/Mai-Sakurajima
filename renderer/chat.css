@@ -309,7 +309,6 @@ button {
   box-shadow: 0 8px 30px rgba(8, 4, 10, 0.18);
 }
 
-
 .composer:focus-within {
   border-color: rgba(255, 161, 207, 0.55);
   box-shadow: 0 0 0 3px rgba(255, 137, 194, 0.08), 0 8px 30px rgba(8, 4, 10, 0.18);
@@ -694,7 +693,6 @@ button {
   opacity: 0.42;
   cursor: not-allowed;
 }
-
 
 .endpoint {
   margin: 0 0 15px;
@@ -1800,7 +1798,6 @@ button {
   margin-bottom: 0;
 }
 
-
 @keyframes typing {
   0%, 70%, 100% { transform: translateY(0); opacity: 0.35; }
   35% { transform: translateY(-4px); opacity: 1; }
@@ -1835,18 +1832,6 @@ button {
   color: #fff;
 }
 
-.agent-runtime-panel {
-  margin: 0 18px 10px;
-  padding: 12px 14px;
-  border: 1px solid #e5c9d7;
-  border-radius: 12px;
-  background: rgba(255, 248, 251, .88);
-}
-
-.agent-runtime-panel p { margin: 0 0 8px; }
-.agent-runtime-panel small { display: block; margin-top: 8px; color: #74676d; }
-.agent-runtime-panel__actions { display: flex; gap: 8px; }
-.agent-runtime-panel button { border: 0; border-radius: 8px; padding: 7px 10px; background: #b33f74; color: #fff; cursor: pointer; }
 .action-result-steps { margin: -2px 26px 14px 62px; color: #66595e; font-size: 13px; }
 
 @keyframes source-highlight {

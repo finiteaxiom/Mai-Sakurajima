@@ -40,40 +40,4 @@ function extractStreamingReply(rawContent, structured = true) {
   return decodeJsonStringPrefix(raw.slice(match.index + match[0].length));
 }
 
-function createSseParser(onEvent) {
-  let buffer = '';
-  return {
-    push(chunk) {
-      buffer += String(chunk || '').replace(/\r\n/g, '\n');
-      let boundary = buffer.indexOf('\n\n');
-      while (boundary >= 0) {
-        const block = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
-        const data = block
-          .split('\n')
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trimStart())
-          .join('\n');
-        if (data) onEvent(data);
-        boundary = buffer.indexOf('\n\n');
-      }
-    },
-    flush() {
-      if (buffer.trim()) {
-        const data = buffer
-          .split(/\r?\n/)
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trimStart())
-          .join('\n');
-        if (data) onEvent(data);
-      }
-      buffer = '';
-    }
-  };
-}
-
-module.exports = {
-  createSseParser,
-  decodeJsonStringPrefix,
-  extractStreamingReply
-};
+module.exports = { extractStreamingReply };

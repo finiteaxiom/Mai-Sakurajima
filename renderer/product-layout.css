@@ -1,6 +1,6 @@
 /* Product presentation; semantic colors continue to be owned by mai-design.css. */
-.ui-chat .mode-tabs { position: static; transform: none; margin-left: 12px; border: 0; background: transparent; padding: 0; }
-.ui-chat .mode-tab { min-width: 64px; border-radius: 7px; padding-inline: 14px; }
+
+
 .ui-chat .session-heading {
   min-width: 0; margin: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: calc(15px * var(--mai-ui-scale)); font-weight: 600; color: var(--mai-text-primary);
@@ -80,10 +80,10 @@
   .ui-chat .settings-footer { padding: 12px 18px; flex-wrap: wrap; }
 }
 @media(max-width:780px) {
-  .ui-chat .chat-app, .ui-chat .chat-app.runtime-mode--agent { grid-template-columns: minmax(0,1fr); grid-template-areas: "topbar" "conversation"; }
+  .ui-chat .chat-app { grid-template-columns: minmax(0,1fr); grid-template-areas: "topbar" "conversation"; }
   .ui-chat .chat-app .chat-header { display: none; }
   .ui-chat .chat-app.small-sidebar-open .chat-header { display: flex; position: fixed; top: 56px; left: 0; bottom: 0; height: calc(100% - 56px); width: 224px; z-index: 30; background: var(--mai-sidebar-surface); box-shadow: 8px 0 24px rgb(0 0 0 / 12%); }
-  .ui-chat .chat-app.runtime-mode--agent #workspace-sidebar-toggle { display: inline-flex; }
+
   .ui-chat .chat-app.small-sidebar-open .sidebar-identity { display: grid; grid-template-columns: 38px minmax(0,1fr); }
   .ui-chat .chat-app.small-sidebar-open .sidebar-identity .identity,
   .ui-chat .chat-app.small-sidebar-open .header-actions .icon-button::after,
@@ -185,39 +185,7 @@
   .ui-chat #settings-overlay option:disabled { color: var(--mai-text-disabled); }
 }
 
-.ui-chat #action-context .inspector-tabs button {
-  font: inherit;
-  font-size: calc(13px * var(--mai-ui-scale));
-  line-height: 1.4;
-  min-height: 34px;
-}
-.ui-chat #action-context .workspace-heading {
-  margin: 0;
-  color: var(--mai-text-primary);
-  font-family: inherit;
-  font-size: calc(13px * var(--mai-ui-scale));
-  font-weight: 600;
-  line-height: 1.45;
-  letter-spacing: normal;
-}
-.ui-chat #action-context .workspace-explorer__path {
-  margin-block: 4px 0;
-  font-size: var(--mai-type-caption);
-  line-height: 1.5;
-}
-.ui-chat #action-context .workspace-explorer__actions .button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  height: auto;
-  min-height: 32px;
-  padding: 5px 8px;
-  font-size: var(--mai-type-caption);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.ui-chat #select-action-workspace { flex: 3; }
-.ui-chat #refresh-action-workspace { flex: 2; }
+
 .ui-chat[data-mai-density="comfortable"] .runtime-mode--chat .messages { gap: 20px; }
 .ui-chat[data-mai-density="comfortable"] .runtime-mode--chat .conversation-heading { min-height: 64px; }
 .ui-chat[data-mai-density="comfortable"] .runtime-mode--chat .conversation-heading h2 {
@@ -252,10 +220,6 @@
 .ui-chat .appearance-more > div { display: grid; gap: 14px; padding-block: 8px; }
 .ui-chat .settings-footer:has(#settings-status:not(:empty)) #settings-draft-hint { display: none; }
 .ui-chat .shared-life-toolbar { overflow: auto; }
-.ui-chat #new-work-project-button { color: var(--mai-text-primary); border: 1px solid var(--mai-border); background: var(--mai-surface); }
-.ui-chat #new-work-project-button:is(:hover,:focus-visible) { background: var(--mai-surface-active); color: var(--mai-text-primary); }
-.ui-chat .agent-project-group > .agent-session-item--active { background: transparent; color: var(--mai-text-primary); }
-.ui-chat #action-context .inspector-tabs button[aria-selected="true"] { border-radius: 0; background: transparent; box-shadow: inset 0 -2px var(--mai-accent); }
 
 .ui-chat #chat-attachment:empty { display: none; }
 .work-archive { grid-column: 1 / -1; min-width: 0; }

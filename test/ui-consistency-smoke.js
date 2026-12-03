@@ -52,14 +52,10 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
         await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);await wait(40);
         await check(chat,`${t} ${overlay} restores opener`,`document.getElementById('${overlay}').inert && document.activeElement===document.getElementById('${button}')`);
       }
-      await run(chat,`openSettings('model')`);await capture(chat,`model-settings-${t}`);
+      await run(chat,`openSettings('appearance')`);await capture(chat,`appearance-settings-${t}`);
       await run(chat,`window.maiSettingsView.select('diagnostics');document.getElementById('diagnostics-refresh').click()`);await wait(80);await capture(chat,`diagnostics-${t}`);
       await check(chat,`${t} diagnostics readable`,`document.getElementById('diagnostics-output').textContent.includes('fixture')`);
-      await run(chat,`closeSettings();document.querySelector('[data-mode-tab="agent"]').click()`);await wait(100);
-      await run(chat,`document.getElementById('work-inspector-toggle').click()`);await wait(100);await capture(chat,`work-explorer-${t}`);
-      await check(chat,`${t} Work drawer focus`,`document.getElementById('action-context').contains(document.activeElement)`);
-      await run(chat,`document.getElementById('work-details-tab').click()`);await capture(chat,`work-details-${t}`);
-      await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));document.querySelector('[data-mode-tab="chat"]').click()`);
+      await run(chat,`closeSettings()`);
     }
     // Avatar selection intentionally replaces Settings; closing releases both hidden surfaces.
     await run(chat,`openSettings('appearance');document.getElementById('user-avatar-button').click()`);await wait(100);

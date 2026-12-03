@@ -1715,7 +1715,8 @@ function archiveSessionEntry(session) {
 
 const workArchive = document.getElementById('work-archive');
 let archiveGeneration = 0;
-workArchive.addEventListener('toggle', async () => {
+workArchive.addEventListener('toggle', refreshWorkArchive);
+async function refreshWorkArchive() {
   const request = ++archiveGeneration;
   const content = document.getElementById('work-archive-content');
   if (!workArchive.open) { content.replaceChildren(); return; }
@@ -1732,7 +1733,7 @@ workArchive.addEventListener('toggle', async () => {
       content.append(group);
     }
   } catch (error) { if (request === archiveGeneration) content.textContent = errorText(error); }
-});
+}
 
 function showWelcomeMessage() {
   messagesElement.innerHTML = '';
@@ -2782,7 +2783,7 @@ async function restoreFullBackup() {
     [sharedLifeState, lifeState, momentsState] = await Promise.all([
       api.getSharedLife(), api.getLifeState(), api.getMomentsState()
     ]);
-    await refreshWorkData();
+    await refreshWorkArchive();
     renderMemories();
     renderSharedLife();
     renderLifeState();

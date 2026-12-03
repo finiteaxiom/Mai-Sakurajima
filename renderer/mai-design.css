@@ -98,8 +98,8 @@
   backdrop-filter: var(--mai-blur-frame);
 }
 .ui-chat .conversation-workspace { background: color-mix(in srgb, var(--mai-main-surface) 96%, transparent); }
-.ui-chat .conversation-heading, .ui-chat .messages,
-.ui-chat .chat-app.runtime-mode--agent .conversation-heading { background: transparent; box-shadow: none; backdrop-filter: none; }
+.ui-chat .conversation-heading,
+.ui-chat .messages { background: transparent; box-shadow: none; backdrop-filter: none; }
 .ui-chat .conversation-heading { border-color: var(--mai-border); }
 .ui-chat .conversation-heading h2 { font-size: calc(22px * var(--mai-ui-scale)); font-weight: 600; letter-spacing: -.02em; }
 .ui-chat .conversation-heading .eyebrow { color: var(--mai-text-secondary); font-size: 12px; letter-spacing: .03em; }
@@ -111,10 +111,12 @@
 .ui-chat .header-actions .icon-button, .ui-chat .sidebar-tools .icon-button { min-height: 36px; height: calc(38px * var(--mai-ui-scale)); color: var(--mai-text-secondary); background: transparent; border-radius: 10px; }
 .ui-chat .header-actions .icon-button::after, .ui-chat .sidebar-tools .icon-button::after { font-size: calc(14px * var(--mai-ui-scale)); }
 .ui-chat .header-actions .nav-item--primary { color: var(--mai-text-primary); background: var(--mai-surface-active); margin-bottom: 8px; }
-.ui-chat .header-actions .icon-button:hover, .ui-chat .sidebar-tools .icon-button:hover,
-.ui-chat .sidebar-collection-item:hover, .ui-chat .agent-session-list button:hover { background: var(--mai-surface-hover); color: var(--mai-text-primary); box-shadow: none; }
-.ui-chat .header-actions .nav-item--active, .ui-chat .sidebar-tools .nav-item--active,
-.ui-chat .sidebar-collection-item--active, .ui-chat .agent-session-list button[aria-current="true"] {
+.ui-chat .header-actions .icon-button:hover,
+.ui-chat .sidebar-tools .icon-button:hover,
+.ui-chat .sidebar-collection-item:hover { background: var(--mai-surface-hover); color: var(--mai-text-primary); box-shadow: none; }
+.ui-chat .header-actions .nav-item--active,
+.ui-chat .sidebar-tools .nav-item--active,
+.ui-chat .sidebar-collection-item--active {
   background: var(--mai-surface-active); color: var(--mai-text-primary); box-shadow: inset 3px 0 var(--mai-accent); border-color: transparent;
 }
 .ui-chat .sidebar-section, .ui-chat .sidebar-tools { border-color: var(--mai-border); box-shadow: none; }
@@ -124,9 +126,9 @@
 .ui-chat .sidebar-collection-item small { color: var(--mai-text-muted); }
 .ui-chat .sidebar-account { background: transparent; border: 0; border-top: 1px solid var(--mai-border); border-radius: 0; }
 .ui-chat .workspace-chrome-button { width: 36px; height: 36px; color: var(--mai-text-secondary); }
-.ui-chat .mode-tabs { display: flex; gap: 4px; padding: 3px; background: var(--mai-interactive-surface); border: 1px solid var(--mai-border); border-radius: 18px; }
-.ui-chat .mode-tab { min-width: 88px; min-height: 32px; padding: 4px 18px; border: 0; border-radius: 14px; background: transparent; color: var(--mai-text-secondary); font-size: 14px; }
-.ui-chat .mode-tab[aria-pressed="true"] { color: var(--mai-text-primary); background: var(--mai-surface-active); font-weight: 600; }
+
+
+
 .ui-chat .message { position: relative; gap: 4px; animation: none; }
 .ui-chat .message--new { animation: mai-message-enter 160ms var(--mai-ease); }
 .ui-chat .message--assistant, .ui-chat .message--proactive { padding-left: 44px; }
@@ -155,32 +157,27 @@
 .ui-chat .runtime-welcome h2 { color: var(--mai-text-primary); font-size: 26px; }
 .ui-chat .runtime-welcome p { color: var(--mai-text-secondary); font-size: 14px; }
 .ui-chat .runtime-welcome__suggestions button { color: var(--mai-text-secondary); background: var(--mai-surface); border: 1px solid var(--mai-border); font-size: 14px; }
-.ui-chat .history-sidebar, .ui-chat .settings-card, .ui-chat .input-dialog-card,
-.ui-chat .runtime-switcher-menu, .ui-chat .conversation-context-menu { background: var(--mai-floating-surface); color: var(--mai-text-primary); border-color: var(--mai-border); border-radius: 20px; box-shadow: var(--mai-glass-shadow); }
+.ui-chat .history-sidebar,
+.ui-chat .settings-card,
+.ui-chat .input-dialog-card,
+.ui-chat .conversation-context-menu { background: var(--mai-floating-surface); color: var(--mai-text-primary); border-color: var(--mai-border); border-radius: 20px; box-shadow: var(--mai-glass-shadow); }
 .ui-chat .history-sidebar { border-radius: 0 20px 20px 0; }
 .ui-chat .overlay, .ui-chat .input-dialog-overlay, .ui-chat .history-scrim { background: rgba(26,21,35,.18); backdrop-filter: none; }
-.ui-chat .companion-inspector-scrim, .ui-chat .work-inspector-scrim { background: transparent; }
+.ui-chat .companion-inspector-scrim { background: transparent; }
 .ui-chat .overlay .settings-card, .ui-chat .input-dialog-card { animation: mai-dialog-enter var(--mai-motion-normal) var(--mai-ease); }
 .ui-chat .overlay p, .ui-chat .overlay small, .ui-chat .overlay label { color: var(--mai-text-secondary); }
 .ui-chat .overlay input:not([type="checkbox"]):not([type="range"]), .ui-chat .overlay textarea, .ui-chat .overlay select,
 .ui-chat .input-dialog-field input { color: var(--mai-text-primary); background: var(--mai-surface); border: 1px solid var(--mai-control-border); border-radius: 10px; min-height: 38px; }
 .ui-chat .overlay input::placeholder, .ui-chat .overlay textarea::placeholder { color: var(--mai-text-muted); }
 .ui-chat .overlay :disabled { color: var(--mai-text-disabled) !important; background: var(--mai-interactive-surface) !important; border-color: var(--mai-border) !important; }
-.ui-chat .companion-context, .ui-chat .action-context { color: var(--mai-text-primary); background: var(--mai-sidebar-surface); border-color: var(--mai-border); }
-.ui-chat .context-section, .ui-chat .companion-presence-card, .ui-chat .action-context__hero, .ui-chat .action-context__section { background: transparent; border-color: var(--mai-border); border-radius: 12px; box-shadow: none; }
-.ui-chat .action-context p, .ui-chat .action-context__section > span, .ui-chat .agent-mode-sidebar small { color: var(--mai-text-secondary); font-size: 12px; }
-.ui-chat .action-context__hero h3 { color: var(--mai-text-primary); font-size: 16px; }
-.ui-chat .agent-new-action-button { background: var(--mai-surface-active); color: var(--mai-text-primary); border-color: transparent; border-radius: 12px; min-height: 38px; }
-.ui-chat .agent-new-action-button--subtle { background: transparent; border: 1px solid var(--mai-border); }
-.ui-chat .workspace-explorer__entry { min-height: 36px; font-size: 13px; }
-.ui-chat .workspace-explorer__entry[aria-selected="true"] { background: var(--mai-surface-active); color: var(--mai-text-primary); }
-.ui-chat .workspace-explorer__entry:hover { background: var(--mai-surface-hover); }
-.ui-chat .workspace-preview__content { color: var(--mai-text-primary); background: var(--mai-bg-secondary); font-size: 14px; }
+.ui-chat .companion-context { color: var(--mai-text-primary); background: var(--mai-sidebar-surface); border-color: var(--mai-border); }
+.ui-chat .context-section,
+.ui-chat .companion-presence-card { background: transparent; border-color: var(--mai-border); border-radius: 12px; box-shadow: none; }
+
 .ui-chat .work-operation-result { background: var(--mai-surface); border-color: var(--mai-border); box-shadow: none; }
 .ui-chat .work-operation-result--success strong { color: var(--mai-success); }
 .ui-chat .work-operation-result--failure strong { color: var(--mai-danger); }
-.ui-chat .chat-app.runtime-mode--agent .agent-runtime-panel { margin: 0 var(--mai-content-gutter) 8px; background: transparent; border: 0; color: var(--mai-text-secondary); }
-.ui-chat .chat-app.runtime-mode--agent .agent-runtime-panel button { color: var(--mai-on-accent); background: var(--mai-accent); }
+
 .ui-chat .chat-attachment { margin: 8px var(--mai-content-gutter) 0; color: var(--mai-text-secondary); font-size: 12px; }
 .ui-chat .chat-attachment button { min-height: 30px; color: var(--mai-accent); background: transparent; border: 0; }
 .ui-chat .endpoint { color: var(--mai-text-secondary); }
@@ -224,7 +221,6 @@
 .ui-chat .appearance-preview[data-motion="reduced"] *,
 .ui-chat .appearance-preview[data-motion="reduced"] *::before,
 .ui-chat .appearance-preview[data-motion="reduced"] *::after { transition-duration: 120ms !important; animation-duration: 120ms !important; }
-
 
 /* Preferences and the OS are a ceiling, never an invitation to override reduced motion. */
 .ui-chat[data-mai-motion="off"] *, .ui-chat[data-mai-motion="off"] *::before, .ui-chat[data-mai-motion="off"] *::after,

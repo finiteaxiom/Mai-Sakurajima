@@ -267,7 +267,6 @@
   margin: 0;
 }
 
-
 /* Life: relationship state and weather sit side by side. */
 .ui-chat .life-card {
   display: grid;
@@ -590,66 +589,6 @@
   color: var(--ui-text);
   border-bottom: 1px solid var(--ui-line);
   background: #fbfbfb;
-}
-
-.ui-chat .runtime-switcher {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.ui-chat .runtime-switcher-button {
-  min-width: 82px;
-  height: 34px;
-  padding: 0 11px 0 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: #2f3133;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: #eeeeee;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ui-chat .runtime-switcher-button:hover,
-.ui-chat .runtime-switcher-button[aria-expanded="true"] {
-  border-color: #d7d7d7;
-  background: #e8e8e8;
-}
-
-.ui-chat .runtime-switcher-button svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 140ms ease;
-}
-
-.ui-chat .runtime-switcher-button[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-.ui-chat .runtime-switcher-menu {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 7px);
-  left: 0;
-  width: 276px;
-  padding: 6px;
-  border: 1px solid var(--mai-border);
-  border-radius: 14px;
-  background: var(--mai-floating-surface);
-  box-shadow: 0 14px 34px rgba(20, 20, 20, 0.16), 0 2px 6px rgba(20, 20, 20, 0.08);
-}
-
-.ui-chat .runtime-switcher-menu[hidden] {
-  display: none;
 }
 
 .ui-chat .runtime-option {
@@ -1777,40 +1716,27 @@
 .ui-chat .notice { flex: 0 0 auto; margin-inline: var(--mai-content-gutter); }
 .ui-chat .workspace-topbar { min-height: 56px; }
 .ui-chat .workspace-brand { max-width: 190px; }
-.ui-chat .mode-tabs { position: absolute; left: 50%; transform: translateX(-50%); }
-.ui-chat #runtime-switcher { display: none; } /* Compatibility menu remains wired for existing IPC/UI tests. */
+
+ /* Compatibility menu remains wired for existing IPC/UI tests. */
 .ui-chat .chat-app.sidebar-collapsed { --companion-sidebar-width: 72px; }
-.ui-chat .chat-app.runtime-mode--agent.sidebar-collapsed { --companion-sidebar-width: 224px; }
-.ui-chat .chat-app.runtime-mode--agent #workspace-sidebar-toggle { display: none; }
-.ui-chat .companion-inspector-scrim, .ui-chat .work-inspector-scrim { display: block; }
-.ui-chat .chat-app.runtime-mode--chat .work-inspector-toggle,
-.ui-chat .chat-app.runtime-mode--agent .companion-inspector-toggle { display: none; }
-.ui-chat .chat-app.runtime-mode--chat .companion-inspector-toggle,
-.ui-chat .chat-app.runtime-mode--agent .work-inspector-toggle { display: inline-flex; }
-.ui-chat .chat-app.runtime-mode--chat .companion-context,
-.ui-chat .chat-app.runtime-mode--agent .action-context {
+
+.ui-chat .companion-inspector-scrim { display: block; }
+
+.ui-chat .chat-app.runtime-mode--chat .companion-inspector-toggle { display: inline-flex; }
+.ui-chat .chat-app.runtime-mode--chat .companion-context {
   position: fixed; z-index: 45; top: 56px; right: 0; bottom: 0;
   width: min(360px,88vw); padding: 16px; display: flex; flex-direction: column;
   gap: 12px; overflow: hidden auto; transform: translateX(105%); visibility: hidden; pointer-events: none;
   box-shadow: var(--mai-glass-shadow);
   transition: transform var(--mai-motion-slow) var(--mai-ease), visibility 0s linear var(--mai-motion-slow);
 }
-.ui-chat .chat-app.runtime-mode--chat.companion-inspector-open .companion-context,
-.ui-chat .chat-app.runtime-mode--agent.work-inspector-open .action-context {
+.ui-chat .chat-app.runtime-mode--chat.companion-inspector-open .companion-context {
   transform: translateX(0); visibility: visible; pointer-events: auto;
   transition: transform var(--mai-motion-slow) var(--mai-ease);
 }
-.ui-chat .action-context > [role="tabpanel"] { min-height: 0; flex: 1; overflow-y: auto; }
-.ui-chat .action-context .action-context__section { margin-bottom: 16px; }
+
 .ui-chat .overlay { padding: 24px; }
 .ui-chat .settings-card { max-height: calc(100vh - 48px); }
-@media (min-width: 1320px) {
-  .ui-chat .chat-app.runtime-mode--agent { grid-template-columns: 224px 248px minmax(0,1fr); grid-template-areas: "topbar topbar topbar" "sidebar context conversation"; }
-  .ui-chat .chat-app.runtime-mode--agent .action-context { grid-area: context; position: static; width: auto; transform: none; visibility: visible; pointer-events: auto; box-shadow: none; border-left: 0; border-right: 1px solid var(--mai-border); }
-  .ui-chat .chat-app.runtime-mode--agent .work-inspector-toggle,
-  .ui-chat .chat-app.runtime-mode--agent .work-inspector-scrim,
-  .ui-chat #close-work-inspector { display: none; }
-}
 @media (max-width: 980px) {
   .ui-chat .chat-app { --companion-sidebar-width: 208px; }
   .ui-chat .conversation-heading { flex-wrap: wrap; gap: 8px; min-height: 80px; }
