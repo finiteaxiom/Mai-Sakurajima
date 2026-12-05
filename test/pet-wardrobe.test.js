@@ -3,14 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { registerPetWardrobeIpc } = require('../pet-wardrobe');
-const catalog = require('../renderer/pet-catalog');
+const { registerPetWardrobeIpc } = require('../src/pet/pet-wardrobe');
+const catalog = require('../src/renderer/pet/pet-catalog');
 const fs = require('node:fs');
 
 function harness({ failSave = false, missingImage = false } = {}) {
   const handlers = new Map(), messages = [];
   let settings = { petWardrobe: { outfitId: 'school' }, unrelated: { untouched: true } }, saves = 0;
-  const frame = { url: pathToFileURL(path.resolve(__dirname, '../renderer/wardrobe.html')).href };
+  const frame = { url: pathToFileURL(path.resolve(__dirname, '../src/renderer/wardrobe.html')).href };
   const sender = { mainFrame: frame, send: (...args) => messages.push(args) };
   const event = { sender, senderFrame: frame };
   registerPetWardrobeIpc({
@@ -59,10 +59,9 @@ test('all new outfit actions refer to valid atlas coordinates and preserve outfi
 
 test('packaged wardrobe assets have matching image dimensions and in-bounds frame coordinates', () => {
   const config = require('../package.json');
-  assert.ok(config.build.files.includes('pet-wardrobe.js'));
-  assert.ok(config.build.files.includes('renderer/**/*'));
+  assert.ok(config.build.files.includes('src/**/*'));
   for (const outfit of catalog.outfits.filter(outfit => outfit.id !== 'original')) {
-    const file = path.resolve(__dirname, '../renderer', outfit.src);
+    const file = path.resolve(__dirname, '../src/renderer', outfit.src);
     const png = fs.readFileSync(file), metadata = JSON.parse(fs.readFileSync(file.replace(/\.png$/, '.json')));
     assert.equal(metadata.imageWidth, png.readUInt32BE(16));
     assert.equal(metadata.imageHeight, png.readUInt32BE(20));

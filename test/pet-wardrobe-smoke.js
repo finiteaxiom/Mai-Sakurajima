@@ -18,8 +18,8 @@ if (!process.versions.electron) {
   }
 } else {
   const { app, BrowserWindow, ipcMain, nativeImage, Menu, Tray, screen } = require('electron');
-  const { registerPetWardrobeIpc } = require('../pet-wardrobe');
-  const { createWindowManager } = require('../window-manager');
+  const { registerPetWardrobeIpc } = require('../src/pet/pet-wardrobe');
+  const { createWindowManager } = require('../src/app/window-manager');
   const root = process.env.MAI_WARDROBE_SMOKE_ROOT;
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(root));
   app.disableHardwareAcceleration();
@@ -57,7 +57,7 @@ if (!process.versions.electron) {
     const display=screen.getDisplayMatching(wardrobe.getBounds());
     console.log(JSON.stringify({display:{scaleFactor:display.scaleFactor,bounds:display.bounds,workArea:display.workArea},contentBounds:wardrobe.getContentBounds()}));
     // Render every shared and exclusive action with the production player.
-    const catalog = require('../renderer/pet-catalog');
+    const catalog = require('../src/renderer/pet/pet-catalog');
     for (const outfit of catalog.outfits) {
       const frames = await run(wardrobe, `(async()=>{
         const id=${JSON.stringify(outfit.id)}, asset=await MaiPetSprites.load(id);
@@ -156,13 +156,13 @@ if (!process.versions.electron) {
     await waitFor(wardrobe, `document.getElementById('status').textContent.includes('未保存')`);
     assert.equal(settings.petWardrobe.outfitId, 'school'); assert.equal(await run(pet, 'outfitId'), 'school'); failSave = false;
     // Rehydrate from disk and reload the real pet renderer.
-    settings = JSON.parse(fs.readFileSync(savedFile)); await pet.loadFile(path.join(repo, 'renderer/index.html'));
+    settings = JSON.parse(fs.readFileSync(savedFile)); await pet.loadFile(path.join(repo, 'src/renderer/index.html'));
     await waitFor(pet, `outfitId==='school'`);
     await run(wardrobe, `window.maiWardrobe.set('original')`); await waitFor(pet, `outfitId==='original'`);
     // Actual image request failure disables Apply and leaves persisted choice alone.
     wardrobe.webContents.session.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => callback({ cancel: details.url.endsWith('/wardrobe/home.png') }));
     await wardrobe.webContents.session.clearCache();
-    await wardrobe.loadFile(path.join(repo, 'renderer/wardrobe.html'));
+    await wardrobe.loadFile(path.join(repo, 'src/renderer/wardrobe.html'));
     await waitFor(wardrobe, `document.getElementById('status').textContent.includes('预览不会')`);
     await choose('home');
     await waitFor(wardrobe, `document.getElementById('status').textContent.includes('暂时无法加载')`);
@@ -182,9 +182,9 @@ if (!process.versions.electron) {
     await waitFor(wardrobe,`document.getElementById('current-outfit').textContent.includes('原版装扮')`);
     assert.ok(!errors.some(error => /ReferenceError|TypeError|SyntaxError/.test(error)), errors.join('\n'));
     const avatarWindow=new BrowserWindow({width:1000,height:760,show:false,webPreferences:{preload:path.join(__dirname,'mock-preload.js'),contextIsolation:true,sandbox:true}});
-    await avatarWindow.loadFile(path.join(repo,'renderer/chat.html'));
-    await run(avatarWindow,`for(const id of ['portrait','agent-portrait','user-avatar'])document.getElementById(id).src='data:image/png;base64,broken'`);
-    await waitFor(avatarWindow,`['portrait','agent-portrait','user-avatar'].every(id=>{const image=document.getElementById(id);return image.src.endsWith('avatar-placeholder.svg')&&image.naturalWidth>0;})`);
+    await avatarWindow.loadFile(path.join(repo,'src/renderer/chat.html'));
+    await run(avatarWindow,`for(const id of ['portrait','user-avatar'])document.getElementById(id).src='data:image/png;base64,broken'`);
+    await waitFor(avatarWindow,`['portrait','user-avatar'].every(id=>{const image=document.getElementById(id);return image.src.endsWith('avatar-placeholder.svg')&&image.naturalWidth>0;})`);
     await new Promise(resolve=>setTimeout(resolve,200));
     fs.writeFileSync(path.join(output,'avatar-fallback.png'),(await avatarWindow.webContents.capturePage()).toPNG());
     avatarWindow.destroy();

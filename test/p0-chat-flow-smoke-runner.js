@@ -1,3 +1,4 @@
+// 用隔离 userData 启动真实 Main，读取内部 smoke 报告以验证聊天提交与记忆边界。
 'use strict';
 
 const assert = require('node:assert/strict');

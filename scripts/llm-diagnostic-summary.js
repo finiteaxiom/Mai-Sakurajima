@@ -1,8 +1,9 @@
+// 离线读取脱敏 JSONL，按会话轮次统计请求、缓存和回退情况。
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { summarizeTurnRecords } = require('../llm-cache-diagnostics');
+const { summarizeTurnRecords } = require('../src/diagnostics/llm-cache-diagnostics');
 
 function readJsonLines(filePath) {
   if (!fs.existsSync(filePath)) return [];

@@ -6,7 +6,7 @@ const {
   markUserReturned,
   normalizeMindState,
   updateMindAfterTurn
-} = require('../intelligence');
+} = require('../src/life/intelligence');
 const {
   applyMindTurn,
   beginRelationshipWaiting,
@@ -20,7 +20,7 @@ const {
   recordProactiveReason,
   recordRelationshipUserReply,
   resetMind
-} = require('../companion-state');
+} = require('../src/life/companion-state');
 
 const MAX_FOLLOW_UPS = 999;
 

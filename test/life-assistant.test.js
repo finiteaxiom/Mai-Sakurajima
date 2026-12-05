@@ -10,7 +10,7 @@ const {
   markAssistantCue,
   normalizeAssistantState,
   startFocusSession
-} = require('../life-assistant');
+} = require('../src/life/life-assistant');
 
 test('v11 assistant derives promise records from conversation commitments', () => {
   const state = normalizeAssistantState({}, { lifeItems: [{

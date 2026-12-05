@@ -43,7 +43,7 @@ function loadPreloadContract() {
     return originalLoad.call(this, request, parent, isMain);
   };
   try {
-    const preloadPath = path.join(__dirname, '..', 'preload.js');
+    const preloadPath = path.join(__dirname, '..', 'src/app/preload.js');
     delete require.cache[require.resolve(preloadPath)];
     require(preloadPath);
   } finally {

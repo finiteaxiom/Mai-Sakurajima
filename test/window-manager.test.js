@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { createWindowManager } = require('../window-manager');
+const { createWindowManager } = require('../src/app/window-manager');
 
 class FakeWindow {
   constructor(options) {

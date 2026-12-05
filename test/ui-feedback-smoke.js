@@ -43,7 +43,7 @@ getChatState: async () =>`);
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     async function check(name,code){assert.equal(await run(code),true,name);checks.push(name);}
     async function capture(name){await wait(160);await run('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());}
-    await win.loadFile(path.join(__dirname,'../renderer/chat.html'));await wait(600);
+    await win.loadFile(path.join(__dirname,'../src/renderer/chat.html'));await wait(600);
     await run(`chatConfig.configured=false;showWelcomeMessage();messageInput.value='保留的开场白';void sendMessage();`);
     await check('missing model retains draft without sending',`notice.textContent.includes('内置模型') && messageInput.value==='保留的开场白' && feedbackTest.counts().send===0`);
     await capture('first-connection');
@@ -123,7 +123,7 @@ getChatState: async () =>`);
     await check('only this turn uses the selected file', "attachmentChip.childElementCount===0 && messagesElement.lastElementChild.textContent.includes('我看了你这次添加的文件')");
 
     const pet=new BrowserWindow({width:260,height:270,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
-    await pet.loadFile(path.join(__dirname,'../renderer/index.html'));await wait(500);
+    await pet.loadFile(path.join(__dirname,'../src/renderer/index.html'));await wait(500);
     assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*聊/);checks.push('first-run pet points to chat');
     assert.equal(await pet.webContents.executeJavaScript(`!document.querySelector('#hint,.status,.speech') &&
       getComputedStyle(document.getElementById('speech-text')).clipPath === 'inset(50%)' &&

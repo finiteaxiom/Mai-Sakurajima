@@ -8,8 +8,8 @@ const {
   selectRelevantBehaviorPatterns,
   updateMindAfterTurn,
   defaultMindState
-} = require('../intelligence');
-const { BASE_SYSTEM_PROMPT, buildPersonaGuidance } = require('../persona');
+} = require('../src/life/intelligence');
+const { BASE_SYSTEM_PROMPT, buildPersonaGuidance } = require('../src/chat/persona');
 
 function observe(patterns, text, messageId) {
   return mergeBehaviorPatternObservations(

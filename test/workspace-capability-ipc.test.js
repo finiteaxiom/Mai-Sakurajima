@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerChatAttachmentIpc } = require('../workspace-capability-ipc');
+const { registerChatAttachmentIpc } = require('../src/chat/attachments/workspace-capability-ipc');
 
 test('only the Chat frame may select a file with the native picker or remove its token', async () => {
   const handlers = new Map();

@@ -10,7 +10,7 @@ const {
   cacheHitRate,
   createLlmCacheDiagnosticLogger,
   deepSeekResponseShapeLines
-} = require('../llm-cache-diagnostics');
+} = require('../src/diagnostics/llm-cache-diagnostics');
 
 test('cache hit rate uses hit plus miss and treats missing or zero denominator as unavailable', () => {
   assert.equal(cacheHitRate(5424, 1418), 5424 / (5424 + 1418));

@@ -4,7 +4,7 @@ const test = require('node:test');
 const {
   evidenceAppearsInSource,
   extractExplicitMemoryCandidates
-} = require('../memory-extractor');
+} = require('../src/memory/memory-extractor');
 
 test('extracts explicit identity and preference with verbatim evidence', () => {
   const source = '我叫小林。我最喜欢喝拿铁。';

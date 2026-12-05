@@ -28,12 +28,12 @@ Main 创建独立的 `ipcMain` 注册代理，所有现有 invoke handler 的参
 
 ## 实现位置
 
-- `runtime-diagnostics.js`：日志队列、轮转/过期清理、快照、安全字段、关联上下文、IPC 注册代理。
-- `diagnostics-ipc.js`：来源校验、固定目录、脱敏导出、限流错误报告。
-- `main.js`：初始化及生命周期/控制台挂接，使用稳定 userData，注册诊断 IPC。
-- `model-gateway.js`、`json-persistence.js`、`file-set-transaction.js`：业务边界观测，保留同步/异步返回及异常语义。
-- `preload.js`：独立 `maiDiagnostics` 窄桥接。
-- `renderer/chat.html`、`renderer/diagnostics.js`、`renderer/diagnostics.css`：设置页入口与展示。
+- `src/diagnostics/runtime-diagnostics.js`：日志队列、轮转/过期清理、快照、安全字段、关联上下文、IPC 注册代理。
+- `src/diagnostics/diagnostics-ipc.js`：来源校验、固定目录、脱敏导出、限流错误报告。
+- `src/app/main.js`：初始化及生命周期/控制台挂接，使用稳定 userData，注册诊断 IPC。
+- `src/model/model-gateway.js`、`src/persistence/json-persistence.js`、`src/persistence/file-set-transaction.js`：业务边界观测，保留同步/异步返回及异常语义。
+- `src/app/preload.js`：独立 `maiDiagnostics` 窄桥接。
+- `src/renderer/chat.html`、`src/renderer/chat/diagnostics.js`、`src/renderer/chat/diagnostics.css`：设置页入口与展示。
 - `package.json`：打包包含新 Main 模块，`test:diagnostics` 为专项验证命令。
 
 ## 验证

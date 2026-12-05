@@ -28,7 +28,9 @@ ChatService → ChatRequestService → ModelGateway → EmbeddedModelProvider �
 
 ## 8. 渐进式维护与文档
 
-`main.js` 的方向是 bootstrap、依赖组合、IPC 注册与生命周期协调；这不授权仓库级重写。重构以职责、状态所有权、耦合、测试保护与副作用边界为依据，不以行数或文件数量为 KPI。
+桌面源码按功能归入 `src/`，主进程入口为 `src/app/main.js`，页面入口在 `src/renderer/`。
+
+`src/app/main.js` 的方向是 bootstrap、依赖组合、IPC 注册与生命周期协调；这不授权仓库级重写。重构以职责、状态所有权、耦合、测试保护与副作用边界为依据，不以行数或文件数量为 KPI。
 
 `AGENTS.md` 不是 changelog。只有长期项目级原则、核心架构约束、主要模块职责或工作协议改变时才修改它。源码修改后检查 `docs/` 是否描述了受影响的当前事实：有实际变化才同步更新；没有则不机械改写。文档优先中文，源码标识保留英文；无法确认代码与文档哪个正确时必须报告冲突，不得创造架构事实。
 

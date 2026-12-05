@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
     console.log(`[renderer:${details.level}] ${details.message}`);
   });
   await Promise.race([
-    window.loadFile(path.join(__dirname, '..', 'renderer', 'chat.html')),
+    window.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'chat.html')),
     new Promise((_, reject) => setTimeout(() => reject(new Error('chat UI load timed out')), 8000))
   ]);
   await new Promise((resolve) => setTimeout(resolve, 900));

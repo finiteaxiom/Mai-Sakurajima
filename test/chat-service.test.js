@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { ChatService } = require('../chat-service');
+const { ChatService } = require('../src/chat/chat-service');
 
 function createHarness(overrides = {}) {
   const calls = [];

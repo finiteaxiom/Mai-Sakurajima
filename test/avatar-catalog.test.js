@@ -11,13 +11,13 @@ const {
   DEFAULT_AVATAR_PATHS,
   normalizeAvatarSelections,
   publicAvatarState
-} = require('../avatar-catalog');
+} = require('../src/pet/avatar-catalog');
 
 test('public build exposes no bundled avatar catalog and keeps safe defaults', () => {
   assert.deepEqual(AVATAR_TARGETS, ['mai', 'user']);
   assert.equal(CUSTOM_AVATAR_ID, 'custom');
-  assert.equal(DEFAULT_AVATAR_PATHS.mai, '../assets/mai-profile.png');
-  assert.equal(DEFAULT_AVATAR_PATHS.user, '../assets/mai-icon.png');
+  assert.equal(DEFAULT_AVATAR_PATHS.mai, '../../assets/mai-profile.png');
+  assert.equal(DEFAULT_AVATAR_PATHS.user, '../../assets/mai-icon.png');
   assert.deepEqual(publicAvatarState({}).avatars, []);
 });
 

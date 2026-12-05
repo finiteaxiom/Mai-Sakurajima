@@ -1,3 +1,4 @@
+// 用模拟 preload 运行真实 Electron 界面，验证模式切换和布局，并检查正式数据文件未变。
 'use strict';
 // Real local Renderer + synthetic preload; never loads production main.js or a Provider.
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ if (!process.versions.electron) {
   } finally { fs.rmSync(userData, { recursive: true, force: true }); }
 } else {
   const { app, BrowserWindow } = require('electron');
-  const { initializeStorage } = require('../storage');
+  const { initializeStorage } = require('../src/persistence/storage');
   assert.ok(process.env.MAI_UI_TEST_ROOT);
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(process.env.MAI_UI_TEST_ROOT));
   assert.equal(initializeStorage(app).userDataDirectory, app.getPath('userData'));
@@ -44,7 +45,7 @@ if (!process.versions.electron) {
     window.webContents.on('console-message', (_e, level, message) => { if (level >= 3) { errors.push(message); console.error(message); } });
     const run = code => window.webContents.executeJavaScript(code, true);
     window.showInactive();
-    await window.loadFile(path.join(__dirname, '../renderer/chat.html'));
+    await window.loadFile(path.join(__dirname, '../src/renderer/chat.html'));
     await delay(600);
     const brokenReply = '{"reply":"我在。","memories":["private-metadata"],"mind":';
     await run(`loadHistory([{role:'assistant',content:${JSON.stringify(brokenReply)}},{role:'user',content:${JSON.stringify(brokenReply)}}]);`);
@@ -319,7 +320,7 @@ if (!process.versions.electron) {
       const auxiliary = new BrowserWindow({width,height,useContentSize:true,show:false,webPreferences:{preload:path.join(__dirname,'mock-preload.js'),contextIsolation:true,sandbox:true,backgroundThrottling:false}});
       auxiliary.webContents.on('console-message', (_e,level,message) => { if(level>=3) errors.push(message); });
       auxiliary.showInactive();
-      await auxiliary.loadFile(path.join(__dirname, `../renderer/${page}.html`)); await delay(600);
+      await auxiliary.loadFile(path.join(__dirname, `../src/renderer/${page}.html`)); await delay(600);
       const visible = await auxiliary.webContents.executeJavaScript(`(() => { const el=document.querySelector(${JSON.stringify(selector)}); return !!el && el.getBoundingClientRect().width>0 && document.documentElement.scrollWidth<=innerWidth; })()`);
       assert.equal(visible,true,page);
       for (const theme of ['light','dark']) {

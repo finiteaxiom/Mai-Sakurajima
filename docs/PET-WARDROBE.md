@@ -12,7 +12,7 @@
 
 ## 动作与素材
 
-`renderer/media/wardrobe/{school,home,winter}.png` 为内置 imagegen 生成的透明动作图。
+`src/renderer/media/wardrobe/{school,home,winter}.png` 为内置 imagegen 生成的透明动作图。
 每套有 8 组、每组 4 个关键姿态，共 32 帧；它们是有限帧精灵动画，不是 Live2D，也不是 60 张独立图像/秒。
 
 整图第 1 行不用于实际播放；实际行走读取独立的 `school-walk.png`、`home-walk.png`、`winter-walk.png` 及其 JSON 坐标。每张补图是 2×2 四帧：近腿前跨、远腿屈膝经过、远腿前跨、近腿屈膝经过。播放器按此顺序循环，左行镜像同一步态；其余动作读取各套整图。加载或应用装扮时同时校验补图，缺失时不应用不完整的服装。
@@ -34,7 +34,7 @@
 
 行走补图的坐标命令为 `python scripts/inspect-pet-sheet.py renderer/media/wardrobe/school-walk.png 2 2`，其余两套替换文件名。
 
-`renderer/pet-sprites.js` 使用每帧 source rectangle、头部横向锚点、统一脚底线和每套共用缩放比例，避免逐帧独立缩放导致人物忽大忽小。它只稳定几何位置，不能消除生成图本身的线条和姿态差异。预览与桌宠使用同一播放器。系统减少动画设置优先；衣橱也读取现有外观动效设置。待机动作没有调用模型或外部服务。
+`src/renderer/pet/pet-sprites.js` 使用每帧 source rectangle、头部横向锚点、统一脚底线和每套共用缩放比例，避免逐帧独立缩放导致人物忽大忽小。它只稳定几何位置，不能消除生成图本身的线条和姿态差异。预览与桌宠使用同一播放器。系统减少动画设置优先；衣橱也读取现有外观动效设置。待机动作没有调用模型或外部服务。
 
 ## 当前采用的素材（2026-10-27）
 
@@ -42,14 +42,14 @@
 
 ## 状态与安全边界
 
-- `renderer/pet-catalog.js` 是静态服装与动作目录；不接受用户提供的路径、脚本或网络资源。
-- `pet-wardrobe.js` 注册 `wardrobe:open/get/set`。只接受既有 pet、Chat、wardrobe 窗口的顶层 frame；`set` 只接受目录内的服装 ID。
+- `src/renderer/pet/pet-catalog.js` 是静态服装与动作目录；不接受用户提供的路径、脚本或网络资源。
+- `src/pet/pet-wardrobe.js` 注册 `wardrobe:open/get/set`。只接受既有 pet、Chat、wardrobe 窗口的顶层 frame；`set` 只接受目录内的服装 ID。
 - Main 检查图片与坐标文件后，调用原有 `saveSettings()` 原子保存，再广播 `wardrobe:changed`。
 - 保存位置：`%APPDATA%\Mai Sakurajima\mai-pet-deepseek-settings.json` 的 `petWardrobe.outfitId`。
 - 这个字段独立于旧版已退役的 `outfit` / `outfitCatalogVersion`，不复活旧迁移字段。
 - Renderer 仅拥有预览选择、已加载素材与拖动结束前的待应用选择，不直接写文件。
 - 换装先加载再替换；加载失败保留当前图片，保存失败回滚设置；快速连续选择以最后一次为准。拖动结束后才应用新服装。
-- 衣橱是 `window-manager.js` 管理的独立窗口，不改变桌宠位置、大小、Chat 历史、记忆。
+- 衣橱是 `src/app/window-manager.js` 管理的独立窗口，不改变桌宠位置、大小、Chat 历史、记忆。
 - `renderer/**/*` 已包含全部新 PNG / JSON / JS / CSS，新增主进程模块已加入打包白名单。
 
 ## 绘图提示词与来源

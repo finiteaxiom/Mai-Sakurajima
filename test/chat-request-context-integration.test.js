@@ -5,14 +5,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createChatPromptContext } = require('../chat-prompt-context');
-const { createChatRealityContext } = require('../chat-reality-context');
-const { createChatRequestLifecycle } = require('../chat-request-lifecycle');
-const { ChatRequestService } = require('../chat-request-service');
-const { defaultMindState } = require('../intelligence');
-const { estimateTokenCount, trimMessagesToTokenBudget } = require('../context-engine');
-const { defaultWorldState } = require('../world-engine');
-const { writeJsonAtomic } = require('../json-persistence');
+const { createChatPromptContext } = require('../src/chat/chat-prompt-context');
+const { createChatRealityContext } = require('../src/chat/chat-reality-context');
+const { createChatRequestLifecycle } = require('../src/chat/chat-request-lifecycle');
+const { ChatRequestService } = require('../src/chat/chat-request-service');
+const { defaultMindState } = require('../src/life/intelligence');
+const { estimateTokenCount, trimMessagesToTokenBudget } = require('../src/memory/context-engine');
+const { defaultWorldState } = require('../src/life/world-engine');
+const { writeJsonAtomic } = require('../src/persistence/json-persistence');
 
 const INSTANT = Date.parse('2026-10-19T12:00:00.000Z');
 

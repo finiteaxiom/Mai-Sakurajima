@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { read, visibleHistoryText } = require('../structured-reply');
-const { serializeHistoricalAssistantReplies } = require('../chat-history-boundary');
+const { read, visibleHistoryText } = require('../src/chat/structured-reply');
+const { serializeHistoricalAssistantReplies } = require('../src/chat/chat-history-boundary');
 
 test('truncated metadata recovers only a completed top-level reply and discards payload', () => {
   const raw = '{"reply":"我在。你现在还好吗？","action":"idle","memories":["private"],"mind":{"pendingQuestion';

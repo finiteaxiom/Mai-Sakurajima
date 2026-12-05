@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- 独立衣橱：复用桌宠的动作目录和帧播放器。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>Mai · 衣橱与动作</title>
+  <link rel="stylesheet" href="mai-design.css">
+  <link rel="stylesheet" href="wardrobe/wardrobe.css">
+    <link rel="stylesheet" href="typography.css">
+</head>
+<body class="ui-wardrobe">
+  <main>
+    <header><div><span class="eyebrow">MAI'S WARDROBE</span><h1>今天，穿哪一套？</h1></div><button id="close" aria-label="关闭衣橱">关闭</button></header>
+    <section class="preview" aria-label="服装动态预览">
+      <div class="preview-frames"><canvas id="previous-preview" aria-hidden="true" width="192" height="208"></canvas><canvas id="preview" width="192" height="208" aria-label="麻衣动作预览"></canvas></div>
+      <div class="preview-description"><span class="eyebrow">正在预览</span><h2 id="outfit-name">原版装扮</h2><p id="outfit-description"></p><span id="current-outfit">正在读取装扮…</span><p class="scale-note">标准尺寸预览 · 保留像素边缘</p></div>
+    </section>
+    <div id="outfits" class="outfits" role="group" aria-label="选择服装"></div>
+    <section class="actions"><label for="action">动作预览</label><select id="action"></select><button id="replay">重新播放</button><button id="pause" aria-pressed="false">暂停</button></section>
+    <footer><p id="status" role="status" aria-live="polite">选中服装后，点击“换上这套”应用。</p><button id="retry" hidden>重试</button><button id="apply" class="primary" disabled>换上这套</button></footer>
+  </main>
+  <script src="appearance.js"></script>
+  <script src="pet/pet-catalog.js"></script>
+  <script src="pet/pet-sprites.js"></script>
+  <script src="wardrobe/wardrobe.js"></script>
+</body>
+</html>

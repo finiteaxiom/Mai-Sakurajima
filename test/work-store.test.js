@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { WorkStore, normalizeWorkState } = require('../work/work-store');
+const { WorkStore, normalizeWorkState } = require('../src/archive/work-store');
 
 function withStore(callback) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-work-store-'));

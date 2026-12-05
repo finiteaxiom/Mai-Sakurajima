@@ -26,7 +26,7 @@ app.whenReady().then(async () => {
   window.webContents.on('preload-error', (_event, preloadPath, error) => {
     console.error(`preload-error ${preloadPath}:`, error);
   });
-  await window.loadFile(path.join(__dirname, '..', 'renderer', 'chat.html'));
+  await window.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'chat.html'));
   await new Promise((resolve) => setTimeout(resolve, 800));
   const state = await window.webContents.executeJavaScript(`(async () => {
     const button = document.getElementById('moments-button');

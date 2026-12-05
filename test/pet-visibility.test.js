@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPetVisibility } = require('../pet-visibility');
+const { createPetVisibility } = require('../src/pet/pet-visibility');
 
 function createHarness(invisibleMode = true) {
   const settings = { invisibleMode };

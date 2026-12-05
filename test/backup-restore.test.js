@@ -10,10 +10,10 @@ const {
   createBackupBundle,
   prepareBackupRestore,
   validateBackupBundle
-} = require('../backup-engine');
-const { commitFileSetAtomically } = require('../file-set-transaction');
-const { readJsonFile, writeJsonAtomic } = require('../json-persistence');
-const { WorkStore, normalizeWorkState } = require('../work/work-store');
+} = require('../src/persistence/backup-engine');
+const { commitFileSetAtomically } = require('../src/persistence/file-set-transaction');
+const { readJsonFile, writeJsonAtomic } = require('../src/persistence/json-persistence');
+const { WorkStore, normalizeWorkState } = require('../src/archive/work-store');
 
 function makeLegacyBundle(payload) {
   const bundle = {

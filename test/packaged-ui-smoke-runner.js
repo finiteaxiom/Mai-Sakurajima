@@ -100,8 +100,8 @@ try {
   assert.equal(result.chat.hasLocalAvatarControls, true);
   assert.equal(result.chat.selectedMaiAvatar, '');
   assert.equal(result.chat.selectedUserAvatar, '');
-  assert.equal(result.chat.maiAvatarPath, '../assets/mai-profile.png');
-  assert.equal(result.chat.userAvatarPath, '../assets/mai-icon.png');
+  assert.equal(result.chat.maiAvatarPath, '../../assets/mai-profile.png');
+  assert.equal(result.chat.userAvatarPath, '../../assets/mai-icon.png');
   assert.equal(result.chat.wallpaperCount, 0);
   assert.equal(result.chat.selectedWallpaper, '');
   assert.equal(result.chat.hasLocalWallpaperControls, true);

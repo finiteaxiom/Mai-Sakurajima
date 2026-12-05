@@ -8,7 +8,7 @@ const {
   normalizeMomentText,
   normalizeMomentsState,
   publicMoments
-} = require('../moments');
+} = require('../src/life/moments');
 
 test('v5 memory gets one private seed moment and a future schedule', () => {
   const now = new Date('2026-08-03T10:00:00+08:00').getTime();

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerAssistantIpc } = require('../assistant-ipc');
+const { registerAssistantIpc } = require('../src/life/assistant-ipc');
 
 function createHarness() {
   const handlers = new Map();

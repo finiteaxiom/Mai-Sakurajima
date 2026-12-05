@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getApiKey, migratePlaintextApiKey, setApiKey } = require('../api-key-storage');
+const { getApiKey, migratePlaintextApiKey, setApiKey } = require('../src/persistence/api-key-storage');
 
 function secureStorage() {
   return {

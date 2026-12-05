@@ -6,7 +6,7 @@ const test = require('node:test');
 const {
   HISTORICAL_ASSISTANT_CONTEXT_PREFIX,
   serializeHistoricalAssistantReplies
-} = require('../chat-history-boundary');
+} = require('../src/chat/chat-history-boundary');
 
 test('historical assistant replies become explicitly labelled context without losing visible text', () => {
   const messages = [

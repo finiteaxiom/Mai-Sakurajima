@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ChatAttachmentGateway, MAX_CHARS, MAX_BYTES } = require('../workspace-capability-gateway');
+const { ChatAttachmentGateway, MAX_CHARS, MAX_BYTES } = require('../src/chat/attachments/workspace-capability-gateway');
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-attach-'));
@@ -30,7 +30,7 @@ test('only one bounded snapshot is available to the selecting session', async t 
   assert.equal(attachment.contentTruncated, true);
   fs.writeFileSync(state.path, '替换后的文件');
   assert.throws(() => gateway.consume('other', attachment.id));
-  assert.equal(gateway.consume('first', attachment.id).payload.content, require('../context-engine').attachmentExcerpt('正文'.repeat(MAX_CHARS / 2)));
+  assert.equal(gateway.consume('first', attachment.id).payload.content, require('../src/memory/context-engine').attachmentExcerpt('正文'.repeat(MAX_CHARS / 2)));
   assert.throws(() => gateway.consume('first', attachment.id));
 });
 

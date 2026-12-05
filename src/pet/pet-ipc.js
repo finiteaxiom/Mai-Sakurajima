@@ -1,0 +1,52 @@
+const { screen } = require('electron');
+
+function registerPetIpc({
+  ipcMain, publicPetSettings, data, saveSettings, getMainWindow, WINDOW_WIDTH, WINDOW_HEIGHT,
+  clampToDisplays, persistPosition, buildMenu, openChat, handlePetHover, setInvisibleMode,
+  openTimerWindow, openAssistantWindow
+}) {
+  ipcMain.handle('pet:get-settings', () => {
+    const result = publicPetSettings();
+    if (data.settings.firstLaunch) {
+      data.settings.firstLaunch = false;
+      saveSettings();
+    }
+    return result;
+  });
+
+  ipcMain.handle('pet:get-context', () => ({
+    cursor: screen.getCursorScreenPoint(),
+    bounds: getMainWindow()?.getBounds() ?? { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }
+  }));
+
+  ipcMain.on('pet:move-window', (_event, x, y) => {
+    if (!getMainWindow() || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return;
+    }
+    const position = clampToDisplays(x, y);
+    getMainWindow().setPosition(position.x, position.y);
+  });
+
+  ipcMain.on('pet:drag-end', persistPosition);
+
+  ipcMain.on('pet:context-menu', () => {
+    if (!getMainWindow()) {
+      return;
+    }
+    buildMenu().popup({ window: getMainWindow() });
+  });
+
+  ipcMain.on('pet:hide', () => getMainWindow()?.hide());
+
+  ipcMain.on('pet:open-chat', () => openChat(false));
+
+  ipcMain.on('pet:hover-changed', (_event, hovered) => handlePetHover(hovered));
+
+  ipcMain.handle('pet:set-invisible-mode', (_event, enabled) => setInvisibleMode(enabled));
+
+  ipcMain.on('pet:open-timer', openTimerWindow);
+
+  ipcMain.on('pet:open-assistant', (_event, tab) => openAssistantWindow(String(tab || 'today')));
+}
+
+module.exports = { registerPetIpc };

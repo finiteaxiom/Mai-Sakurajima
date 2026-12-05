@@ -21,11 +21,11 @@ Reader（读取方）可以消费公开状态或上下文。Writer（写入方�
 | `memoryState` | `mai-pet-memory.json`，当前 Schema v16 |
 | `settings` | `mai-pet-deepseek-settings.json`；DeepSeek API Key 优先使用 Electron `safeStorage` 加密 |
 | `knowledgeState` | `mai-knowledge-index.json` |
-| Work Project / WorkSession | `mai-work.json`；由 `work/work-store.js` 独立原子写入，不与 Chat sessions 混存 |
+| Work Project / WorkSession | `mai-work.json`；由 `src/archive/work-store.js` 独立原子写入，不与 Chat sessions 混存 |
 | 自定义资源 | userData 中的自定义壁纸与麻衣/用户头像 JPEG |
-| 自动备份 | `backups/mai-backup-*.json`，由 `automatic-backup-service.js` 原子写入；不会自动删除已有备份 |
+| 自动备份 | `backups/mai-backup-*.json`，由 `src/persistence/automatic-backup-service.js` 原子写入；不会自动删除已有备份 |
 
-`json-persistence.js` 在目标同目录创建独占临时文件，写入并同步后直接替换目标；替换失败时保留旧目标、清理临时文件并向调用者抛错，不先删除目标。Memory、Settings、Knowledge 和 Work 保存失败时，Main/WorkStore 回滚内存快照并将错误返回调用方。缺失文件、JSON 解析错误和访问错误分别处理；访问或写入错误会停止安全加载，不会被当作空数据。
+`src/persistence/json-persistence.js` 在目标同目录创建独占临时文件，写入并同步后直接替换目标；替换失败时保留旧目标、清理临时文件并向调用者抛错，不先删除目标。Memory、Settings、Knowledge 和 Work 保存失败时，Main/WorkStore 回滚内存快照并将错误返回调用方。缺失文件、JSON 解析错误和访问错误分别处理；访问或写入错误会停止安全加载，不会被当作空数据。
 
 Memory、Settings、Knowledge 与 Work 文件 JSON 损坏时，Mai 先用原始字节创建 `.unreadable-*.backup.json`，成功保护后才可写入规范空状态；保护或恢复写入失败会中止启动并保留源文件。Memory Schema 升级前的 `.before-v16-from-v<旧版本>.backup.json` 也必须先成功创建；同名备份内容冲突或创建失败时不提交升级。WorkStore 的损坏恢复遵循相同规则。
 
@@ -77,23 +77,23 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 
 | 子域 | Owner / 正常 mutation boundary | Reader | 保存、广播与调度 |
 |---|---|---|---|
-| `sessions`、`activeSessionId` | `conversation-state.js`：查找、创建、选择、删除、重命名、追加消息和 active id 合法化 | Chat、历史 UI、主动消息、迁移规范化 | Main / ChatService 调用后保存并广播 |
-| `mind`、`relationship` | `companion-state.js`：正常化、turn 更新、关系等待与主动消息记录 | Prompt、关系 UI、主动消息 | Chat、主动消息与设置编排决定副作用 |
-| `assistant` | `life-assistant.js`：默认值、normalization、focus、briefing、app usage、cue ledger、Promise 回应 | 生活助手 UI、Prompt、主动消息 | Main 保留 life item 联动、保存、广播、timer |
-| `settings` | Main settings 流程，API Key 经 `safeStorage` 路径处理 | Renderer 的公开设置、Provider、窗口 | Main 保存并通知窗口 |
-| `knowledgeState` | Main 知识资料流程，使用 `knowledge-engine.js` / `knowledge-importer.js` | 知识 UI、Chat context | Main 保存知识索引并广播 |
-| Work Project / WorkSession | `work/work-store.js`：项目、Workspace、Work 会话、用户/最终消息与操作结果 | 设置中的历史记录 | 启动迁移与备份恢复 |
+| `sessions`、`activeSessionId` | `src/chat/conversation-state.js`：查找、创建、选择、删除、重命名、追加消息和 active id 合法化 | Chat、历史 UI、主动消息、迁移规范化 | Main / ChatService 调用后保存并广播 |
+| `mind`、`relationship` | `src/life/companion-state.js`：正常化、turn 更新、关系等待与主动消息记录 | Prompt、关系 UI、主动消息 | Chat、主动消息与设置编排决定副作用 |
+| `assistant` | `src/life/life-assistant.js`：默认值、normalization、focus、briefing、app usage、cue ledger、Promise 回应 | 生活助手 UI、Prompt、主动消息 | assistant-service 与 reminder-service 协调事项、保存、广播及计时 |
+| `settings` | settings-store 加载和保存，旧凭据经 `safeStorage` 路径处理 | Renderer 的公开设置、Provider、窗口 | Main 保存并通知窗口 |
+| `knowledgeState` | Main 知识资料流程，使用 `src/knowledge/knowledge-engine.js` / `src/knowledge/knowledge-importer.js` | 知识 UI、Chat context | knowledge-store 保存索引，knowledge-refresh 通知窗口 |
+| Work Project / WorkSession | `src/archive/work-store.js`：项目、Workspace、Work 会话、用户/最终消息与操作结果 | 设置中的历史记录 | 启动迁移与备份恢复 |
 
-下列子域有明确的纯领域算法，但当前正常 Writer 仍以 Main 编排为主，不能在文档中假称已存在独立 state service：
+下表列出各子域的计算模块和写入路径。
 
 | 子域 | 当前计算/规范化模块 | 当前 Writer 场景 |
 |---|---|---|
-| `facts`、corrections、历史召回 | `memory-engine.js`、`memory-extractor.js`、`context-engine.js` | Chat 提取/合并、记忆管理 IPC、重建与修复 |
-| `episodes`、`topicThreads`、`timeline`、`people`、digests | `shared-life.js`、`life-hub.js` | Chat 副作用、手动维护、从历史重建 |
-| `projects`、`habits`、`continuityMeta` | `continuity-engine.js` | Chat 候选合并、连续性维护、手动 IPC、同步 |
-| `lifeItems` | `intelligence.js` 的事项规范化与 Main 编排 | 手动 CRUD、Chat commitments、提醒与 assistant Promise 联动 |
-| `moments`、`momentsMeta` | `moments.js` | 手动/自动发帖、评论、排程 |
-| `behaviorPatterns`、`world`、`reality.weather` | `intelligence.js`、`world-engine.js`、`chat-prompt-context.js`、`chat-reality-context.js` | Chat 后处理；Prompt 与现实上下文先只读准备，再由仍有效的最终请求提交；设置或显式天气刷新 |
+| `facts`、corrections、历史召回 | `src/memory/memory-engine.js`、`src/memory/memory-extractor.js`、`src/memory/context-engine.js` | memory-service 处理提取、合并与重建，memory-ipc 接收手动操作 |
+| `episodes`、`topicThreads`、`timeline`、`people`、digests | `src/life/shared-life.js`、`src/life/life-hub.js` | chat-turn-state 提交聊天副作用，shared-life-service 维护记录，life-hub-rebuild 重建索引 |
+| `projects`、`habits`、`continuityMeta` | `src/life/continuity-engine.js` | chat-turn-state 合并候选，planning-service 维护项目与习惯 |
+| `lifeItems` | `src/life/intelligence.js` 的事项规范化与 planning-service | 手动 CRUD、Chat commitments、提醒与 assistant Promise 联动 |
+| `moments`、`momentsMeta` | `src/life/moments.js` | moments-service 处理发帖、评论与排程 |
+| `behaviorPatterns`、`world`、`reality.weather` | `src/life/intelligence.js`、`src/life/world-engine.js`、`src/chat/chat-prompt-context.js`、`src/chat/chat-reality-context.js` | Chat 后处理；Prompt 与现实上下文先只读准备，再由仍有效的最终请求提交；设置或显式天气刷新 |
 
 这张表描述的是当前事实，不是重构待办。若未来要收束某个子域，必须先盘点 writer、建立契约测试，并避免把 save/broadcast/scheduling 混入纯状态模块。
 
@@ -107,7 +107,7 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 
 完整备份格式 v2 包含 Memory、Settings（移除 API Key 及加密凭据字段）、Knowledge 索引/文档 chunks、Work 项目与工作记录、自定义壁纸和头像 JPEG；Knowledge 文档的外部 `sourcePath` 只作为引用，不会复制外部源文件。自动备份、手动完整备份和数据导出共用该数据快照和凭据排除规则。旧格式 v1 仍可读取；因旧备份没有 Work 和资源字段，恢复时保留当前 Work 与自定义资源。恢复任何格式都忽略备份中的凭据并保留本机当前 API Key。
 
-恢复前会先完成结构/校验值验证、归一化和资源检查，并创建一份不含凭据的恢复前自动备份。Memory、Settings、Knowledge、Work、壁纸与两张头像通过 `file-set-transaction.js` 的恢复日志和原字节副本共同提交；中途失败会回滚，若进程中断则下次启动先恢复事务，再加载产品数据。缺失自定义资源会明确报告并回退相应外观选择；外部 Knowledge 源文件不属于备份内容，恢复后不可访问的引用会在结果中列出。恢复不会清理既有历史备份。
+`src/persistence/backup-restore.js` 在候选快照上完成校验、归一化、生活索引重建和资源检查，并创建一份不含凭据的恢复前自动备份。Memory、Settings、Knowledge、Work、壁纸与两张头像通过 `src/persistence/file-set-transaction.js` 的恢复日志和原字节副本共同提交；中途失败会回滚，若进程中断则下次启动先恢复事务，再加载产品数据。缺失自定义资源会明确报告并回退相应外观选择；外部 Knowledge 源文件不属于备份内容，恢复后不可访问的引用会在结果中列出。恢复不会清理既有历史备份。
 
 如果恢复在当前进程内无法完成回滚，Main 会进入 `restore-rollback-failed` 数据保护状态：Memory、Settings、Knowledge、WorkStore、自动/手动备份、数据导出、自定义资源导入/删除及退出保存都拒绝写入；后台定时器停止，已在等待中的异步资源导入在提交文件前重新检查保护状态。Chat UI 会持续显示恢复失败、写入已停止和重启重试步骤，不会报告恢复成功。普通提交失败但事务已成功回滚时，保护状态仍保持可写。下次启动必须先成功处理事务日志及原始副本，Main 才开放产品数据加载和写入；启动恢复失败则停止启动，不执行退出自动保存。
 

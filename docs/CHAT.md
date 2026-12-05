@@ -41,9 +41,11 @@ Renderer chat:send
   -> IPC 返回 reply、sessionId 与公开 sessions
 ```
 
-`chat-request-lifecycle.js` 由 Main 持有每轮请求的 requestId、sessionId、senderId 与 `AbortController`。同一 session 同时只接受一轮 Chat 请求；用户开始新一轮时，会取消该 session 尚未完成的主动问候或女友跟进。停止按钮、切换或删除会话、清空历史、关闭 Chat 窗口、开始恢复和应用退出都会使对应请求失效。Provider 的取消范围覆盖本地推理进程和输出管道；流式增量只会送给仍然有效的请求。
+会话的创建、选择、重命名、删除与清空由 `src/chat/session-service.js` 协调。实际切换时先清掉附件并取消旧会话请求；再次选择当前会话保留附件和请求。
 
-Renderer 的 `chat-turn-coordinator.js` 只拥有当前视图的 turn token、session/view generation、乐观消息与 pending 清理、取消确认和订阅释放；它不拥有请求 `AbortController`，也不决定 Main 的持久化。任何完整 Chat state hydration（包括同一 session 的重新加载）都会使旧 Renderer turn 失效并请求 Main 取消对应 session，避免旧 `finally`、迟到回复或流式完成覆盖新视图。主动消息后的会话列表刷新走有 generation/turn 序号校验的 metadata-only 路径，不重新加载消息视图；已有 turn 期间的迟到刷新会被丢弃。
+`src/chat/chat-request-lifecycle.js` 由 Main 持有每轮请求的 requestId、sessionId、senderId 与 `AbortController`。同一 session 同时只接受一轮 Chat 请求；用户开始新一轮时，会取消该 session 尚未完成的主动问候或女友跟进。停止按钮、切换或删除会话、清空历史、关闭 Chat 窗口、开始恢复和应用退出都会使对应请求失效。Provider 的取消范围覆盖本地推理进程和输出管道；流式增量只会送给仍然有效的请求。
+
+Renderer 的 `src/renderer/chat/chat-turn-coordinator.js` 只拥有当前视图的 turn token、session/view generation、乐观消息与 pending 清理、取消确认和订阅释放；它不拥有请求 `AbortController`，也不决定 Main 的持久化。任何完整 Chat state hydration（包括同一 session 的重新加载）都会使旧 Renderer turn 失效并请求 Main 取消对应 session，避免旧 `finally`、迟到回复或流式完成覆盖新视图。主动消息后的会话列表刷新走有 generation/turn 序号校验的 metadata-only 路径，不重新加载消息视图；已有 turn 期间的迟到刷新会被丢弃。
 
 设置中的旧 Work 记录由 Main 只读提供。恢复备份后，界面会重新读取当前展开的归档。
 
@@ -53,7 +55,7 @@ Renderer 的 `chat-turn-coordinator.js` 只拥有当前视图的 turn token、se
 
 ## 会话与状态更新顺序
 
-模型或本地回复产生后，`chat-turn-state.js#appendConversationHistory()` 调用 `conversation-state.js` 的 `appendConversationTurn()`，将最新用户消息与助手回复写入正确 session，并保持 `activeSessionId` 合法。Workspace 轮次同时为两条消息标记 context 来源，后续历史重建不会把这类用户消息重新提炼成长期数据。
+模型或本地回复产生后，`chat-turn-state.js#appendConversationHistory()` 调用 `src/chat/conversation-state.js` 的 `appendConversationTurn()`，将最新用户消息与助手回复写入正确 session，并保持 `activeSessionId` 合法。Workspace 轮次同时为两条消息标记 context 来源，后续历史重建不会把这类用户消息重新提炼成长期数据。
 
 随后 `chat-turn-state.js#applyReplyState()` 与 `ChatService` 按本轮策略编排：
 
@@ -85,7 +87,7 @@ Chat 历史列表显示所有有效会话，包括空的命名会话；侧栏只
 
 `behaviorPatterns` 的基础人格规则与本轮选中的行为线索由不同函数拼接；两者文本和选中条件保持不变。只有选中的线索会进入动态区段，因此不会让每轮不同的检索结果破坏前面的稳定系统指令。
 
-`chat-prompt-context.js` 与 `chat-reality-context.js` 在准备阶段只生成 Prompt、上下文和待提交计划，不直接改变持久状态。消息超出预算时先裁剪，再以裁剪后的消息重新构造 Prompt；`ChatRequestService` 只提交最终一次 Prompt 对应的 world、事实检索与 episode recall 元数据，以及仍与当前设置和请求匹配的天气结果。提交前会再次检查取消、会话和数据代次；通过后才调用 `saveContextState()`，再发起模型请求。保存失败会阻止模型请求并由 Main 的保存边界恢复内存快照。
+`src/chat/chat-prompt-context.js` 与 `src/chat/chat-reality-context.js` 在准备阶段只生成 Prompt、上下文和待提交计划，不直接改变持久状态。消息超出预算时先裁剪，再以裁剪后的消息重新构造 Prompt；`ChatRequestService` 只提交最终一次 Prompt 对应的 world、事实检索与 episode recall 元数据，以及仍与当前设置和请求匹配的天气结果。提交前会再次检查取消、会话和数据代次；通过后才调用 `saveContextState()`，再发起模型请求。保存失败会阻止模型请求并由 Main 的保存边界恢复内存快照。
 
 默认 structured 回复包含 `reply`、桌宠 `action` / `emotion`，以及受严格证据约束的 memories、episodes、topics、people、projects、habits、commitments 和 `mind` 候选。`reply`（兼容 `content`、`message`、`answer`、`text`）是唯一 Critical 字段；动作、情绪和所有候选集合均可本地降级为既有默认值或空集合，不能单独造成重发。启用 `response_format: { type: 'json_object' }` 时，structured contract 只允许 JSON object：没有候选更新时使用空数组 / 空 `mind`，仍须给出非空 `reply`，不得要求模型改回普通文本。
 
@@ -95,8 +97,8 @@ Chat 历史列表显示所有有效会话，包括空的命名会话；侧栏只
 
 - 长期 fact、共同事件、人物、项目、习惯和承诺必须能追溯到最新用户原话；助手文本或无证据推测不能成为用户事实。
 - `behaviorPatterns` 只在主题相关时进入 Persona guidance，不向用户显示内部标签或分数。
-- `mind` 与 `relationship` 分别由 `companion-state.js` 的正常写入边界维护。普通聊天、聊天次数、夜晚或暧昧措辞不会自动推进关系。
-- 会话列表与当前会话由 `conversation-state.js` 维护；删除、切换、重命名、新建和主动消息也必须经过它。
+- `mind` 与 `relationship` 分别由 `src/life/companion-state.js` 的正常写入边界维护。普通聊天、聊天次数、夜晚或暧昧措辞不会自动推进关系。
+- 会话列表与当前会话由 `src/chat/conversation-state.js` 维护；删除、切换、重命名、新建和主动消息也必须经过它。
 
 详细数据模型与 writer 规则见 [MEMORY-AND-DATA.md](MEMORY-AND-DATA.md)。
 

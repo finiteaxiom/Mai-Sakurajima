@@ -6,7 +6,7 @@ const {
   currentScheduleEntry,
   defaultWorldState,
   worldContext
-} = require('../world-engine');
+} = require('../src/life/world-engine');
 
 test('Mai world follows real local time and exposes the next activity', () => {
   const date = new Date(2026, 7, 5, 10, 30, 0);

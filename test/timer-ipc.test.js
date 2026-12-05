@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerTimerIpc } = require('../timer-ipc');
+const { registerTimerIpc } = require('../src/life/timer-ipc');
 
 test('timer IPC retains its three public channels and exact payload forwarding', () => {
   const handlers = new Map();

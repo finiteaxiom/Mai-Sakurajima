@@ -143,8 +143,8 @@ const mockConfig = {
   wallpaperDefault: 'none',
   wallpapers: mockWallpapers,
   avatarSelections: { mai: '', user: '' },
-  avatarDefaults: { mai: '../assets/mai-profile.png', user: '../assets/mai-icon.png' },
-  avatarPaths: { mai: '../assets/mai-profile.png', user: '../assets/mai-icon.png' },
+  avatarDefaults: { mai: '../../assets/mai-profile.png', user: '../../assets/mai-icon.png' },
+  avatarPaths: { mai: '../../assets/mai-profile.png', user: '../../assets/mai-icon.png' },
   avatars: []
 };
 const mockWorkProject = { id: 'preview-work', name: 'Workspace 验收', workspacePath: 'D:\\Mai Workspace', createdAt: now, updatedAt: now, lastOpenedAt: now };

@@ -6,7 +6,7 @@ const {
   inferTemporalMetadata,
   mergePeople,
   rebuildTimeline
-} = require('../life-hub');
+} = require('../src/life/life-hub');
 
 test('relationship graph extracts named relatives with verbatim evidence', () => {
   const text = '我的朋友叫小林，她最近也在准备考试。';

@@ -5,10 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createChatTurnCoordinator } = require('../renderer/chat-turn-coordinator');
+const { createChatTurnCoordinator } = require('../src/renderer/chat/chat-turn-coordinator');
 
 function loadProactiveGreetingCallback(sandbox) {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src/renderer', 'chat/chat.js'), 'utf8');
   const registration = source.indexOf('api.onChatProactiveGreeting(async (payload) => {');
   const start = source.indexOf('async (payload) => {', registration);
   const end = source.indexOf('\n});', start) + 2;
@@ -18,7 +18,7 @@ function loadProactiveGreetingCallback(sandbox) {
 }
 
 test('production Chat omits all retired Work scripts', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'chat.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src/renderer', 'chat.html'), 'utf8');
   assert.match(html, /chat-turn-coordinator\.js/);
   assert.doesNotMatch(html, /work-renderer-|workspace-explorer-controller\.js/);
 });

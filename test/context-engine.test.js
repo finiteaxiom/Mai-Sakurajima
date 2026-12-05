@@ -6,7 +6,7 @@ const {
   selectHistoricalTurns,
   trimMessagesToTokenBudget,
   truncateToTokenBudget
-} = require('../context-engine');
+} = require('../src/memory/context-engine');
 
 test('current conversation keeps far more than the old 24-message window', () => {
   const messages = Array.from({ length: 120 }, (_, index) => ({

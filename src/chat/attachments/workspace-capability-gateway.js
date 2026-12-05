@@ -1,0 +1,118 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { attachmentExcerpt } = require('../../memory/context-engine');
+
+function isNetworkOrDevicePath(target) {
+  const raw = String(target || '').trim().replace(/\//g, '\\');
+  return /^\\\\/.test(raw) || /^\\[?.]\\/.test(raw);
+}
+
+const MAX_BYTES = 128 * 1024;
+const MAX_CHARS = 12 * 1024;
+const EXPIRED = '附件已失效，请重新选择文件。';
+
+class AttachmentError extends Error {}
+
+function requireSafePath(selected) {
+  if (!path.isAbsolute(selected) || isNetworkOrDevicePath(selected)) throw new AttachmentError('请选择本地文件。');
+  const parts = selected.slice(path.parse(selected).root.length).split(/[\\/]/);
+  if (parts.some(part => /[:\x00-\x1f]|[. ]$/.test(part) || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(part))) {
+    throw new AttachmentError('请选择普通本地文件。');
+  }
+  const name = path.basename(selected);
+  if (!/\.(txt|md)$/i.test(name)) throw new AttachmentError('请选择 .txt 或 .md 文本文件。');
+  if (parts.some(part => /^\.env(?:[._-]|$)|^\.(?:ssh|aws|gnupg)$|(?:^|[._ -])(?:secrets?|credentials?|tokens?|passwords?|passwd|api[._ -]?key|private[._ -]?key|keys?|id_rsa|id_ed25519)(?:[._ -]|$)|(?:密钥|密码|凭据|令牌)/i.test(part))) {
+    throw new AttachmentError('为保护隐私，无法添加密钥、凭据或令牌文件。');
+  }
+  return name;
+}
+
+function sameFile(a, b) {
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+}
+
+async function readAttachment(selected) {
+  const name = requireSafePath(selected);
+  const canonical = await fs.promises.realpath(selected);
+  const before = await fs.promises.lstat(selected, { bigint: true });
+  if (path.relative(canonical, selected) || !before.isFile() || before.nlink !== 1n) throw new AttachmentError('附件必须是普通本地文件，不能使用链接。');
+  if (before.size > MAX_BYTES) throw new AttachmentError('请选择不超过 128 KiB 的文本文件。');
+  const handle = await fs.promises.open(selected, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+  try {
+    if (!sameFile(before, await handle.stat({ bigint: true }))) throw new AttachmentError(EXPIRED);
+    const buffer = Buffer.alloc(Number(before.size) + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
+      if (!bytesRead) break;
+      length += bytesRead;
+    }
+    if (length !== Number(before.size) || !sameFile(before, await handle.stat({ bigint: true }))
+      || !sameFile(before, await fs.promises.lstat(selected, { bigint: true })) || path.relative(canonical, await fs.promises.realpath(selected))) {
+      throw new AttachmentError(EXPIRED);
+    }
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length)); }
+    catch { throw new AttachmentError('请选择 UTF-8 编码的纯文本文件。'); }
+    if (/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text)) throw new AttachmentError('附件包含非文本内容。');
+    if (/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/.test(text)) {
+      throw new AttachmentError('附件中含有私钥，无法添加。');
+    }
+    const content = attachmentExcerpt(text.slice(0, MAX_CHARS));
+    return { kind: 'workspace_file', relativePath: name, content, contentTruncated: content !== text, contentChars: text.length };
+  } finally {
+    await handle.close();
+  }
+}
+
+class ChatAttachmentGateway {
+  constructor({ selectFile, assertActiveSession }) {
+    this.selectFile = selectFile;
+    this.assertActiveSession = assertActiveSession;
+    this.generation = 0;
+    this.pending = null;
+  }
+
+  clear() {
+    this.generation += 1;
+    this.pending = null;
+    clearTimeout(this.expiryTimer);
+  }
+
+  async select(sessionId) {
+    this.assertActiveSession(sessionId);
+    const generation = ++this.generation;
+    const selected = await this.selectFile();
+    this.assertActiveSession(sessionId);
+    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+    if (!selected) return null;
+    const payload = await readAttachment(selected);
+    this.assertActiveSession(sessionId);
+    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+    this.clear();
+    const id = crypto.randomUUID();
+    this.pending = { sessionId, id, payload };
+    this.expiryTimer = setTimeout(() => this.clear(), 30 * 60 * 1000);
+    this.expiryTimer.unref();
+    return { id, name: payload.relativePath, contentTruncated: payload.contentTruncated };
+  }
+
+  remove(sessionId, id) {
+    this.assertActiveSession(sessionId);
+    if (this.pending?.sessionId === sessionId && this.pending.id === id) this.clear();
+  }
+
+  consume(sessionId, id) {
+    this.assertActiveSession(sessionId);
+    const attachment = this.pending;
+    if (!attachment || attachment.sessionId !== sessionId || attachment.id !== id) throw new AttachmentError(EXPIRED);
+    this.clear();
+    return { operation: 'read', payload: attachment.payload };
+  }
+}
+
+module.exports = { ChatAttachmentGateway, AttachmentError, MAX_CHARS, MAX_BYTES };

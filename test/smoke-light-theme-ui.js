@@ -171,7 +171,7 @@ app.whenReady().then(async () => {
           backgroundThrottling: false
         }
       });
-      await window.loadFile(path.join(__dirname, '..', 'renderer', page.file));
+      await window.loadFile(path.join(__dirname, '..', 'src', 'renderer', page.file));
       await new Promise((resolve) => setTimeout(resolve, 700));
       if (page.file === 'chat.html') {
         await window.webContents.executeJavaScript(`window.maiAppearance.apply({

@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createChatPromptContext } = require('../chat-prompt-context');
-const { defaultMindState } = require('../intelligence');
-const { defaultWorldState } = require('../world-engine');
+const { createChatPromptContext } = require('../src/chat/chat-prompt-context');
+const { defaultMindState } = require('../src/life/intelligence');
+const { defaultWorldState } = require('../src/life/world-engine');
 
 const INSTANT = Date.parse('2026-10-19T12:00:00.000Z');
 

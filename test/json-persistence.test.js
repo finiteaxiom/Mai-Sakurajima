@@ -10,7 +10,7 @@ const {
   preserveFileAtomically,
   readJsonFile,
   writeJsonAtomic
-} = require('../json-persistence');
+} = require('../src/persistence/json-persistence');
 
 function withDirectory(callback) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-json-persistence-'));

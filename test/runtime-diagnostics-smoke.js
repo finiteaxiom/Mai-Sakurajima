@@ -15,8 +15,8 @@ if (!process.versions.electron) {
   } finally { fs.rmSync(root, {recursive:true,force:true}); }
 } else {
   const { app, BrowserWindow, ipcMain } = require('electron');
-  const { RuntimeDiagnostics } = require('../runtime-diagnostics');
-  const { registerDiagnosticsIpc } = require('../diagnostics-ipc');
+  const { RuntimeDiagnostics } = require('../src/diagnostics/runtime-diagnostics');
+  const { registerDiagnosticsIpc } = require('../src/diagnostics/diagnostics-ipc');
   const root = process.env.MAI_DIAGNOSTIC_SMOKE_ROOT;
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(root));
   app.disableHardwareAcceleration();
@@ -25,12 +25,12 @@ if (!process.versions.electron) {
     try { await logger.span('ipc','chat:send',()=> logger.span('model','generate',async()=>{throw Object.assign(new Error('SECRET_PROMPT'),{code:'request_timeout'});})); } catch {}
     let opened = '', cancelExport = false;
     const exportPath=path.join(root,'diagnostics.json');
-    registerDiagnosticsIpc({ ipcMain, app, diagnostics:logger, rendererDirectory:path.join(__dirname,'../renderer'),
+    registerDiagnosticsIpc({ ipcMain, app, diagnostics:logger, rendererDirectory:path.join(__dirname,'../src/renderer'),
       shell:{openPath:async p=>{opened=p;return '';}}, dialog:{showSaveDialog:async()=> cancelExport ? {canceled:true} : {filePath:exportPath}} });
     const preload=path.join(root,'preload.cjs');
     fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname,'mock-preload.js'))});\nconst {contextBridge,ipcRenderer}=require('electron');\ncontextBridge.exposeInMainWorld('maiDiagnostics',{snapshot:()=>ipcRenderer.invoke('diagnostics:snapshot'),openFolder:()=>ipcRenderer.invoke('diagnostics:open-folder'),export:()=>ipcRenderer.invoke('diagnostics:export'),reportError:kind=>ipcRenderer.send('diagnostics:renderer-error',kind)});`);
     const win=new BrowserWindow({width:1180,height:850,show:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:false}});
-    await win.loadFile(path.join(__dirname,'../renderer/chat.html'));
+    await win.loadFile(path.join(__dirname,'../src/renderer/chat.html'));
     const run=code=>win.webContents.executeJavaScript(code);
     const waitFor=async expression=>{for(let i=0;i<80;i++){if(await run(expression))return; await new Promise(r=>setTimeout(r,50));} throw new Error('UI did not settle: '+expression);};
     await run(`document.getElementById('settings-button').click(); document.getElementById('diagnostics-refresh').click();`);

@@ -28,7 +28,7 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
     const preload=path.join(process.env.MAI_CONSISTENCY_ROOT,'preload.js');fs.writeFileSync(preload,source);
     const errors=[],checks=[],screenshots=[];
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
-    async function make(page,width=1180,height=820){const win=new BrowserWindow({width,height,useContentSize:true,show:false,webPreferences:{preload,contextIsolation:true,sandbox:true,backgroundThrottling:false}});win.webContents.on('console-message',(_e,l,m)=>{if(l>=3)errors.push(`${page}: ${m}`)});await win.loadFile(path.join(__dirname,`../renderer/${page}.html`));await wait(450);return win;}
+    async function make(page,width=1180,height=820){const win=new BrowserWindow({width,height,useContentSize:true,show:false,webPreferences:{preload,contextIsolation:true,sandbox:true,backgroundThrottling:false}});win.webContents.on('console-message',(_e,l,m)=>{if(l>=3)errors.push(`${page}: ${m}`)});await win.loadFile(path.join(__dirname,`../src/renderer/${page}.html`));await wait(450);return win;}
     const run=(win,code)=>win.webContents.executeJavaScript(code,true);
     async function check(win,name,code){assert.equal(await run(win,code),true,name);checks.push(name);}
     async function capture(win,name){await wait(150);await run(win,'new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());screenshots.push(name+'.png');}
@@ -70,6 +70,14 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
         await run(assistant,`document.querySelector('[data-tab="${tab}"]').click()`);await wait(60);
         await check(assistant,`${t} assistant ${tab} layout`,`document.querySelector('[data-tab="${tab}"]').getAttribute('aria-current')==='page' && document.documentElement.scrollWidth<=innerWidth`);
         await capture(assistant,`assistant-${tab}-${t}`);
+      }
+      await run(assistant,"selectTab('knowledge')");
+      for (const width of [680, 1180]) {
+        assistant.setContentSize(width, 760);
+        await wait(100);
+        await check(assistant, `${t} knowledge fits ${width}px`, `document.documentElement.scrollWidth <= innerWidth && document.querySelector('#knowledge-panel h2').getBoundingClientRect().top < 240`);
+        await check(assistant, `${t} import library privacy at ${width}px`, `(()=>{const select=document.getElementById('knowledge-library-select');select.value='locked';select.dispatchEvent(new Event('change'));return document.getElementById('library-access').textContent.includes('锁定')})()`);
+        await capture(assistant,`knowledge-${width}-${t}`);
       }
       await contrast(assistant,`${t} assistant primary contrast`,'#assistant-settings-form .button--primary');
       await check(assistant,`${t} knowledge text uses theme colors`,`(()=>{const meta=getComputedStyle(document.querySelector('#document-list .item-meta')), summary=getComputedStyle(document.querySelector('.editor-details summary')); const probe=document.createElement('span');document.body.appendChild(probe);probe.style.color='var(--mai-text-secondary)';const secondary=getComputedStyle(probe).color;probe.style.color='var(--mai-accent)';const accent=getComputedStyle(probe).color;probe.remove();return meta.color===secondary && summary.color===accent;})()`);

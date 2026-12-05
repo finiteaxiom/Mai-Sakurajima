@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { CHAT_MODE, runChatRuntime } = require('../chat-runtime');
+const { CHAT_MODE, runChatRuntime } = require('../src/chat/chat-runtime');
 
 test('Chat runtime returns local replies without contacting the model', async () => {
   let modelCalls = 0;

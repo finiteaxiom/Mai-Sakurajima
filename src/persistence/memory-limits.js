@@ -1,0 +1,36 @@
+const MEMORY_CATEGORIES = new Set([
+  'identity',
+  'preference',
+  'relationship',
+  'goal',
+  'routine',
+  'experience',
+  'boundary',
+  'other'
+]);
+const MAX_LONG_TERM_MEMORIES = 10_000;
+const MAX_MEMORY_CORRECTIONS = 1000;
+const MAX_LIFE_ITEMS = 100;
+const MAX_EPISODES = 2000;
+const MAX_TOPIC_THREADS = 500;
+const MAX_TIMELINE_ENTRIES = 5000;
+const MAX_PEOPLE = 1000;
+const MAX_MEMORY_DIGESTS = 1200;
+const MEMORY_SCHEMA_VERSION = 16;
+const MAX_PROJECTS = 500;
+const MAX_HABITS = 300;
+
+module.exports = {
+  MEMORY_CATEGORIES,
+  MAX_LONG_TERM_MEMORIES,
+  MAX_MEMORY_CORRECTIONS,
+  MAX_LIFE_ITEMS,
+  MAX_EPISODES,
+  MAX_TOPIC_THREADS,
+  MAX_TIMELINE_ENTRIES,
+  MAX_PEOPLE,
+  MAX_MEMORY_DIGESTS,
+  MEMORY_SCHEMA_VERSION,
+  MAX_PROJECTS,
+  MAX_HABITS
+};

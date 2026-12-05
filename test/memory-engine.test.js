@@ -9,7 +9,7 @@ const {
   rankMemories,
   resolveCanonicalFactConflicts,
   selectMemoryContext
-} = require('../memory-engine');
+} = require('../src/memory/memory-engine');
 
 function fact(id, text, overrides = {}) {
   return {

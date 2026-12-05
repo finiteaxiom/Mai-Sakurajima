@@ -4,7 +4,7 @@
 
 使用 `npm run benchmark:storage -- --output docs/performance/storage-performance-latest.json` 可重跑合成数据基准。Runner 创建临时 Electron `userData`，并通过 `MAI_EXPECTED_USER_DATA_DIR` 与 `app.getPath('userData')` 的解析结果比对；结束后删除该临时目录。基准不读取真实用户目录，不发起网络请求，也不记录凭据。
 
-Electron Main smoke 使用实际 `main.js` 的 Memory load/normalization、`publicChatState()`、`buildSystemPrompt()`、`chatSendHandler`、`ChatService` 与 `saveMemory()`。Chat 提交样本使用本地时间直接回复路径，不调用 Provider。Work 测量使用启动加载后的真实 `WorkStore`。Action 测量使用真实 `ActionRuntimeManager` 和只返回固定合成结果的测试 runtime，不执行工具或 Workspace 操作。
+Electron Main smoke 使用实际 `src/app/main.js` 的 Memory load/normalization、`publicChatState()`、`buildSystemPrompt()`、`chatSendHandler`、`ChatService` 与 `saveMemory()`。Chat 提交样本使用本地时间直接回复路径，不调用 Provider。Work 测量使用启动加载后的真实 `WorkStore`。Action 测量使用真实 `ActionRuntimeManager` 和只返回固定合成结果的测试 runtime，不执行工具或 Workspace 操作。
 
 基准中同步调用的 wall time 表示 Electron Main 同步处理期间的阻塞时间，不代表 GUI 绘制或输入延迟。heap 数值是采样块前后的 `heapUsed`，未强制 GC，包含进程基线和 GC 噪声。同步投影/Prompt 操作先预热一次，再收集 5 个样本；Memory 和 Work load 各收集 3 个样本；Chat/Work 轮次各收集 5 个样本；每个 Action 批次收集 3 个独立样本，列表与状态各采样 5 次。基准报告保留精确样本、median 和 p95，不设置单次性能门槛。
 

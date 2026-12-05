@@ -8,7 +8,7 @@ const path = require('node:path');
 const {
   commitFileSetAtomically,
   recoverInterruptedFileSetTransaction
-} = require('../file-set-transaction');
+} = require('../src/persistence/file-set-transaction');
 
 function withDirectory(callback) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-file-transaction-'));

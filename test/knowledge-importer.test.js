@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { decodeTextBuffer, extractPdfPages } = require('../knowledge-importer');
+const { decodeTextBuffer, extractPdfPages } = require('../src/knowledge/knowledge-importer');
 
 function simplePdf(text) {
   const stream = `BT\n/F1 18 Tf\n72 720 Td\n(${text.replace(/[()\\]/g, '\\$&')}) Tj\nET`;

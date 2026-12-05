@@ -5,12 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ChatService } = require('../chat-service');
-const { createChatTurnStateWriter } = require('../chat-turn-state');
-const { defaultMindState } = require('../intelligence');
-const { defaultWorldState } = require('../world-engine');
-const { createConversationState } = require('../conversation-state');
-const { writeJsonAtomic } = require('../json-persistence');
+const { ChatService } = require('../src/chat/chat-service');
+const { createChatTurnStateWriter } = require('../src/chat/chat-turn-state');
+const { defaultMindState } = require('../src/life/intelligence');
+const { defaultWorldState } = require('../src/life/world-engine');
+const { createConversationState } = require('../src/chat/conversation-state');
+const { writeJsonAtomic } = require('../src/persistence/json-persistence');
 
 function baseMemory() {
   return {
@@ -133,7 +133,7 @@ test('Workspace Chat appends the real conversation but rejects every model-deriv
 }));
 
 test('ordinary Chat still applies real user-evidence-derived state candidates', async () => withHarness(async ({ persistPath, state, writer }) => {
-  const { extractExplicitMemoryCandidates } = require('../memory-extractor');
+  const { extractExplicitMemoryCandidates } = require('../src/memory/memory-extractor');
   const candidates = extractExplicitMemoryCandidates('我最喜欢草莓蛋糕。');
   const calls = [];
   const service = new ChatService({

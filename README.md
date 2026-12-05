@@ -34,4 +34,6 @@ npm start
 
 `model:prepare` 会准备并校验推理引擎和模型权重，首次运行可能需要下载约 2.65 GB 的模型。运行 `npm test` 可执行回归检查；`npm run dist` 会生成单文件安装包，7.1.0 的输出目录是 `dist/Mai-7.1.0-single-exe-x64/`。
 
+桌面源码在 `src/`，聊天、模型、知识库和记忆各有自己的目录。窗口页面在 `src/renderer/`，Electron 从 `src/app/main.js` 启动。
+
 如果你想了解麻衣如何保存记忆，或打算修改某个模块，可以从这些文档读起：[记忆与数据](docs/MEMORY-AND-DATA.md) · [模型连接](docs/MODEL-PROVIDERS.md) · [桌宠衣橱与动作](docs/PET-WARDROBE.md) · [项目架构](docs/ARCHITECTURE.md) · [开发约定](AGENTS.md)。

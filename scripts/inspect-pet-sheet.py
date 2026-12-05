@@ -1,7 +1,8 @@
+# 离线检查精灵表并输出帧坐标；绘制和播放使用这些几何数据，不在此脚本修改原图。
 """Read-only pixel analysis: write frame coordinates, never modify artwork.
 
 Development dependency: Pillow, numpy, scipy. Runtime consumes only JSON.
-Usage: python scripts/inspect-pet-sheet.py renderer/media/wardrobe/school.png
+Usage: python scripts/inspect-pet-sheet.py src/renderer/media/wardrobe/school.png
 """
 import json
 import sys

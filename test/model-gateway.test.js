@@ -3,8 +3,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { ModelGateway } = require('../model-gateway');
-const { ModelProviderRegistry } = require('../model-provider-registry');
+const { ModelGateway } = require('../src/model/model-gateway');
+const { ModelProviderRegistry } = require('../src/model/model-provider-registry');
 
 test('ModelGateway keeps companion generation free of tool contracts', async () => {
   const calls = [];

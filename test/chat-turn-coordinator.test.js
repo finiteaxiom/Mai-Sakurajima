@@ -5,13 +5,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { ChatRequestService } = require('../chat-request-service');
-const { createChatRequestLifecycle } = require('../chat-request-lifecycle');
-const { ChatService } = require('../chat-service');
-const { createChatTurnStateWriter } = require('../chat-turn-state');
-const { createConversationState } = require('../conversation-state');
-const { writeJsonAtomic } = require('../json-persistence');
-const { createChatTurnCoordinator } = require('../renderer/chat-turn-coordinator');
+const { ChatRequestService } = require('../src/chat/chat-request-service');
+const { createChatRequestLifecycle } = require('../src/chat/chat-request-lifecycle');
+const { ChatService } = require('../src/chat/chat-service');
+const { createChatTurnStateWriter } = require('../src/chat/chat-turn-state');
+const { createConversationState } = require('../src/chat/conversation-state');
+const { writeJsonAtomic } = require('../src/persistence/json-persistence');
+const { createChatTurnCoordinator } = require('../src/renderer/chat/chat-turn-coordinator');
 
 function deferred() {
   let resolve;

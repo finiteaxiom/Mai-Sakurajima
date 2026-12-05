@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createChatRequestLifecycle } = require('../chat-request-lifecycle');
+const { createChatRequestLifecycle } = require('../src/chat/chat-request-lifecycle');
 
 function createLifecycle() {
   let sequence = 0;

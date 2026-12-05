@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAutomaticBackupService } = require('../automatic-backup-service');
-const { createBackupBundle } = require('../backup-engine');
+const { createAutomaticBackupService } = require('../src/persistence/automatic-backup-service');
+const { createBackupBundle } = require('../src/persistence/backup-engine');
 
 function createHarness(maxAutomaticBackups = 2) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-automatic-backups-'));

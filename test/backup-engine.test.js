@@ -5,7 +5,7 @@ const {
   createPortableExport,
   inspectDatabase,
   validateBackupBundle
-} = require('../backup-engine');
+} = require('../src/persistence/backup-engine');
 
 test('full backup validates and detects tampering', () => {
   const backup = createBackupBundle({

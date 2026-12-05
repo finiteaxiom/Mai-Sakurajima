@@ -11,7 +11,7 @@ const {
   normalizeWallpaperId,
   publicWallpaperCatalog,
   publicWallpaperState
-} = require('../wallpaper-catalog');
+} = require('../src/pet/wallpaper-catalog');
 
 test('public build has no bundled wallpapers and exposes only an existing local copy', () => {
   assert.deepEqual(publicWallpaperCatalog(), []);

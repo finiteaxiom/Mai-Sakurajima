@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createConversationState, normalizeActiveSessionId } = require('../conversation-state');
+const { createConversationState, normalizeActiveSessionId } = require('../src/chat/conversation-state');
 
 function createHarness({ maxSessions = 3, maxMessages = 2 } = {}) {
   let nextId = 0;

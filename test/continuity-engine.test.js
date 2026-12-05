@@ -9,7 +9,7 @@ const {
   normalizeHabit,
   normalizeProject,
   searchContinuity
-} = require('../continuity-engine');
+} = require('../src/life/continuity-engine');
 
 test('v9 goal and routine memories migrate into projects and habits without losing evidence', () => {
   const state = deriveContinuityState({

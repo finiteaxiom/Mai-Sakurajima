@@ -8,7 +8,7 @@ const {
   SmokeDiagnostics,
   rendererSmokeMode,
   rendererSmokeOutput
-} = require('../smoke-diagnostics');
+} = require('../src/diagnostics/smoke-diagnostics');
 
 test('renderer smoke mode only enables UI tests that need a Renderer', () => {
   assert.equal(rendererSmokeMode({ MAI_UI_SMOKE: '1' }), 'ui');
@@ -67,7 +67,7 @@ test('diagnostics records Renderer and child-process failures with bounded histo
 });
 
 test('main disables hardware acceleration only for Renderer smoke modes before ready', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src/app/main.js'), 'utf8');
   const disableIndex = main.indexOf('app.disableHardwareAcceleration()');
   const readyIndex = main.indexOf('app.whenReady().then');
   assert.ok(disableIndex > 0 && disableIndex < readyIndex);

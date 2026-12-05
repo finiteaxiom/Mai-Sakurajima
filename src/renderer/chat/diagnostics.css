@@ -1,0 +1,2 @@
+/* 设置中诊断记录的预格式化展示；限制面板高度并允许长字段换行。 */
+#diagnostics-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; font-size: 12px; text-align: left; }

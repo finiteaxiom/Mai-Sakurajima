@@ -8,7 +8,7 @@ const {
   normalizeMemoryCorrection,
   selectEpisodeContext,
   updateTopicThreads
-} = require('../shared-life');
+} = require('../src/life/shared-life');
 
 test('significant user events become evidence-backed episodes', () => {
   const source = '我今天终于通过驾照考试了，特别开心！';

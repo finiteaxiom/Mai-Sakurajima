@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { EmbeddedModelProvider, formatPrompt } = require('../embedded-model-provider');
+const { EmbeddedModelProvider, formatPrompt } = require('../src/model/embedded-model-provider');
 
 test('embedded prompt quotes role delimiters and accepts only text conversation roles', () => {
   const text = formatPrompt([{ role: 'tool', content: 'secret tool result' },

@@ -16,7 +16,7 @@ if (!process.versions.electron) {
   process.exitCode = result.status === 0 ? 0 : 1;
 } else {
   const { app, BrowserWindow } = require('electron');
-  const { showStartupAnimation } = require('../startup-animation');
+  const { showStartupAnimation } = require('../src/app/startup-animation');
   app.disableHardwareAcceleration();
   app.on('window-all-closed', () => {});
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));

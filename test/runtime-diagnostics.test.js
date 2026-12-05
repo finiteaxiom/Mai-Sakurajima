@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { RuntimeDiagnostics, runtimeDiagnostics, instrumentIpc } = require('../runtime-diagnostics');
-const { registerDiagnosticsIpc } = require('../diagnostics-ipc');
+const { RuntimeDiagnostics, runtimeDiagnostics, instrumentIpc } = require('../src/diagnostics/runtime-diagnostics');
+const { registerDiagnosticsIpc } = require('../src/diagnostics/diagnostics-ipc');
 function temp(t) { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mai-diagnostics-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; }
 test('real IPC -> model -> persistence shares a trace, isolates concurrent requests and excludes payloads', async t => {
   const directory = temp(t); const logger = runtimeDiagnostics.initialize({ directory });
   const handlers = new Map(); const ipc = instrumentIpc({ handle: (name, fn) => handlers.set(name, fn) });
-  const { ModelGateway } = require('../model-gateway');
-  const { writeJsonAtomic } = require('../json-persistence');
+  const { ModelGateway } = require('../src/model/model-gateway');
+  const { writeJsonAtomic } = require('../src/persistence/json-persistence');
   const gateway = new ModelGateway({ registry: { require: () => ({ complete: async () => { await new Promise(r => setTimeout(r, 5)); return { secret: 'PRIVATE_MODEL_CONTENT' }; } }) } });
   ipc.handle('chat:send', async (_e, input) => { await gateway.generate({ messages: input }); writeJsonAtomic(path.join(directory, 'product.json'), { text: input }); return 'ok'; });
   await Promise.all([handlers.get('chat:send')({}, 'PRIVATE_CHAT_KEY'), handlers.get('chat:send')({}, 'PRIVATE_CHAT_KEY')]);
@@ -54,7 +54,7 @@ test('diagnostic IPC restricts frame, fixed folder, export schema and renderer e
   const directory=temp(t), out=path.join(directory,'export.json');
   const logger=new RuntimeDiagnostics({directory:path.join(directory,'logs')}); logger.record('app','startup','completed');
   const handlers=new Map(), listeners=new Map(); let opened='';
-  const rendererDirectory=path.join(directory,'renderer'); const frame={url:pathToFileURL(path.join(rendererDirectory,'chat.html')).href};
+  const rendererDirectory=path.join(directory,'src/renderer'); const frame={url:pathToFileURL(path.join(rendererDirectory,'chat.html')).href};
   const event={senderFrame:frame,sender:{mainFrame:frame}};
   registerDiagnosticsIpc({ipcMain:{handle:(n,f)=>handlers.set(n,f),on:(n,f)=>listeners.set(n,f)},app:{getVersion:()=> 'test'},shell:{openPath:async p=>{opened=p;return '';}},dialog:{showSaveDialog:async()=>({filePath:out})},diagnostics:logger,rendererDirectory});
   await assert.rejects(handlers.get('diagnostics:snapshot')({senderFrame:{url:'https://example.com'},sender:event.sender}));
@@ -74,7 +74,7 @@ test('retention removes expired records even in a recently modified file and ign
 });
 test('provider cancellation is distinct from timeout and streaming callback identity is preserved', async t => {
   const logger=runtimeDiagnostics.initialize({directory:temp(t)});
-  const {ModelGateway}=require('../model-gateway'); const onDelta=()=>{};
+  const {ModelGateway}=require('../src/model/model-gateway'); const onDelta=()=>{};
   const gateway=new ModelGateway({registry:{require:()=>({complete:async options=>{assert.equal(options.onDelta,onDelta);throw Object.assign(new Error('PRIVATE'),{code:'request_cancelled'});}})}});
   await assert.rejects(gateway.stream({onDelta}));
   assert.equal((await logger.snapshot()).counts.cancelled,1);

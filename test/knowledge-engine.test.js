@@ -6,7 +6,7 @@ const {
   knowledgeContext,
   searchKnowledge,
   upsertDocument
-} = require('../knowledge-engine');
+} = require('../src/knowledge/knowledge-engine');
 
 function fixture() {
   let state = defaultKnowledgeState();

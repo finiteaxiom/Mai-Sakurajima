@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { ChatRequestService } = require('../chat-request-service');
+const { ChatRequestService } = require('../src/chat/chat-request-service');
 
 function createHarness(overrides = {}) {
   const calls = [];
@@ -90,7 +90,7 @@ test('a bounded provider trims old context and rejects an oversized system befor
 });
 
 test('local message count budget keeps recent short history without mutating source', async () => {
-  const context = require('../context-engine');
+  const context = require('../src/memory/context-engine');
   const { service, calls } = createHarness({
     estimateTokenCount: context.estimateTokenCount,
     trimMessagesToTokenBudget: context.trimMessagesToTokenBudget
@@ -180,8 +180,8 @@ test('Chat request service passes bounded Workspace data only through the system
 });
 
 test('long Chinese attachment leaves room for the compact model persona and recalled facts', async () => {
-  const { workspaceContextText } = require('../chat-request-service');
-  const { estimateTokenCount } = require('../context-engine');
+  const { workspaceContextText } = require('../src/chat/chat-request-service');
+  const { estimateTokenCount } = require('../src/memory/context-engine');
   const content = '开头信息' + '文本'.repeat(6000) + '末尾信息';
   const prompt = workspaceContextText({ payload: { kind: 'workspace_file', relativePath: '笔记.md', content, contentChars: content.length } });
   assert.match(prompt, /开头摘录/);
