@@ -47,6 +47,18 @@ if (!process.versions.electron) {
     window.showInactive();
     await window.loadFile(path.join(__dirname, '../src/renderer/chat.html'));
     await delay(600);
+    await run(`showWelcomeMessage()`);
+    fs.writeFileSync(path.join(output,'companion-welcome.png'), (await window.webContents.capturePage()).toPNG());
+    await run(`messageInput.value='这句话还没写完'; knowledgeButton.click()`);
+    await delay(500);
+    fs.writeFileSync(path.join(output,'companion-library.png'), (await window.webContents.capturePage()).toPNG());
+    assert.equal(BrowserWindow.getAllWindows().length, 1);
+    assert.equal(await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-panel').classList.contains('is-hidden')`), false);
+    await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-search').value='笔记';document.getElementById('back-from-page').click();knowledgeButton.click()`);
+    assert.equal(await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-search').value`), '笔记');
+    await run(`document.getElementById('back-from-page').click()`);
+    assert.equal(await run(`messageInput.value`), '这句话还没写完');
+    await run(`messageInput.value=''`);
     const brokenReply = '{"reply":"我在。","memories":["private-metadata"],"mind":';
     await run(`loadHistory([{role:'assistant',content:${JSON.stringify(brokenReply)}},{role:'user',content:${JSON.stringify(brokenReply)}}]);`);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('.bubble')).map(el => el.textContent)`), ['我在。', brokenReply]);

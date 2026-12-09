@@ -201,6 +201,7 @@ function renderKnowledge() {
   if ([...selector.options].some((item) => item.value === current)) selector.value = current;
   showLibraryAccess();
   const docs = q('#document-list'); docs.innerHTML = '';
+  q('#knowledge-panel').classList.toggle('has-documents', Boolean(knowledge.documents?.length));
   if (!knowledge.documents?.length) docs.appendChild(empty('还没有资料。导入一份文件，或新建一篇笔记。'));
   (knowledge.documents || []).forEach((entry) => {
     const library = knowledge.libraries.find((item) => item.id === entry.libraryId);
@@ -325,4 +326,4 @@ Promise.all([api.getAssistantState(), api.getKnowledgeState()]).then(([assistant
 }).catch((error) => notice(errorText(error), true));
 api.onAssistantStateUpdated((state) => { assistant = state; renderAll(); });
 api.onKnowledgeStateUpdated((state) => { knowledge = state; renderAll(); });
-api.onAssistantSelectTab(selectTab);
+if (window.parent === window) api.onAssistantSelectTab(selectTab);

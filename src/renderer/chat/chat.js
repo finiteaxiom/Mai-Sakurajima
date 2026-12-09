@@ -968,6 +968,8 @@ function visibleMomentCommentText(comment) {
   }
 }
 
+const momentDrafts = new Map();
+
 function renderMoments() {
   const moments = Array.isArray(momentsState.moments) ? momentsState.moments : [];
   momentsList.innerHTML = '';
@@ -1027,6 +1029,11 @@ function renderMoments() {
     input.rows = 1;
     input.maxLength = 600;
     input.placeholder = '回复麻衣…';
+    input.value = momentDrafts.get(moment.id) || '';
+    input.addEventListener('input', () => {
+      if (input.value) momentDrafts.set(moment.id, input.value);
+      else momentDrafts.delete(moment.id);
+    });
     input.setAttribute('aria-label', '回复这条动态');
     const submit = document.createElement('button');
     submit.type = 'submit';
@@ -1104,6 +1111,7 @@ async function sendMomentComment(postId, rawContent) {
   setMomentsStatus('麻衣正在回复你…');
   try {
     momentsState = await api.commentOnMoment({ postId, content });
+    momentDrafts.delete(postId);
     setMomentsStatus('麻衣回复了你的评论。');
   } catch (error) {
     setMomentsStatus(errorText(error), true);
@@ -1744,8 +1752,8 @@ function showWelcomeMessage() {
   const welcome = document.createElement('section');
   welcome.className = 'runtime-welcome runtime-welcome--chat';
   const mark = document.createElement('div');
-  mark.className = 'runtime-welcome__mark';
-  mark.textContent = 'M';
+  mark.className = 'companion-scene scene-tea';
+  mark.setAttribute('aria-hidden', 'true');
   const title = document.createElement('h2');
   title.textContent = chatConfig.configured ? '今天，想聊些什么？' : '让我们的第一段对话开始';
   const description = document.createElement('p');
@@ -1881,13 +1889,15 @@ async function sendMessage(options = {}) {
   renderChatAttachment();
   let frame = 0;
   let visibleText = '';
+  const bubble = pending.querySelector('.bubble');
+  const reveal = window.createReplyReveal(bubble);
   function paintStream() {
     frame = 0;
     if (!turn.isCurrent() || !pending.isConnected || !pending.classList.contains('message--pending')) return;
     pending.classList.add('message--streaming');
     pending.removeAttribute('role');
     pending.setAttribute('aria-label', '麻衣正在回复');
-    pending.querySelector('.bubble').textContent = visibleText;
+    reveal(visibleText);
   }
   return chatTurnCoordinator.runTurn(turn, {
     send: () => api.sendChat({
@@ -1907,7 +1917,7 @@ async function sendMessage(options = {}) {
       pending.classList.remove('message--pending', 'message--streaming');
       pending.removeAttribute('role');
       pending.removeAttribute('aria-label');
-      pending.querySelector('.bubble').textContent = window.MaiStructuredReply?.visibleHistoryText(result.content) ?? result.content;
+      reveal(window.MaiStructuredReply?.visibleHistoryText(result.content) ?? result.content);
       const timestamp = messageTimestamp(result.createdAt);
       const time = document.createElement('time');
       time.className = 'message-time';
@@ -3115,10 +3125,15 @@ settingsButton.addEventListener('click', openSettings);
 maiAvatarButton.addEventListener('click', () => openAvatarPicker('mai'));
 userAvatarButton.addEventListener('click', () => openAvatarPicker('user'));
 memoryButton.addEventListener('click', openMemory);
-assistantButton.addEventListener('click', () => api.openAssistant('today'));
-knowledgeButton.addEventListener('click', () => api.openAssistant('knowledge'));
+assistantButton.addEventListener('click', () => window.maiPages.open('today'));
+knowledgeButton.addEventListener('click', () => window.maiPages.open('knowledge'));
 lifeButton.addEventListener('click', openLife);
 sharedLifeButton.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
+document.querySelector('.chat-header').addEventListener('click', event => {
+  if (event.target.closest('button') && !momentsButton.contains(event.target)) {
+    momentsOverlay.classList.add('overlay--hidden');
+  }
+}, true);
 momentsButton.addEventListener('click', openMoments);
 historyButton.addEventListener('click', openHistory);
 workspaceSearchButton.addEventListener('click', openHistory);
@@ -3145,7 +3160,7 @@ document.addEventListener('keydown', (event) => {
 });
 contextOpenPlans.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
 contextOpenSchedule.addEventListener('click', openLife);
-openCompanionCenterButton.addEventListener('click', () => api.openAssistant('today'));
+openCompanionCenterButton.addEventListener('click', () => window.maiPages.open('today'));
 newChatButton.addEventListener('click', beginNewChat);
 closeHistoryButton.addEventListener('click', closeHistory);
 historyScrim.addEventListener('click', closeHistory);

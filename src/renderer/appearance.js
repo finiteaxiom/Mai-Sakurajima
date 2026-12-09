@@ -17,6 +17,7 @@
     return { theme, glassIntensity, transparency, uiScale, chatDensity, motion };
   }
 
+  let current;
   function applyAppearance(input) {
     const preference = normalize(input);
     const root = document.documentElement;
@@ -33,10 +34,15 @@
     root.style.setProperty('--mai-composer-min-height', `${Math.round(72 * scale)}px`);
     root.style.setProperty('--mai-conversation-padding', `clamp(${Math.round(30 * scale)}px, 7vw, ${Math.round(98 * scale)}px)`);
     root.style.setProperty('--mai-glass-opacity', `${Math.round(Math.min(0.94, (preference.transparency / 100) * glassFactor) * 100)}%`);
+    current = preference;
     return preference;
   }
 
-  window.maiAppearance = { apply: applyAppearance, normalize };
+  window.maiAppearance = { apply: applyAppearance, normalize, current: () => current };
+  if (window.parent !== window && window.parent.maiAppearance) {
+    applyAppearance(window.parent.maiAppearance.current());
+    return;
+  }
   applyAppearance();
   window.maiPet?.getSettings?.().then((settings) => applyAppearance(settings?.appearance)).catch(() => {});
 })();

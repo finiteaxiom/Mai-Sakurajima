@@ -1,0 +1,66 @@
+.companion-scene {
+  position: relative; overflow: hidden; isolation: isolate;
+  width: 100%; aspect-ratio: 3.5; border-radius: 10px;
+  background-position: center; background-repeat: no-repeat; background-size: cover;
+}
+.scene-tea { background-image: url("media/scene-tea.webp"); max-width: 660px; margin: 0 auto 16px; }
+.scene-coast { background-image: url("media/scene-coast.webp"); max-height: 210px; flex-shrink: 0; }
+.scene-journal { background-image: url("media/scene-journal.webp"); max-height: 178px; margin-bottom: 18px; }
+#knowledge-panel.has-documents .scene-journal,
+#knowledge-panel:has(#knowledge-search:not(:placeholder-shown)) .scene-journal { height: 56px; }
+.companion-scene::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 28%, rgb(255 241 207 / 25%) 48%, transparent 64%);
+  animation: mai-scene-light 7s ease-in-out infinite alternate;
+}
+@keyframes mai-scene-light { from { opacity: .1; transform: translateX(-4%); } to { opacity: .72; transform: translateX(4%); } }
+[data-mai-motion="off"] .companion-scene::after, [data-mai-motion="reduced"] .companion-scene::after { animation: none; opacity: 0; }
+
+.reply-reveal > span { position: relative; }
+#companion-page {
+  margin: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  border: none; color: var(--mai-text-primary); background: var(--mai-main-surface);
+}
+#companion-page[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+#companion-page iframe { width: 100%; height: 100%; border: 0; }
+#companion-page[open]:not(:modal) { position: relative; grid-area: conversation; z-index: 2; }
+.chat-app:has(#companion-page[open]:not(:modal)) .conversation-workspace { visibility: hidden; }
+#back-from-page { justify-self: start; margin: 8px 16px; }
+.scene-tea::after {
+  inset: 4% auto auto 68%; width: 3.4%; height: 30%;
+  border-left: 3px solid rgb(255 253 244 / 66%); border-radius: 60%;
+  background: none; filter: blur(2px); transform-origin: bottom;
+  animation: mai-steam 3.8s ease-out infinite;
+}
+@keyframes mai-steam {
+  0% { opacity: 0; transform: translateY(12%) scale(.72); }
+  35% { opacity: .8; } 100% { opacity: 0; transform: translate(-20%,-22%) scale(1.12); }
+}
+.scene-coast::after {
+  background: inherit; mask-image: linear-gradient(to right, black 8%, transparent 26%);
+  transform-origin: 8% 0; animation: mai-curtain 5s ease-in-out infinite alternate;
+}
+@keyframes mai-curtain { to { transform: skewX(-.8deg); } }
+.scene-journal::after { inset: 0 60% 0 0; }
+.ui-chat .chat-app > #moments-overlay:not(.overlay--hidden) {
+  grid-area: conversation; position: relative; inset: auto; z-index: 2;
+  display: block; min-height: 0; overflow: auto; padding: 0;
+  background: var(--mai-main-surface); backdrop-filter: none;
+}
+.ui-chat #moments-overlay .moments-card {
+  width: min(100%, 760px); max-width: none; height: auto; max-height: none;
+  margin: 0 auto; padding: clamp(16px, 3vw, 36px); box-sizing: border-box;
+  border: 0; border-radius: 0; box-shadow: none; background: transparent;
+}
+.chat-app:has(#moments-overlay:not(.overlay--hidden)) .conversation-workspace { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .companion-scene::after { animation: none; opacity: 0; } }
+.ui-assistant.embedded-page .app-shell { display: block; width: min(100%, 820px); min-height: 100vh; margin-inline: auto; background: transparent; }
+.ui-assistant.embedded-page { background: var(--mai-main-surface); }
+.ui-assistant.embedded-page .hero, .ui-assistant.embedded-page.library-page .tabs { display: none; }
+.ui-assistant.embedded-page .tabs { position: static; display: flex; align-items: center; width: auto; height: auto; overflow-x: auto; padding: 8px 16px; border: 0; }
+.ui-assistant.embedded-page .tab { width: auto; flex: none; }
+.ui-assistant.embedded-page .panel { padding-inline: clamp(16px, 4vw, 36px); }
+.ui-assistant.embedded-page .notice:empty { display: none; }
+.ui-chat #companion-page::before { content: attr(data-title); align-self: center; grid-area: 1/1; justify-self: center; font-weight: 600; }
+#back-from-page { grid-area: 1/1; }
+#companion-page iframe:not([hidden]) { grid-area: 2/1; }

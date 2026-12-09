@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="codex-ui.css">
     <link rel="stylesheet" href="mai-design.css">
     <link rel="stylesheet" href="typography.css">
+    <link rel="stylesheet" href="companion-scenes.css">
   </head>
   <body class="ui-assistant">
     <main class="app-shell">
@@ -98,6 +99,7 @@
 
       <section id="knowledge-panel" class="panel is-hidden">
         <div class="section-heading"><h2>本地知识库</h2></div>
+        <div class="companion-scene scene-journal" aria-hidden="true"></div>
         <label class="library-label" for="knowledge-library-select">导入到</label>
         <div class="knowledge-toolbar">
           <select id="knowledge-library-select" aria-describedby="library-access"></select>
@@ -168,6 +170,7 @@
       </section>
     </div>
     <script src="avatar-fallback.js"></script>
+    <script src="embedded-page.js"></script>
     <script src="appearance.js"></script>
     <script src="assistant/assistant.js"></script>
   </body>

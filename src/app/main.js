@@ -188,7 +188,6 @@ const { gateway: chatAttachmentGateway, isChatAttachmentSender } = createAttachm
   dialog, getChatWindow: () => chatWindow, getActiveSessionId: () => data.memory.activeSessionId
 });
 let timerWindow = null;
-let assistantWindow = null;
 let tray = null;
 let quitting = false;
 const appStartedAt = Date.now();
@@ -700,7 +699,7 @@ const {
 });
 
 const knowledgeService = createKnowledgeService({
-  dialog, getDialogWindow: () => assistantWindow || chatWindow || mainWindow,
+  dialog, getDialogWindow: () => chatWindow || mainWindow,
   makeLocalId, assertProductDataWritable, saveKnowledge: () => saveKnowledge(), publicKnowledgeState: () => publicKnowledgeState(), broadcastKnowledgeState: () => broadcastKnowledgeState()
 });
 
@@ -719,7 +718,7 @@ const {
   publicKnowledgeState, broadcastKnowledgeState, scheduleKnowledgeRefresh,
   stopKnowledgeRefresh, hasKnowledgeRefreshTimer
 } = createKnowledgeRefresh({
-  knowledgeService, getAssistantWindow: () => assistantWindow, data,
+  knowledgeService, getChatWindow: () => chatWindow, data,
   isQuitting: () => quitting, productDataWritesAllowed, refreshKnowledgeIndex
 });
 
@@ -871,8 +870,6 @@ windowManager = createWindowManager({
   },
   getTimerWindow: () => timerWindow,
   setTimerWindow: (window) => { timerWindow = window; },
-  getAssistantWindow: () => assistantWindow,
-  setAssistantWindow: (window) => { assistantWindow = window; },
   getTray: () => tray,
   setTray: (nextTray) => { tray = nextTray; },
   getSettings: () => data.settings,
@@ -951,7 +948,7 @@ const {
   scheduleActivityTracking, createAssistantBriefing, answerPromise, stopActivityTracking,
   hasActivityTimer
 } = createAssistantService({
-  data, publicMindState, publicLifeItems, getAssistantWindow: () => assistantWindow,
+  data, publicMindState, publicLifeItems,
   getChatWindow: () => chatWindow, saveSettings, scheduleKnowledgeRefresh,
   scheduleProactiveGreeting, isQuitting: () => quitting, productDataWritesAllowed, saveMemory
 });

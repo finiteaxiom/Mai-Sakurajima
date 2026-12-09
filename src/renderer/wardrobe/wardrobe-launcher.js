@@ -1,8 +1,8 @@
-// 将聊天设置中的衣橱入口接到 Main 的独立窗口。
+// 从聊天和设置打开同窗口衣橱。
 (() => {
   const button = document.getElementById('open-wardrobe');
   document.getElementById('sidebar-wardrobe')?.addEventListener('click', async () => {
-    try { await window.maiWardrobe.open(); }
+    try { window.maiPages.open('wardrobe'); }
     catch { if (typeof showNotice === 'function') showNotice('衣橱暂时无法打开，请稍后重试。'); }
   });
   button?.addEventListener('click', async () => {
@@ -10,7 +10,7 @@
     const status = document.getElementById('wardrobe-launch-status');
     try {
       if (!window.maiWardrobe) throw new Error('unavailable');
-      await window.maiWardrobe.open(); status.textContent = '';
+      window.maiPages.open('wardrobe'); status.textContent = '';
     } catch { status.textContent = '衣橱暂时无法打开，请稍后重试。'; }
     finally { button.disabled = false; }
   });

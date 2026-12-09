@@ -4,7 +4,7 @@ const { readForegroundApplication } = require('./activity-tracker');
 const { publicContinuityState: buildPublicContinuityState } = require('./continuity-engine');
 
 function createAssistantService({
-  data, publicMindState, publicLifeItems, getAssistantWindow, getChatWindow, saveSettings,
+  data, publicMindState, publicLifeItems, getChatWindow, saveSettings,
   scheduleKnowledgeRefresh, scheduleProactiveGreeting, isQuitting, productDataWritesAllowed,
   saveMemory
 }) {
@@ -31,9 +31,8 @@ function createAssistantService({
 
   function broadcastAssistantState() {
     const state = publicAssistantState();
-    for (const window of [getAssistantWindow(), getChatWindow()]) {
-      if (window && !window.isDestroyed()) window.webContents.send('assistant:state-updated', state);
-    }
+    const window = getChatWindow();
+    if (window && !window.isDestroyed()) window.webContents.send('assistant:state-updated', state);
     return state;
   }
 

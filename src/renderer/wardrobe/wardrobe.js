@@ -92,9 +92,11 @@
   byId('action').addEventListener('change', () => { celebrationEnds = 0; if (paused) replay(); else { player.setAction(byId('action').value); draw(); } });
   byId('replay').addEventListener('click', replay);
   byId('pause').addEventListener('click', () => { paused = !paused; byId('pause').setAttribute('aria-pressed', String(paused)); byId('pause').textContent = paused ? '继续' : '暂停'; if (!paused) replay(); else clearTimeout(timer); });
-  byId('close').addEventListener('click', () => window.close());
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') window.close(); });
-  api?.onChanged(state => { current = catalog.normalize(state.outfitId); currentKnown = true; refresh(); });
+  function closePage() { if (window.parent === window) window.close(); else window.parent.maiPages.close(); }
+  byId('close').addEventListener('click', closePage);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') closePage(); });
+  const unsubscribe = api?.onChanged(state => { current = catalog.normalize(state.outfitId); currentKnown = true; refresh(); });
+  window.addEventListener('pagehide', () => unsubscribe?.(), { once: true });
   byId('retry').addEventListener('click', () => currentKnown ? select(selected) : init());
   async function init() {
     try { if (api) { current = catalog.normalize((await api.get()).outfitId); currentKnown = true; } }

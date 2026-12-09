@@ -1,7 +1,7 @@
 const { publicKnowledgeState: buildPublicKnowledgeState } = require('./knowledge-engine');
 
 function createKnowledgeRefresh({
-  knowledgeService, getAssistantWindow, data, isQuitting, productDataWritesAllowed,
+  knowledgeService, getChatWindow, data, isQuitting, productDataWritesAllowed,
   refreshKnowledgeIndex
 }) {
   const KNOWLEDGE_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -14,8 +14,8 @@ function createKnowledgeRefresh({
 
   function broadcastKnowledgeState() {
     const state = publicKnowledgeState();
-    if (getAssistantWindow() && !getAssistantWindow().isDestroyed()) {
-      getAssistantWindow().webContents.send('knowledge:state-updated', state);
+    if (getChatWindow() && !getChatWindow().isDestroyed()) {
+      getChatWindow().webContents.send('knowledge:state-updated', state);
     }
     return state;
   }

@@ -17,8 +17,6 @@ function createWindowManager({
   setChatWindow,
   getTimerWindow,
   setTimerWindow,
-  getAssistantWindow,
-  setAssistantWindow,
   getTray,
   setTray,
   getSettings,
@@ -167,34 +165,11 @@ function createWindowManager({
   }
 
   function openAssistantWindow(initialTab = 'today') {
-    let assistantWindow = getAssistantWindow();
-    if (assistantWindow && !assistantWindow.isDestroyed()) {
-      if (assistantWindow.isMinimized()) assistantWindow.restore();
-      assistantWindow.show();
-      assistantWindow.focus();
-      assistantWindow.webContents.send('assistant:select-tab', initialTab);
-      return;
-    }
-    assistantWindow = new BrowserWindow({
-      width: 1180,
-      height: 820,
-      minWidth: 900,
-      minHeight: 640,
-      show: false,
-      autoHideMenuBar: true,
-      backgroundColor: '#ffffff',
-      title: '麻衣的现实生活与知识库',
-      icon: assetPath('assets', 'mai-icon.png'),
-      webPreferences: createWebPreferences()
-    });
-    setAssistantWindow(assistantWindow);
-    assistantWindow.setMenuBarVisibility(false);
-    assistantWindow.loadFile(assetPath('src/renderer', 'assistant.html'));
-    assistantWindow.once('ready-to-show', () => {
-      assistantWindow?.show();
-      assistantWindow?.webContents.send('assistant:select-tab', initialTab);
-    });
-    assistantWindow.on('closed', () => setAssistantWindow(null));
+    openChat();
+    const chat = getChatWindow();
+    const select = () => chat.webContents.send('assistant:select-tab', initialTab);
+    if (chat.webContents.isLoadingMainFrame()) chat.webContents.once('did-finish-load', select);
+    else select();
   }
 
   function openWardrobe() {

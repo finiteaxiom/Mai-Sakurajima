@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="chat/diagnostics.css">
     <link rel="stylesheet" href="chat/product-layout.css">
     <link rel="stylesheet" href="typography.css">
+    <link rel="stylesheet" href="companion-scenes.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -123,8 +124,34 @@
         <button id="open-companion-center-button" class="companion-center-button" type="button">打开生活陪伴 <span>↗</span></button>
       </aside>
       <div id="companion-inspector-scrim" class="history-scrim companion-inspector-scrim history-scrim--hidden" aria-hidden="true"></div>
+    <div id="moments-overlay" class="overlay overlay--hidden">
+      <section class="settings-card moments-card" role="region" aria-labelledby="moments-title">
+        <div class="settings-title-row moments-title-row">
+          <div>
+            <h2 id="moments-title">麻衣的私人朋友圈</h2>
+            <p>这里只有你和她，所有内容都只保存在这台电脑上。</p>
+          </div>
+          <button id="close-moments" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
+        </div>
+
+        <div class="companion-scene scene-coast" aria-hidden="true"></div>
+        <div class="moments-toolbar">
+          <span id="moments-auto-status" class="moments-auto-status">自动更新已开启</span>
+          <button id="generate-moment" class="button button--secondary" type="button">让麻衣发一条</button>
+        </div>
+
+        <div id="moments-status" class="settings-status moments-status" role="status"></div>
+        <div id="moments-list" class="moments-list"></div>
+        <div id="moments-empty" class="memory-empty">这里还没有动态。可以先让麻衣发一条。</div>
+        <p class="memory-privacy moments-privacy">你在动态下的回复会用于麻衣的上下文与长期记忆；API Key、朋友圈和评论都不会公开。</p>
+      </section>
+    </div>
+
     </main>
     <div id="history-scrim" class="history-scrim history-scrim--hidden"></div>
+    <dialog id="companion-page" aria-label="陪伴页面">
+      <button type="button" class="button" id="back-from-page">← 返回</button>
+    </dialog>
     <aside id="history-sidebar" class="history-sidebar history-sidebar--closed" aria-label="历史对话">
       <div class="history-sidebar__header">
         <div>
@@ -835,28 +862,6 @@
       </section>
     </div>
 
-    <div id="moments-overlay" class="overlay overlay--hidden">
-      <section class="settings-card moments-card" role="dialog" aria-modal="true" aria-labelledby="moments-title">
-        <div class="settings-title-row moments-title-row">
-          <div>
-            <h2 id="moments-title">麻衣的私人朋友圈</h2>
-            <p>这里只有你和她，所有内容都只保存在这台电脑上。</p>
-          </div>
-          <button id="close-moments" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
-        </div>
-
-        <div class="moments-toolbar">
-          <span id="moments-auto-status" class="moments-auto-status">自动更新已开启</span>
-          <button id="generate-moment" class="button button--secondary" type="button">让麻衣发一条</button>
-        </div>
-
-        <div id="moments-status" class="settings-status moments-status" role="status"></div>
-        <div id="moments-list" class="moments-list"></div>
-        <div id="moments-empty" class="memory-empty">这里还没有动态。可以先让麻衣发一条。</div>
-        <p class="memory-privacy moments-privacy">你在动态下的回复会用于麻衣的上下文与长期记忆；API Key、朋友圈和评论都不会公开。</p>
-      </section>
-    </div>
-
     <div id="input-dialog-overlay" class="input-dialog-overlay input-dialog-overlay--hidden">
       <section class="input-dialog-card" role="dialog" aria-modal="true" aria-labelledby="input-dialog-title" aria-describedby="input-dialog-description">
         <div class="input-dialog-heading">
@@ -884,6 +889,8 @@
     <script src="chat/settings-view.js"></script>
     <script src="ui-presentation.js"></script>
     <script src="../chat/structured-reply.js"></script>
+    <script src="chat/reply-reveal.js"></script>
+    <script src="chat/companion-pages.js"></script>
     <script src="chat/chat.js"></script>
     <script src="chat/diagnostics.js"></script>
     <script src="wardrobe/wardrobe-launcher.js"></script>

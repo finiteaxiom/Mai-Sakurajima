@@ -160,6 +160,7 @@ contextBridge.exposeInMainWorld('maiUiTest', {
   savedConfig: () => ({ ...mockConfig })
 });
 contextBridge.exposeInMainWorld('maiPet', {
+  refreshKnowledge: async () => ({ updated: 0, state: { libraries: [], documents: [], stats: {} } }),
   getAssistantState: async () => ({ settings: {}, lifeItems: [], promises: [] }),
   getKnowledgeState: async () => ({ libraries: [], documents: [], stats: {} }),
   onAssistantStateUpdated: () => () => {},
