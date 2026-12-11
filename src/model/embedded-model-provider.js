@@ -14,6 +14,15 @@ const PROMPT_LIMIT = 12000;
 const END = ' [end of text]';
 function failure(code, message) { return Object.assign(new Error(message), { code }); }
 
+// 正常结束但没有正文时，由请求层决定是否改用纯文本补答一次。
+function readCompletion(raw, allowEmpty) {
+  const output = raw.trimEnd();
+  if (!output.endsWith(END)) throw failure('embedded_truncated', '内置模型未生成完整回复，请缩短问题后重试。');
+  const content = output.slice(0, -END.length).trim();
+  if (!content && !allowEmpty) throw failure('embedded_empty', '内置模型返回了空回复。');
+  return content;
+}
+
 // 消息边界由适配器写入。正文中的特殊 token 作为普通文本展示给模型。
 function formatPrompt(messages) {
   const turns = messages.filter(message => ['system', 'user', 'assistant'].includes(message?.role));
@@ -136,11 +145,10 @@ class EmbeddedModelProvider {
         child.once('close', code => {
           if (stopped) return finish(stopped);
           if (code !== 0) return finish(failure('embedded_inference', '内置模型运行失败，请检查安装文件及可用内存。'));
-          const output = raw.trimEnd();
-          if (!output.endsWith(END)) return finish(failure('embedded_truncated', '内置模型未生成完整回复，请缩短问题后重试。'));
-          const rawContent = output.slice(0, -END.length).trim();
-          if (!rawContent) return finish(failure('embedded_empty', '内置模型返回了空回复。'));
-          if (options.stream && options.structured === false) {
+          let rawContent;
+          try { rawContent = readCompletion(raw, options.allowEmpty === true); }
+          catch (error) { return finish(error); }
+          if (rawContent && options.stream && options.structured === false) {
             try { options.onDelta?.(rawContent, rawContent); }
             catch (error) { return finish(error); }
           }
@@ -151,4 +159,4 @@ class EmbeddedModelProvider {
   }
 }
 
-module.exports = { EmbeddedModelProvider, MODEL, CONTEXT_WINDOW, formatPrompt };
+module.exports = { EmbeddedModelProvider, MODEL, CONTEXT_WINDOW, formatPrompt, readCompletion };
