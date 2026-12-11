@@ -54,6 +54,7 @@
   const shell = document.querySelector('.chat-app');
   shell.append(dialog);
   shell.addEventListener('click', event => {
+    if (event.target.closest('#workspace-sidebar-toggle')) return;
     if (dialog.open && !dialog.contains(event.target) && event.target.closest('button')) close();
   }, true);
   document.addEventListener('keydown', event => {

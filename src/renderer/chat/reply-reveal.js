@@ -1,7 +1,7 @@
 (() => {
   const segmenter = new Intl.Segmenter('zh', { granularity: 'grapheme' });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  window.createReplyReveal = bubble => {
+  window.createReplyReveal = (bubble, { image = false } = {}) => {
     let previous = '';
     let started = false;
     return text => {
@@ -20,7 +20,15 @@
       }
       // Burst output catches up immediately; only its trailing phrase moves.
       const chars = [...segmenter.segment(suffix)].map(item => item.segment);
-      const tail = chars.splice(Math.max(0, chars.length - 12));
+      const tail = [];
+      if (image && chars.length > 12) {
+        // 视觉引擎也可能成段输出，以有限数量的连续字组完成同一轮渐显。
+        const groupSize = Math.ceil(chars.length / 12);
+        for (let i = 0; i < chars.length; i += groupSize) tail.push(chars.slice(i, i + groupSize).join(''));
+        chars.length = 0;
+      } else {
+        tail.push(...chars.splice(Math.max(0, chars.length - 12)));
+      }
       if (chars.length) bubble.append(chars.join(''));
       const batch = document.createElement('span');
       tail.forEach((char, i) => {

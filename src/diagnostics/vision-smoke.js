@@ -36,6 +36,23 @@ async function verifyVision(contents, directory) {
       const until = Date.now()+180000;
       while (!condition()) { if (Date.now()>until) throw new Error('Vision UI timed out: '+notice.textContent); await new Promise(r=>setTimeout(r,80)); }
     };
+    maiPages.open('focus');
+    const frame = () => document.querySelector('#companion-page iframe')?.contentDocument;
+    await wait(()=>frame()?.querySelector('#focus-panel:not(.is-hidden) #study-desk'));
+    const desk = frame().getElementById('study-desk');
+    await api.startTimer({minutes:1, label:'专注测试', mode:'study'});
+    await wait(()=>desk.classList.contains('focus-running'));
+    const clock = desk.querySelector('.desk-clock');
+    const animationName = () => frame().defaultView.getComputedStyle(clock, '::after').animationName;
+    const motion = frame().body.dataset.maiMotion;
+    if (motion === 'full' && !frame().defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches && animationName() !== 'desk-clock-tick') throw new Error('Clock did not start');
+    frame().body.dataset.maiMotion = 'reduced';
+    if (animationName() !== 'none') throw new Error('Clock ignored reduced motion');
+    frame().body.dataset.maiMotion = motion;
+    await api.cancelTimer();
+    await wait(()=>!desk.classList.contains('focus-running'));
+    if (animationName() !== 'none') throw new Error('Clock did not stop');
+    maiPages.close();
     await beginNewChat();
     const pick = async () => { attachFileButton.click(); await wait(()=>!!pendingAttachment); };
     await pick();
@@ -57,6 +74,7 @@ async function verifyVision(contents, directory) {
     messageInput.value='只回答图片中的四位数字。';
     sendButton.click();
     await wait(()=>chatTurnCoordinator.getState().busy);
+    if (!document.querySelector('.message--pending .bubble')?.textContent.includes('麻衣正在看图')) throw new Error('Missing image-specific waiting state');
     await wait(()=>!chatTurnCoordinator.getState().busy);
     await pick();
     messageInput.value='只回答图片中的四位数字。';

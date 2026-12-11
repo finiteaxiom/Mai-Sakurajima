@@ -1798,13 +1798,18 @@ function showWelcomeMessage() {
   messagesElement.appendChild(welcome);
 }
 
-function addPendingMessage() {
+function addPendingMessage(readingImage = false) {
   const article = document.createElement('article');
   article.className = 'message message--assistant message--pending';
   article.setAttribute('role', 'status');
-  article.setAttribute('aria-label', '正在等待回复，可点击停止');
+  article.setAttribute('aria-label', readingImage ? '麻衣正在看图，可点击停止' : '正在等待回复，可点击停止');
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
+  if (readingImage) {
+    const label = document.createElement('span');
+    label.textContent = '麻衣正在看图';
+    bubble.appendChild(label);
+  }
   for (let index = 0; index < 3; index += 1) {
     const dot = document.createElement('span');
     dot.className = 'typing-dot';
@@ -1882,7 +1887,7 @@ async function sendMessage(options = {}) {
   const optimisticUserMessage = { role: 'user', content };
   const optimisticUserElement = addMessage('user', content, { createdAt: new Date().toISOString() });
   turnConversation.push(optimisticUserMessage);
-  const pending = addPendingMessage();
+  const pending = addPendingMessage(attachment?.kind === 'image');
   const turn = chatTurnCoordinator.beginTurn({
     sessionId: requestSessionId,
     removeOptimistic: () => {
@@ -1905,7 +1910,7 @@ async function sendMessage(options = {}) {
   let frame = 0;
   let visibleText = '';
   const bubble = pending.querySelector('.bubble');
-  const reveal = window.createReplyReveal(bubble);
+  const reveal = window.createReplyReveal(bubble, { image: attachment?.kind === 'image' });
   function paintStream() {
     frame = 0;
     if (!turn.isCurrent() || !pending.isConnected || !pending.classList.contains('message--pending')) return;

@@ -106,6 +106,9 @@ function selectTab(tab) {
     else item.removeAttribute('aria-current');
   });
   qa('.panel').forEach((item) => item.classList.toggle('is-hidden', item.id !== `${selected}-panel`));
+  if (['today', 'calendar', 'focus', 'promises'].includes(selected)) {
+    q(`#${selected}-panel`).prepend(q('#study-desk'));
+  }
   if (selected === 'knowledge') api.refreshKnowledge().catch(() => {});
 }
 
@@ -138,6 +141,7 @@ function renderCalendar() {
 }
 
 function renderFocus() {
+  q('#study-desk').classList.toggle('focus-running', assistant.currentFocus?.status === 'active');
   const today = assistant.today?.focus || { minutes: 0, studyMinutes: 0, sessions: [] };
   q('#focus-summary').textContent = `今天完成 ${today.sessions.length} 次专注，共 ${today.minutes} 分钟；学习与阅读 ${today.studyMinutes} 分钟。`;
   q('#today-focus').textContent = `专注 ${today.minutes} 分钟`;

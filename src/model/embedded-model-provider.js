@@ -39,11 +39,12 @@ function visionPrompt(messages) {
     labels[role] + '：' + String(content).replaceAll('<|', '＜|').replaceAll('<__media__>', '＜图片＞').replaceAll('<image>', '＜图片＞').replaceAll('\0', '')).join('\n\n');
 }
 
-function readVisionReply(raw) {
+function readVisionReply(raw, partial = false) {
   const text = raw.trim();
   const end = text.lastIndexOf('</think>');
-  const visible = (end >= 0 ? text.slice(end + 8) : text.startsWith('<think>') ? '' : text).trim();
-  if (!visible) throw failure('embedded_empty', '内置模型返回了空回复。');
+  // mtmd 的推理前缀有时没有开始标记。只在收到结束边界后增量显示正文。
+  const visible = (end >= 0 ? text.slice(end + 8) : partial || text.startsWith('<think>') ? '' : text).trim();
+  if (!visible && !partial) throw failure('embedded_empty', '内置模型返回了空回复。');
   return visible;
 }
 
@@ -171,9 +172,9 @@ class EmbeddedModelProvider {
           if (finished || stopped) return;
           raw += chunk;
           if (raw.length > 256 * 1024) { stop(failure('embedded_output_limit', '内置模型输出超过限制。')); return; }
-          if (options.stream && options.onDelta && options.structured !== false) {
-            const next = extractStreamingReply(raw, true).text;
-            if (next.length > visible.length) {
+          if (options.stream && options.onDelta && (vision || options.structured !== false)) {
+            const next = vision ? readVisionReply(raw, true) : extractStreamingReply(raw, true).text;
+            if (next.startsWith(visible) && next.length > visible.length) {
               try { options.onDelta(next.slice(visible.length), next); visible = next; }
               catch (error) { stop(error); }
             }
@@ -185,8 +186,8 @@ class EmbeddedModelProvider {
           let rawContent;
           try { rawContent = vision ? readVisionReply(raw) : readCompletion(raw, options.allowEmpty === true); }
           catch (error) { return finish(error); }
-          if (rawContent && options.stream && options.structured === false) {
-            try { options.onDelta?.(rawContent, rawContent); }
+          if (rawContent && options.stream && options.structured === false && rawContent !== visible) {
+            try { options.onDelta?.(rawContent.slice(visible.length), rawContent); }
             catch (error) { return finish(error); }
           }
           finish(null, { rawContent, message: { role: 'assistant', content: rawContent }, model: MODEL, finishReason: 'stop' });
@@ -196,4 +197,4 @@ class EmbeddedModelProvider {
   }
 }
 
-module.exports = { EmbeddedModelProvider, MODEL, CONTEXT_WINDOW, formatPrompt, readCompletion };
+module.exports = { EmbeddedModelProvider, MODEL, CONTEXT_WINDOW, formatPrompt, readCompletion, readVisionReply };

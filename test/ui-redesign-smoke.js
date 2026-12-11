@@ -64,6 +64,8 @@ if (!process.versions.electron) {
     await delay(500);
     fs.writeFileSync(path.join(output,'companion-library.png'), (await window.webContents.capturePage()).toPNG());
     assert.equal(BrowserWindow.getAllWindows().length, 1);
+    await run(`workspaceSidebarToggle.click();workspaceSidebarToggle.click()`);
+    assert.equal(await run(`document.getElementById('companion-page').open`), true);
     assert.equal(await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-panel').classList.contains('is-hidden')`), false);
     await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-search').value='笔记';document.getElementById('back-from-page').click();knowledgeButton.click()`);
     assert.equal(await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-search').value`), '笔记');

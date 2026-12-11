@@ -42,6 +42,26 @@
 }
 @keyframes mai-curtain { to { transform: skewX(-.8deg); } }
 .scene-journal::after { inset: 0 60% 0 0; }
+.study-desk {
+  position: relative; overflow: hidden; height: clamp(86px, 16vh, 148px);
+  margin-bottom: 18px; border-radius: 10px;
+  background: #b09c91 url("media/scene-desk.webp") center / cover no-repeat;
+}
+.desk-clock {
+  position: absolute; bottom: 12%; right: 15%; width: 34px; aspect-ratio: 1;
+  border: 3px solid #62525a; border-radius: 50%; background: #efe3cb;
+  box-shadow: 0 2px 2px #483e3955;
+}
+.desk-clock::before, .desk-clock::after {
+  content: ""; position: absolute; left: calc(50% - 1px); bottom: 50%;
+  width: 2px; height: 36%; background: #644d57; transform-origin: bottom;
+}
+.desk-clock::before { height: 23%; transform: rotate(-62deg); }
+@keyframes desk-clock-tick { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-mai-motion="full"] .focus-running .desk-clock::after { animation: desk-clock-tick 60s steps(60) infinite; }
+  .page-in-background .focus-running .desk-clock::after { animation-play-state: paused; }
+}
 .ui-chat .chat-app > #moments-overlay:not(.overlay--hidden) {
   grid-area: conversation; position: relative; inset: auto; z-index: 2;
   display: block; min-height: 0; overflow: auto; padding: 0;

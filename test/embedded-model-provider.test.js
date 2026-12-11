@@ -3,7 +3,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { EmbeddedModelProvider, formatPrompt, readCompletion } = require('../src/model/embedded-model-provider');
+const { EmbeddedModelProvider, formatPrompt, readCompletion, readVisionReply } = require('../src/model/embedded-model-provider');
+
+test('vision stream waits for the reasoning boundary and accepts plain answers at EOF', () => {
+  assert.equal(readVisionReply('推理片段</thi', true), '');
+  assert.equal(readVisionReply('<think>推理片段</think>\n书桌', true), '书桌');
+  assert.equal(readVisionReply('书桌上有一本书', true), '');
+  assert.equal(readVisionReply('书桌上有一本书'), '书桌上有一本书');
+  assert.throws(() => readVisionReply('<think>未结束'), { code: 'embedded_empty' });
+});
 
 test('embedded prompt quotes role delimiters and accepts only text conversation roles', () => {
   const text = formatPrompt([{ role: 'tool', content: 'secret tool result' },
