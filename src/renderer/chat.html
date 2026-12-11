@@ -891,6 +891,17 @@
     <script src="../chat/structured-reply.js"></script>
     <script src="chat/reply-reveal.js"></script>
     <script src="chat/companion-pages.js"></script>
+    <dialog id="image-region" aria-labelledby="image-region-title">
+      <h2 id="image-region-title">选区放大</h2>
+      <p>拖动框选想看的内容，也可以输入原图像素坐标。本轮只发送选区。</p>
+      <canvas aria-label="图片框选预览"></canvas>
+      <div class="region-coordinates">
+        <label>左边距<input type="number" min="0"></label><label>上边距<input type="number" min="0"></label>
+        <label>宽度<input type="number" min="1"></label><label>高度<input type="number" min="1"></label>
+      </div>
+      <div class="region-actions"><button type="button" data-cancel>取消</button><button type="button" data-apply>使用选区</button></div>
+    </dialog>
+    <script src="chat/image-region.js"></script>
     <script src="chat/chat.js"></script>
     <script src="chat/diagnostics.js"></script>
     <script src="wardrobe/wardrobe-launcher.js"></script>

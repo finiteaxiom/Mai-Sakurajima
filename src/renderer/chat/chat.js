@@ -344,6 +344,7 @@ function errorText(error) {
 }
 
 function renderChatAttachment() {
+  if (!pendingAttachment) document.getElementById('image-region').close();
   attachmentChip.replaceChildren();
   attachFileButton.disabled = choosingAttachment || chatTurnCoordinator.getState().busy;
   if (!pendingAttachment) return;
@@ -357,10 +358,34 @@ function renderChatAttachment() {
   remove.addEventListener('click', removeChatAttachment);
   if (pendingAttachment.kind === 'image') {
     const preview = document.createElement('img');
-    preview.src = pendingAttachment.thumbnail;
+    preview.src = pendingAttachment.regionThumbnail || pendingAttachment.thumbnail;
     preview.width = preview.height = 40;
     preview.alt = '本轮图片预览';
-    attachmentChip.append(preview);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = pendingAttachment.region ? '调整选区' : '选区放大';
+    edit.addEventListener('click', async () => {
+      const current = pendingAttachment;
+      try {
+        const result = await window.chooseImageRegion(current);
+        if (result && current === pendingAttachment) {
+          Object.assign(current, result);
+          renderChatAttachment();
+        }
+      } catch { showNotice('无法打开图片预览，请重新选择图片。'); }
+    });
+    attachmentChip.append(preview, edit);
+    if (pendingAttachment.region) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.textContent = '恢复整图';
+      reset.onclick = () => {
+        delete pendingAttachment.region;
+        delete pendingAttachment.regionThumbnail;
+        renderChatAttachment();
+      };
+      attachmentChip.append(reset);
+    }
   }
   attachmentChip.append(name, remove);
 }
@@ -1923,7 +1948,8 @@ async function sendMessage(options = {}) {
     send: () => api.sendChat({
       sessionId: requestSessionId,
       messages: turnConversation,
-      attachmentId: attachment?.id || ''
+      attachmentId: attachment?.id || '',
+      imageRegion: attachment?.region
     }, text => {
       if (!turn.isCurrent() || !pending.isConnected) return;
       visibleText = text;

@@ -105,7 +105,10 @@ class ChatAttachmentGateway {
     this.pending = { sessionId, id, payload };
     this.expiryTimer = setTimeout(() => this.clear(), 30 * 60 * 1000);
     this.expiryTimer.unref();
-    if (payload.kind === 'image') return { id, name: payload.relativePath, kind: 'image', thumbnail: payload.thumbnail };
+    if (payload.kind === 'image') {
+      const { width, height, preview, thumbnail } = payload;
+      return { id, name: payload.relativePath, kind: 'image', width, height, preview, thumbnail };
+    }
     return { id, name: payload.relativePath, contentTruncated: payload.contentTruncated };
   }
 
@@ -114,11 +117,15 @@ class ChatAttachmentGateway {
     if (this.pending?.sessionId === sessionId && this.pending.id === id) this.clear();
   }
 
-  consume(sessionId, id) {
+  consume(sessionId, id, region) {
     this.assertActiveSession(sessionId);
     const attachment = this.pending;
     if (!attachment || attachment.sessionId !== sessionId || attachment.id !== id) throw new AttachmentError(EXPIRED);
     this.clear();
+    if (attachment.payload.kind === 'image') {
+      const { relativePath, kind, pixels } = attachment.payload;
+      return { operation: 'read', payload: { relativePath, kind, bytes: pixels(region) } };
+    }
     return { operation: 'read', payload: attachment.payload };
   }
 }

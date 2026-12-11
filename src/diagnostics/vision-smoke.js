@@ -77,6 +77,23 @@ async function verifyVision(contents, directory) {
     if (!document.querySelector('.message--pending .bubble')?.textContent.includes('麻衣正在看图')) throw new Error('Missing image-specific waiting state');
     await wait(()=>!chatTurnCoordinator.getState().busy);
     await pick();
+    const regionDialog = document.getElementById('image-region');
+    const editRegion = async () => {
+      attachmentChip.querySelector('button').click();
+      await wait(()=>regionDialog.open && !regionDialog.querySelector('[data-apply]').disabled);
+    };
+    await editRegion();
+    for (const [i, value] of [128, 40, 300, 135].entries()) {
+      const input = regionDialog.querySelectorAll('input')[i];
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    regionDialog.querySelector('[data-apply]').click();
+    await wait(()=>pendingAttachment.region?.width === 300);
+    await editRegion();
+    regionDialog.querySelector('[data-cancel]').click();
+    await wait(()=>!regionDialog.open);
+    if (pendingAttachment.region.x !== 128) throw new Error('Cancel lost image selection');
     messageInput.value='只回答图片中的四位数字。';
     sendButton.click();
     await wait(()=>!chatTurnCoordinator.getState().busy);
@@ -87,7 +104,7 @@ async function verifyVision(contents, directory) {
   assert.ok(!fs.readdirSync(directory).some(name => name.startsWith('mai-visual-turn-')));
   assert.equal(result.role, 'assistant', result.notice);
   assert.equal(result.count, 2);
-  assert.match(result.reply, /6385/);
+  assert.equal(result.reply.trim(), '6385');
   assert.doesNotMatch(result.reply, /<think>|<\|im_/);
   assert.equal(networkAttempts, 0);
   return { ok: true, networkAttempts, visualAnswer: result.reply, cancelledTurnExcluded: true };

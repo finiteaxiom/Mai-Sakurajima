@@ -17,6 +17,18 @@
 [data-mai-motion="off"] .companion-scene::after, [data-mai-motion="reduced"] .companion-scene::after { animation: none; opacity: 0; }
 
 .reply-reveal > span { position: relative; }
+#image-region {
+  width: min(680px, 90vw); max-height: 88vh; box-sizing: border-box; padding: 20px;
+  color: var(--mai-text-primary); background: var(--mai-main-surface);
+  border: 1px solid var(--mai-border); border-radius: 12px;
+}
+#image-region::backdrop { background: rgb(20 18 28 / 52%); }
+#image-region h2 { margin: 0; font-size: 1.2rem; }
+#image-region p { color: var(--mai-text-secondary); }
+#image-region canvas { display: block; max-width: 100%; max-height: 46vh; margin: auto; cursor: crosshair; touch-action: none; }
+.region-coordinates { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin: 16px 0; }
+.region-coordinates input { width: 100%; box-sizing: border-box; }
+.region-actions { display: flex; gap: 8px; justify-content: flex-end; }
 #companion-page {
   margin: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   border: none; color: var(--mai-text-primary); background: var(--mai-main-surface);

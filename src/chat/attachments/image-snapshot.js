@@ -22,12 +22,24 @@ function prepareImage(buffer, name) {
   if (!width || !height || width * height > 16000000 || Math.max(width, height) > 12000) {
     throw new Error('请选择有效的 PNG 或 JPEG 图片，最多 1600 万像素，最长边 12000 像素。');
   }
-  let image = require('electron').nativeImage.createFromBuffer(buffer);
+  const { nativeImage } = require('electron');
+  const image = nativeImage.createFromBuffer(buffer);
   if (image.isEmpty()) throw new Error('无法解码图片，请重新选择 PNG 或 JPEG 文件。');
   const size = image.getSize();
   const edge = size.width >= size.height ? 'width' : 'height';
-  if (size[edge] > 1600) image = image.resize({ [edge]: 1600 });
-  return { bytes: image.toPNG(), thumbnail: image.resize({ [edge]: Math.min(80, size[edge]) }).toDataURL() };
+  const preview = size[edge] > 1600 ? image.resize({ [edge]: 1600 }) : image;
+  return {
+    ...size, preview: preview.toDataURL(), thumbnail: preview.resize({ [edge]: Math.min(80, size[edge]) }).toDataURL(),
+    pixels(region) {
+      if (region == null) return preview.toPNG();
+      const { x, y, width, height } = region;
+      if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width < 1 || height < 1
+          || x + width > size.width || y + height > size.height) throw new Error('图片选区无效，请重新框选。');
+      const crop = image.crop({ x, y, width, height });
+      const scale = Math.min(3, 1600 / Math.max(width, height));
+      return crop.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'best' }).toPNG();
+    }
+  };
 }
 
 module.exports = { prepareImage };

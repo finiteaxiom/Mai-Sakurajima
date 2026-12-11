@@ -28,7 +28,7 @@ function registerChatIpc({
       request.assertCurrent();
       const attachmentId = !Array.isArray(input) && input?.attachmentId;
       if (attachmentId && !isChatAttachmentSender(event)) throw new AttachmentError('请在当前聊天中发送附件。');
-      const workspaceContext = attachmentId ? chatAttachmentGateway.consume(sessionId, attachmentId) : null;
+      const workspaceContext = attachmentId ? chatAttachmentGateway.consume(sessionId, attachmentId, input.imageRegion) : null;
       return await getChatService().send({
         messages: cleanMessages,
         sessionId,
