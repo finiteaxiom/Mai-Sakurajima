@@ -212,6 +212,7 @@
   align-self: center; flex: 0 0 36px; height: 36px; padding: 0;
   border: 0; border-radius: 8px; background: transparent; color: var(--mai-text-secondary); font-size: 21px;
 }
+.ui-chat .chat-attachment img { object-fit: contain; border-radius: 5px; vertical-align: middle; }
 .ui-chat #attach-file:hover { background: var(--mai-surface-active); color: var(--mai-text-primary); }
 .ui-chat .message--grouped:not(:focus-visible):not(:hover) .message-time { position: absolute; clip-path: inset(50%); }
 .ui-chat .message--grouped { position: relative; }

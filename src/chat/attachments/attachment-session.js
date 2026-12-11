@@ -4,14 +4,15 @@ const { ChatAttachmentGateway, AttachmentError } = require('./workspace-capabili
 
 function createAttachmentSession({ dialog, getChatWindow, getActiveSessionId }) {
   const gateway = new ChatAttachmentGateway({
+    prepareImage: require('./image-snapshot').prepareImage,
     assertActiveSession(sessionId) {
       if (!sessionId || sessionId !== getActiveSessionId()) throw new AttachmentError('当前聊天已切换，请重新选择附件。');
     },
     async selectFile() {
       const selected = await dialog.showOpenDialog(getChatWindow(), {
         properties: ['openFile', 'dontAddToRecent'],
-        title: '添加文本附件',
-        filters: [{ name: '文本文件', extensions: ['txt', 'md'] }]
+        title: '添加图片或文本附件',
+        filters: [{ name: '图片与文本', extensions: ['png', 'jpg', 'jpeg', 'txt', 'md'] }]
       });
       return selected.canceled ? '' : selected.filePaths[0];
     }

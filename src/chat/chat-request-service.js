@@ -156,7 +156,9 @@ class ChatRequestService {
       || dependencies.modelGateway.requestConfiguration?.() || {};
     requestOptions = { ...requestOptions, modelConfiguration };
     const maxTokens = Number.isFinite(requestOptions.maxTokens) ? requestOptions.maxTokens : 700;
-    const structured = requestOptions.structured !== false;
+    const attachment = requestOptions.workspaceContext?.payload;
+    const image = attachment?.kind === 'image' ? attachment.bytes : null;
+    const structured = !image && requestOptions.structured !== false;
     // A plain retry can still contain the structured envelope; validate it before display.
     const onDelta = !(requestOptions.fallbackAttempt === true && !structured)
       && typeof requestOptions.onDelta === 'function' ? requestOptions.onDelta : null;
@@ -266,6 +268,7 @@ class ChatRequestService {
     dependencies.saveContextState();
     const modelRequest = {
       ...modelConfiguration,
+      ...(image ? { image } : {}),
       messages: [{ role: 'system', content: systemPrompt }, ...cleanMessages],
       maxTokens,
       structured,

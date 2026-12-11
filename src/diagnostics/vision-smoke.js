@@ -1,0 +1,78 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { dialog } = require('electron');
+
+async function verifyVision(contents, directory) {
+  let networkAttempts = 0;
+  globalThis.fetch = async () => { networkAttempts++; throw new Error('Offline test blocked fetch'); };
+  // The label occurs only in the pixels, never in the question or the file name.
+  const data = await contents.executeJavaScript(`(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640; canvas.height = 240;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0,0,640,240);
+    ctx.fillStyle = 'black'; ctx.font = 'bold 110px Arial'; ctx.fillText('6385',145,150);
+    return canvas.toDataURL('image/png').split(',')[1];
+  })()`);
+  const file = path.join(directory, 'card.png');
+  fs.writeFileSync(file, Buffer.from(data, 'base64'));
+  const jpeg = path.join(directory, 'preview.jpg');
+  fs.writeFileSync(jpeg, require('electron').nativeImage.createFromPath(file).toJPEG(90));
+  let selections = 0;
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [++selections === 1 ? jpeg : file] });
+  // Wait for the real inference process to receive a normalized snapshot before cancelling.
+  const cancelStartedInference = async () => {
+    const until = Date.now() + 90000;
+    while (!fs.readdirSync(directory).some(name => name.startsWith('mai-visual-turn-'))) {
+      if (Date.now() > until) throw new Error('Vision inference never started');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    await contents.executeJavaScript('cancelChatUiTurn()');
+  };
+  const verify = contents.executeJavaScript(`(async () => {
+    const wait = async condition => {
+      const until = Date.now()+180000;
+      while (!condition()) { if (Date.now()>until) throw new Error('Vision UI timed out: '+notice.textContent); await new Promise(r=>setTimeout(r,80)); }
+    };
+    await beginNewChat();
+    const pick = async () => { attachFileButton.click(); await wait(()=>!!pendingAttachment); };
+    await pick();
+    if (!attachmentChip.querySelector('img')) throw new Error('Missing image preview');
+    await removeChatAttachment();
+    await pick();
+    const expired = pendingAttachment.id;
+    const oldSession = activeChatSessionId();
+    const other = (await api.getChatState()).sessions.find(item => item.id !== oldSession);
+    applyChatState(await api.selectChatSession(other.id));
+    if (pendingAttachment) throw new Error('Attachment followed a session switch');
+    await api.selectChatSession(oldSession);
+    applyChatState(await api.getChatState());
+    try {
+      await api.sendChat({sessionId:oldSession,attachmentId:expired,messages:[{role:'user',content:'test'}]});
+      throw new Error('Expired token accepted');
+    } catch (error) { if (!String(error.message).includes('失效')) throw error; }
+    await pick();
+    messageInput.value='只回答图片中的四位数字。';
+    sendButton.click();
+    await wait(()=>chatTurnCoordinator.getState().busy);
+    await wait(()=>!chatTurnCoordinator.getState().busy);
+    await pick();
+    messageInput.value='只回答图片中的四位数字。';
+    sendButton.click();
+    await wait(()=>!chatTurnCoordinator.getState().busy);
+    const state=await api.getChatState();
+    return {reply:state.messages.at(-1)?.content, count:state.messages.length, role:state.messages.at(-1)?.role, notice:notice.textContent};
+  })()`);
+  const [result] = await Promise.all([verify, cancelStartedInference()]);
+  assert.ok(!fs.readdirSync(directory).some(name => name.startsWith('mai-visual-turn-')));
+  assert.equal(result.role, 'assistant', result.notice);
+  assert.equal(result.count, 2);
+  assert.match(result.reply, /6385/);
+  assert.doesNotMatch(result.reply, /<think>|<\|im_/);
+  assert.equal(networkAttempts, 0);
+  return { ok: true, networkAttempts, visualAnswer: result.reply, cancelledTurnExcluded: true };
+}
+
+module.exports = { verifyVision };

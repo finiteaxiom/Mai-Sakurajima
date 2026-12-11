@@ -14,7 +14,7 @@ function launch(index) {
   const report = path.join(root, 'report-' + index + '.json');
   const result = spawnSync(executable, [...args, '--user-data-dir=' + root, '--disable-gpu'], {
     cwd: root, windowsHide: true, timeout: 360000, encoding: 'utf8',
-    env: { ...env, MAI_EXPECTED_USER_DATA_DIR: root, MAI_UI_SMOKE_OUTPUT: report }
+    env: { ...env, TMP: root, TEMP: root, MAI_VISION_SMOKE: index === 3 ? '1' : '', MAI_EXPECTED_USER_DATA_DIR: root, MAI_UI_SMOKE_OUTPUT: report }
   });
   if (result.error) throw result.error;
   const raw = fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '';
@@ -39,5 +39,6 @@ try {
   assert.equal(saved.deepseek.apiKeyEncrypted, legacy.deepseek.apiKeyEncrypted);
   for (const { question, reply, captures } of [first, next]) console.log(JSON.stringify({ question, reply, captures }));
   assert.ok(next.previous.includes(first.reply), 'First reply should still be readable after restart');
+  console.log(JSON.stringify(launch(3)));
 } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 console.log('Passed first-run offline Chat, model settings, local generation and restart persistence.');

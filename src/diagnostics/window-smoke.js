@@ -46,6 +46,13 @@ async function runUiSmoke(outputPath, { openChat, getChatWindow, smokeDiagnostic
       wait();
     })`);
 
+    if (process.env.MAI_VISION_SMOKE === '1') {
+      const result = await require('./vision-smoke').verifyVision(contents, app.getPath('userData'));
+      writeSmokeReport(outputPath, result);
+      app.exit(0);
+      return;
+    }
+
     if (process.env.MAI_EMBEDDED_SMOKE === '1') {
       let networkAttempts = 0;
       globalThis.fetch = async () => { networkAttempts++; throw new Error('Offline smoke blocked fetch'); };

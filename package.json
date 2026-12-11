@@ -30,7 +30,7 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": ".mai-embedded", "to": "mai-embedded", "filter": ["ggml.dll", "ggml-base.dll", "ggml-cpu-*.dll", "ggml-vulkan.dll", "libomp.dll", "llama.dll", "llama-common.dll", "llama-completion.exe", "llama-completion-impl.dll", "mtmd.dll", "LICENSE*"] }
+      { "from": ".mai-embedded", "to": "mai-embedded", "filter": ["ggml.dll", "ggml-base.dll", "ggml-cpu-*.dll", "ggml-vulkan.dll", "libomp.dll", "llama.dll", "llama-common.dll", "llama-completion.exe", "llama-completion-impl.dll", "mtmd.dll","llama-mtmd-cli.exe", "LICENSE*"] }
     ],
     "directories": {
       "output": "dist"

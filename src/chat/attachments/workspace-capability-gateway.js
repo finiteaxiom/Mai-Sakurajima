@@ -24,7 +24,7 @@ function requireSafePath(selected) {
     throw new AttachmentError('请选择普通本地文件。');
   }
   const name = path.basename(selected);
-  if (!/\.(txt|md)$/i.test(name)) throw new AttachmentError('请选择 .txt 或 .md 文本文件。');
+  if (!/\.(txt|md|png|jpe?g)$/i.test(name)) throw new AttachmentError('请选择 TXT、Markdown、PNG 或 JPEG 文件。');
   if (parts.some(part => /^\.env(?:[._-]|$)|^\.(?:ssh|aws|gnupg)$|(?:^|[._ -])(?:secrets?|credentials?|tokens?|passwords?|passwd|api[._ -]?key|private[._ -]?key|keys?|id_rsa|id_ed25519)(?:[._ -]|$)|(?:密钥|密码|凭据|令牌)/i.test(part))) {
     throw new AttachmentError('为保护隐私，无法添加密钥、凭据或令牌文件。');
   }
@@ -35,12 +35,14 @@ function sameFile(a, b) {
   return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 }
 
-async function readAttachment(selected) {
+async function readAttachment(selected, prepareImage) {
   const name = requireSafePath(selected);
   const canonical = await fs.promises.realpath(selected);
   const before = await fs.promises.lstat(selected, { bigint: true });
   if (path.relative(canonical, selected) || !before.isFile() || before.nlink !== 1n) throw new AttachmentError('附件必须是普通本地文件，不能使用链接。');
-  if (before.size > MAX_BYTES) throw new AttachmentError('请选择不超过 128 KiB 的文本文件。');
+  const image = /\.(png|jpe?g)$/i.test(name);
+  if (image && before.size > 8 * 1024 * 1024) throw new AttachmentError('请选择不超过 8 MiB 的图片。');
+  if (!image && before.size > MAX_BYTES) throw new AttachmentError('请选择不超过 128 KiB 的文本文件。');
   const handle = await fs.promises.open(selected, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
   try {
     if (!sameFile(before, await handle.stat({ bigint: true }))) throw new AttachmentError(EXPIRED);
@@ -54,6 +56,10 @@ async function readAttachment(selected) {
     if (length !== Number(before.size) || !sameFile(before, await handle.stat({ bigint: true }))
       || !sameFile(before, await fs.promises.lstat(selected, { bigint: true })) || path.relative(canonical, await fs.promises.realpath(selected))) {
       throw new AttachmentError(EXPIRED);
+    }
+    if (image) {
+      try { return { kind: 'image', relativePath: name, ...prepareImage(buffer.subarray(0, length), name) }; }
+      catch (error) { throw new AttachmentError(error.message); }
     }
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length)); }
@@ -70,7 +76,8 @@ async function readAttachment(selected) {
 }
 
 class ChatAttachmentGateway {
-  constructor({ selectFile, assertActiveSession }) {
+  constructor({ selectFile, assertActiveSession, prepareImage }) {
+    this.prepareImage = prepareImage;
     this.selectFile = selectFile;
     this.assertActiveSession = assertActiveSession;
     this.generation = 0;
@@ -90,7 +97,7 @@ class ChatAttachmentGateway {
     this.assertActiveSession(sessionId);
     if (generation !== this.generation) throw new AttachmentError(EXPIRED);
     if (!selected) return null;
-    const payload = await readAttachment(selected);
+    const payload = await readAttachment(selected, this.prepareImage);
     this.assertActiveSession(sessionId);
     if (generation !== this.generation) throw new AttachmentError(EXPIRED);
     this.clear();
@@ -98,6 +105,7 @@ class ChatAttachmentGateway {
     this.pending = { sessionId, id, payload };
     this.expiryTimer = setTimeout(() => this.clear(), 30 * 60 * 1000);
     this.expiryTimer.unref();
+    if (payload.kind === 'image') return { id, name: payload.relativePath, kind: 'image', thumbnail: payload.thumbnail };
     return { id, name: payload.relativePath, contentTruncated: payload.contentTruncated };
   }
 

@@ -355,6 +355,13 @@ function renderChatAttachment() {
   remove.textContent = '移除';
   remove.setAttribute('aria-label', '移除附件 ' + pendingAttachment.name);
   remove.addEventListener('click', removeChatAttachment);
+  if (pendingAttachment.kind === 'image') {
+    const preview = document.createElement('img');
+    preview.src = pendingAttachment.thumbnail;
+    preview.width = preview.height = 40;
+    preview.alt = '本轮图片预览';
+    attachmentChip.append(preview);
+  }
   attachmentChip.append(name, remove);
 }
 
@@ -1854,7 +1861,8 @@ async function cancelChatUiTurn() {
 
 // 附件正文只在 Main 中存在，发送时随本轮提交一次性标识。
 async function sendMessage(options = {}) {
-  const content = String(options.content ?? messageInput.value).trim();
+  const draft = String(options.content ?? messageInput.value).trim();
+  const content = draft || (pendingAttachment?.kind === 'image' ? '这张图里有什么？' : '');
   if (!content || chatTurnCoordinator.getState().busy) return;
   if (!chatConfig.configured) {
     showNotice('内置模型不可用。请重新安装完整版 Mai，你的草稿仍在这里。');
@@ -1946,7 +1954,8 @@ async function sendMessage(options = {}) {
     onError: (error, currentTurn) => {
       if (!currentTurn.isCurrent()) return;
       const emptyReply = errorText(error).includes('内置模型返回了空回复');
-      const reason = emptyReply ? '麻衣这次没有生成回复。' : '本次回复未完成。';
+      const visionUnavailable = errorText(error).includes('缺少本地识图组件');
+      const reason = visionUnavailable ? '缺少本地识图组件，请安装含视觉模型的完整版。' : emptyReply ? '麻衣这次没有生成回复。' : '本次回复未完成。';
       showChatFeedback(reason + (attachment ? '请重新选择文件后发送。' : emptyReply ? '可以编辑这条消息再试一次。' : '请稍后再次发送。'));
       // Keep the user's draft available. Retrying is an explicit edit/send, never an automatic request.
       if (!messageInput.value.trim()) messageInput.value = content;

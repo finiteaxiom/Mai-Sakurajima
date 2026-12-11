@@ -36,9 +36,10 @@ if (!$RuntimeArchive) {
 Verify $RuntimeArchive $runtimeHash
 $unpacked = Join-Path $cache $tag
 Expand-Archive -LiteralPath $RuntimeArchive -DestinationPath $unpacked -Force
-$files = 'llama-completion.exe','llama-completion-impl.dll','llama-common.dll','llama.dll','mtmd.dll','ggml.dll','ggml-base.dll','ggml-vulkan.dll','ggml-cpu-*.dll','libomp.dll','LICENSE-LLVM-OpenMP'
+$files = 'llama-completion.exe','llama-completion-impl.dll','llama-mtmd-cli.exe','llama-common.dll','llama.dll','mtmd.dll','ggml.dll','ggml-base.dll','ggml-vulkan.dll','ggml-cpu-*.dll','libomp.dll','LICENSE-LLVM-OpenMP'
 foreach ($file in $files) { Copy-Item (Join-Path $unpacked $file) $payload -Force }
 Copy-Item (Join-Path $PSScriptRoot 'llama-LICENSE.txt') (Join-Path $payload 'LICENSE-llama.cpp.txt') -Force
+Prepare-Blob 'mmproj.gguf' 'e56a899b1540860385465756dd308c84417410b94dbc1c380adffd20a921ca60'
 Prepare-Blob 'model.gguf' $modelHash
 Prepare-Blob 'LICENSE-Qwen.txt' $licenseHash
 if ($Build) {
@@ -47,7 +48,8 @@ if ($Build) {
     $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
     $installer = Get-Item -LiteralPath "dist/Mai-Sakurajima-Setup-$version-x64.exe"
     # The GGUF is stored uncompressed. Reject a split or incomplete build.
-    if ($installer.Length -le (Get-Item (Join-Path $payload 'model.gguf')).Length -or $installer.Length -ge 4GB) {
+    $weightsBytes = (Get-Item (Join-Path $payload 'model.gguf')).Length + (Get-Item (Join-Path $payload 'mmproj.gguf')).Length
+    if ($installer.Length -le $weightsBytes -or $installer.Length -ge 4GB) {
         throw 'The build did not produce a self-contained installer.'
     }
     $kit = (New-Item -Force -ItemType Directory "dist/Mai-$version-single-exe-x64").FullName

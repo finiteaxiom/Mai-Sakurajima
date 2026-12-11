@@ -50,6 +50,24 @@ test('unsafe, missing or canceled selections preserve the existing attachment', 
   assert.equal(gateway.consume('first', original.id).payload.content, '原文');
 });
 
+test('image input rejects corrupt, oversized and mismatched raster files before replacing a pending note', async t => {
+  const { gateway, file } = fixture(t);
+  gateway.prepareImage = require('../src/chat/attachments/image-snapshot').prepareImage;
+  file('keep.md', 'original');
+  const original = await gateway.select('first');
+  const huge = Buffer.alloc(24);
+  Buffer.from('89504e470d0a1a0a','hex').copy(huge);
+  huge.write('IHDR',12);
+  huge.writeUInt32BE(10000,16);
+  huge.writeUInt32BE(10000,20);
+  for (const [name, bytes] of [['fake.jpg', Buffer.from('not a photo')], ['huge.png', huge],
+    ['wrong.jpg', huge], ['oversize.png', Buffer.alloc(8 * 1024 * 1024 + 1)]]) {
+    file(name, bytes);
+    await assert.rejects(gateway.select('first'), /PNG|JPEG|8 MiB/);
+  }
+  assert.equal(gateway.consume('first', original.id).payload.content, 'original');
+});
+
 test('replacement and removal invalidate old tokens, including picker results after a switch back', async t => {
   const { gateway, file, state } = fixture(t);
   file('first.md', 'first');

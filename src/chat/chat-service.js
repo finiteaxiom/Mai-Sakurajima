@@ -44,7 +44,7 @@ class ChatService {
 
     const reply = await runChatRuntime({
       messages,
-      directReply: dependencies.directReply,
+      directReply: options.workspaceContext?.payload?.kind === 'image' ? null : dependencies.directReply,
       requestReply: dependencies.requestReply,
       requestOptions: {
         maxTokens: Number.isFinite(options.maxTokens)
