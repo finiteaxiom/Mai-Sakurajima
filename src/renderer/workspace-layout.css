@@ -1712,7 +1712,7 @@
 }
 .ui-chat .conversation-heading { min-height: 88px; flex: 0 0 auto; padding: 18px var(--mai-content-gutter); align-items: center; }
 .ui-chat .messages { min-height: 0; flex: 1 1 0; padding: 28px var(--mai-content-gutter) 24px; gap: 24px; overflow: hidden auto; scroll-behavior: auto; }
-.ui-chat .composer { flex: 0 0 auto; margin: 8px var(--mai-content-gutter) 0; }
+.ui-chat .composer { flex: 0 0 auto; margin: 8px var(--mai-content-gutter) clamp(12px, 2vh, 20px); }
 .ui-chat .privacy-note { flex: 0 0 auto; margin: 8px var(--mai-content-gutter) 12px; width: auto; text-align: center; }
 .ui-chat .notice { flex: 0 0 auto; margin-inline: var(--mai-content-gutter); }
 .ui-chat .workspace-topbar { min-height: 56px; }

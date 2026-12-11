@@ -17,6 +17,9 @@
     return { theme, glassIntensity, transparency, uiScale, chatDensity, motion };
   }
 
+  function syncVisibility() { document.body.classList.toggle('page-in-background', document.hidden); }
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
   let current;
   function applyAppearance(input) {
     const preference = normalize(input);

@@ -47,6 +47,17 @@ if (!process.versions.electron) {
     window.showInactive();
     await window.loadFile(path.join(__dirname, '../src/renderer/chat.html'));
     await delay(600);
+    const labelPoint = await run(`(() => {
+      const rect=document.querySelector('.sidebar-group-label').getBoundingClientRect();
+      return {x:Math.round(rect.left+rect.width/2),y:Math.round(rect.top+rect.height/2)};
+    })()`);
+    for (const clickCount of [1,2]) {
+      for (const type of ['mouseDown','mouseUp']) {
+        window.webContents.sendInputEvent({type,button:'left',clickCount,...labelPoint});
+      }
+    }
+    await delay(80);
+    assert.equal(await run('getSelection().toString()'), '');
     await run(`showWelcomeMessage()`);
     fs.writeFileSync(path.join(output,'companion-welcome.png'), (await window.webContents.capturePage()).toPNG());
     await run(`messageInput.value='这句话还没写完'; knowledgeButton.click()`);
@@ -59,6 +70,28 @@ if (!process.versions.electron) {
     await run(`document.getElementById('back-from-page').click()`);
     assert.equal(await run(`messageInput.value`), '这句话还没写完');
     await run(`messageInput.value=''`);
+    await run(`assistantButton.click()`);
+    await delay();
+    const cards = await run(`(() => {
+      const doc = document.querySelector('#companion-page iframe').contentDocument;
+      const tabs = [...doc.querySelectorAll('.tab')];
+      return { count: tabs.length, columns: new Set(tabs.map(tab => tab.offsetLeft)).size,
+        selectable: getComputedStyle(document.querySelector('summary')).userSelect,
+        cardSelect: doc.defaultView.getComputedStyle(tabs[0]).userSelect };
+    })()`);
+    assert.equal(cards.count, 7); assert.ok(cards.columns >= 2);
+    assert.equal(cards.selectable, 'none'); assert.equal(cards.cardSelect, 'none');
+    fs.writeFileSync(path.join(output,'companion-life-cards.png'), (await window.webContents.capturePage()).toPNG());
+    window.setContentSize(760, 640);
+    await run(`maiAppearance.apply({theme:'dark'});maiPages.open('today')`);
+    await delay();
+    assert.equal(await run(`(() => {
+      const frame=document.querySelector('#companion-page iframe'), doc=frame.contentDocument;
+      return doc.documentElement.scrollWidth <= frame.clientWidth+1 && doc.querySelector('.tab').offsetHeight>=44;
+    })()`), true);
+    fs.writeFileSync(path.join(output,'companion-life-cards-dark.png'), (await window.webContents.capturePage()).toPNG());
+    window.setContentSize(1180,820);
+    await run(`document.getElementById('back-from-page').click();maiAppearance.apply({theme:'light'})`);
     const brokenReply = '{"reply":"我在。","memories":["private-metadata"],"mind":';
     await run(`loadHistory([{role:'assistant',content:${JSON.stringify(brokenReply)}},{role:'user',content:${JSON.stringify(brokenReply)}}]);`);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('.bubble')).map(el => el.textContent)`), ['我在。', brokenReply]);
@@ -84,9 +117,9 @@ if (!process.versions.electron) {
         return {mode:${JSON.stringify(mode)},width:innerWidth,height:innerHeight,
           composerVisible:input.top>=0 && input.bottom<=innerHeight && input.width>250,
           noHorizontalOverflow:messages.scrollWidth<=messages.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth,
-          sidebarWidth:sidebar.width, inputTop:input.top, messageHeight:messages.clientHeight};
+          bottomGap:innerHeight-input.bottom, sidebarWidth:sidebar.width, inputTop:input.top, messageHeight:messages.clientHeight};
       })()`);
-      assert.ok(result.composerVisible, JSON.stringify(result)); assert.ok(result.noHorizontalOverflow, JSON.stringify(result));
+      assert.ok(result.bottomGap >= 12, JSON.stringify(result)); assert.ok(result.composerVisible, JSON.stringify(result)); assert.ok(result.noHorizontalOverflow, JSON.stringify(result));
       assert.ok(result.messageHeight > 180, JSON.stringify(result)); checks.push(result);
     }
     async function checkContrast(selectors) {
@@ -289,6 +322,7 @@ if (!process.versions.electron) {
         })()`),true,'weather action fits its label');
       }
       if (overlay === 'moments-overlay') {
+        assert.equal(await run(`Boolean(momentsButton.closest('[inert]'))`), false);
         await checkContrast(['.moment-author time','.moment-comment time','.moment-comment p']);
         assert.equal(await run("parseFloat(getComputedStyle(document.querySelector('.moment-comment time')).fontSize)>=11.5"),true);
 

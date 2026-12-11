@@ -11,8 +11,11 @@
       const incremental = text.startsWith(previous);
       const suffix = text.slice(previous.length);
       previous = text;
-      if (!incremental || reduced.matches || document.hidden || document.body.dataset.maiMotion !== 'full') {
-        bubble.textContent = text;
+      const selection = getSelection();
+      const reading = selection && !selection.isCollapsed;
+      if (!incremental || reduced.matches || document.hidden || reading || !bubble.checkVisibility({ visibilityProperty: true }) || document.body.dataset.maiMotion !== 'full') {
+        if (incremental) bubble.append(suffix);
+        else bubble.textContent = text;
         return;
       }
       // Burst output catches up immediately; only its trailing phrase moves.

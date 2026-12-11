@@ -57,10 +57,25 @@
 .ui-assistant.embedded-page .app-shell { display: block; width: min(100%, 820px); min-height: 100vh; margin-inline: auto; background: transparent; }
 .ui-assistant.embedded-page { background: var(--mai-main-surface); }
 .ui-assistant.embedded-page .hero, .ui-assistant.embedded-page.library-page .tabs { display: none; }
-.ui-assistant.embedded-page .tabs { position: static; display: flex; align-items: center; width: auto; height: auto; overflow-x: auto; padding: 8px 16px; border: 0; }
-.ui-assistant.embedded-page .tab { width: auto; flex: none; }
+.ui-assistant .tabs svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ui-assistant:not(.embedded-page) .tabs svg { display: none; }
+.ui-assistant.embedded-page .tabs {
+  position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  align-items: stretch; gap: 8px; width: auto; height: auto; padding: 14px clamp(16px,4vw,36px);
+  background: transparent; border: 0; overflow: visible;
+}
+.ui-assistant.embedded-page .tab {
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin: 0;
+  min-width: 0; width: 100%; min-height: 54px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--mai-border); background: var(--mai-surface); color: var(--mai-text-secondary);
+}
+.ui-assistant.embedded-page .tab:hover { background: var(--mai-surface-hover); }
+.ui-assistant.embedded-page .tab.is-active { background: var(--mai-surface-active); border-color: var(--mai-accent); color: var(--mai-text-primary); font-weight: 600; }
 .ui-assistant.embedded-page .panel { padding-inline: clamp(16px, 4vw, 36px); }
 .ui-assistant.embedded-page .notice:empty { display: none; }
 .ui-chat #companion-page::before { content: attr(data-title); align-self: center; grid-area: 1/1; justify-self: center; font-weight: 600; }
 #back-from-page { grid-area: 1/1; }
 #companion-page iframe:not([hidden]) { grid-area: 2/1; }
+
+.page-in-background .companion-scene::after,
+.chat-app:has(#companion-page[open], #moments-overlay:not(.overlay--hidden)) .scene-tea::after { animation-play-state: paused; }

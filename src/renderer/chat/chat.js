@@ -309,7 +309,6 @@ function activeChatSessionId() {
 
 function updateChatTurnControls(state) {
   if (!state || state.disposed) return;
-  messageInput.disabled = state.busy;
   attachFileButton.disabled = state.busy || choosingAttachment;
   sendButton.disabled = state.cancellationPending;
   sendButton.textContent = state.cancellationPending ? '取消中…' : state.activeTurnToken ? '停止' : '发送';
@@ -1079,6 +1078,7 @@ async function openMoments() {
   closeHistory();
   setMomentsStatus('');
   momentsOverlay.classList.remove('overlay--hidden');
+  closeMomentsButton.focus({ preventScroll: true });
   await refreshMoments();
 }
 
@@ -1435,12 +1435,10 @@ function renderCompanionContext() {
 }
 
 function renderCompanionWorkspace() {
-  messageInput.placeholder = '想和麻衣聊些什么？';
   const turnState = chatTurnCoordinator.getState();
   const chatTurnPending = Boolean(turnState.activeTurnToken);
   sendButton.textContent = turnState.cancellationPending ? '取消中…' : chatTurnPending ? '停止' : '发送';
   sendButton.setAttribute('aria-label', turnState.cancellationPending ? '正在取消当前回复' : chatTurnPending ? '停止当前回复' : '发送');
-  messageInput.disabled = turnState.busy;
   sendButton.disabled = turnState.cancellationPending;
   const activeSession = runtimeSessions.find((session) => session.id === activeChatSessionId());
   const title = activeSession?.title || '新对话';
@@ -1524,6 +1522,7 @@ function renderHistory() {
 
 // 用 Main 的完整快照重画会话；调用方通过协调器同步替换视图身份。
 const sessionScroll = new Map();
+const sessionDrafts = new Map();
 let displayedSession = '';
 function projectChatState(state) {
   const next = String(state?.activeSessionId || '');
@@ -1533,15 +1532,21 @@ function projectChatState(state) {
     sessionScroll.set(displayedSession, { anchor, preserve: true, top: messagesElement.scrollTop, follow: globalThis.window?.maiPresentation?.isFollowing() });
     if (sessionScroll.size > 64) sessionScroll.delete(sessionScroll.keys().next().value);
   }
+  if (!displayedSession || next !== displayedSession) messageInput.placeholder = '想和麻衣聊些什么？';
   const changed = displayedSession && next !== displayedSession;
-  displayedSession = next;
   closeConversationContextMenu();
   if (changed) {
+    if (messageInput.value) sessionDrafts.set(displayedSession, messageInput.value);
+    else sessionDrafts.delete(displayedSession);
+    messageInput.value = sessionDrafts.get(next) || '';
+    sessionDrafts.delete(next);
+    resizeInput();
     ++attachmentSelection;
     choosingAttachment = false;
     pendingAttachment = null;
     renderChatAttachment();
   }
+  displayedSession = next;
   runtimeSessions = Array.isArray(state?.sessions) ? state.sessions : [];
   loadHistory(Array.isArray(state?.messages) ? state.messages : [], { ...sessionScroll.get(next), targetId: state?.targetMessageId });
   if (changed) globalThis.window?.maiPresentation?.animateView(messagesElement);
@@ -1860,6 +1865,8 @@ async function sendMessage(options = {}) {
   const attachment = pendingAttachment;
 
   hideNotice();
+  messageInput.placeholder = '';
+  messageInput.focus({ preventScroll: true });
   messageInput.value = '';
   resizeInput();
   const requestSessionId = activeChatSessionId();
@@ -1938,11 +1945,12 @@ async function sendMessage(options = {}) {
     },
     onError: (error, currentTurn) => {
       if (!currentTurn.isCurrent()) return;
-      showChatFeedback(attachment ? '本次附件消息未完成。请重新选择文件后发送。' : '本次回复未完成。请稍后再次发送。');
+      const emptyReply = errorText(error).includes('内置模型返回了空回复');
+      const reason = emptyReply ? '麻衣这次没有生成回复。' : '本次回复未完成。';
+      showChatFeedback(reason + (attachment ? '请重新选择文件后发送。' : emptyReply ? '可以编辑这条消息再试一次。' : '请稍后再次发送。'));
       // Keep the user's draft available. Retrying is an explicit edit/send, never an automatic request.
       if (!messageInput.value.trim()) messageInput.value = content;
       resizeInput();
-      messageInput.focus();
     }
   });
 }
@@ -3113,8 +3121,7 @@ messageInput.addEventListener('input', resizeInput);
 messageInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
-  if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
-  else sendMessage();
+  if (!chatTurnCoordinator.getState().busy) sendMessage();
 });
 document.getElementById('close-companion-inspector').addEventListener('click', () => setCompanionInspectorOpen(false));
 companionInspectorToggle.addEventListener('click', () => setCompanionInspectorOpen(!companionInspectorOpen));

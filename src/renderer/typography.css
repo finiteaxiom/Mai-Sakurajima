@@ -62,3 +62,8 @@ body :is(button, input, textarea, select, option) { font-family: var(--mai-font-
 }
 .ui-chat .overlay .continuity-badge--warning { color: var(--mai-danger); background: var(--mai-surface); }
 .ui-chat .overlay .moments-auto-status { color: var(--mai-text-secondary); background: transparent; }
+
+/* 操作标签可以连续点击；正文、诊断输出和编辑字段仍支持文本选择。 */
+:where(button, summary, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], label:has(input:is([type="checkbox"], [type="radio"]))) {
+  user-select: none;
+}

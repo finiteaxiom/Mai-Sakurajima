@@ -23,7 +23,7 @@
   const pairs = [
     ['settings-overlay', 'close-settings'], ['memory-overlay', 'close-memory'],
     ['shared-life-overlay', 'close-shared-life'], ['life-overlay', 'close-life'],
-    ['moments-overlay', 'close-moments'], ['avatar-picker-overlay', 'close-avatar-picker'],
+    ['avatar-picker-overlay', 'close-avatar-picker'],
     ['input-dialog-overlay', 'input-dialog-close'],
     ['history-sidebar', 'close-history'], ['companion-context', 'close-companion-inspector']
   ].map(([id, close]) => ({ element: document.getElementById(id), close: document.getElementById(close) }));
