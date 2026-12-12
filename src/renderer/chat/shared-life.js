@@ -539,9 +539,14 @@ async function addManualHabit() {
   }
 }
 
+const albumQuery = document.getElementById('album-query');
+const importantOnly = document.getElementById('important-only');
+albumQuery.addEventListener('input', renderAlbum);
+importantOnly.addEventListener('change', renderAlbum);
+
 function renderSharedLife() {
   const world = lifeHubState?.world || sharedLifeState?.world || {};
-  const episodes = Array.isArray(sharedLifeState?.episodes) ? sharedLifeState.episodes : [];
+  renderAlbum();
   const topics = Array.isArray(sharedLifeState?.topics) ? sharedLifeState.topics : [];
   const timeline = Array.isArray(lifeHubState?.timeline) ? lifeHubState.timeline : [];
   const people = Array.isArray(lifeHubState?.people) ? lifeHubState.people : [];
@@ -553,61 +558,10 @@ function renderSharedLife() {
   const nextTime = world.nextAt ? sharedLifeDate(world.nextAt).split(' ').at(-1) : '';
   worldNext.textContent = world.nextLabel ? `${nextTime ? `${nextTime} · ` : ''}${world.nextLabel}` : '暂时没有安排';
   sharedLifeSummary.textContent = `${timeline.length} 条时间线 · ${continuitySummary.activeProjects || 0} 个项目 · ${continuityState.habits?.filter((item) => item.active).length || 0} 个习惯 · ${continuitySummary.reviewItems || 0} 条待核验记忆。`;
-  episodesEmpty.classList.toggle('memory-empty--hidden', episodes.length > 0);
   topicsEmpty.classList.toggle('memory-empty--hidden', topics.length > 0);
-  episodesList.innerHTML = '';
   topicsList.innerHTML = '';
   renderLifeHubCollections();
   renderContinuityCollections();
-
-  for (const episode of episodes) {
-    const article = document.createElement('article');
-    article.className = `episode-item${episode.pinned ? ' episode-item--pinned' : ''}`;
-    const marker = document.createElement('span');
-    marker.className = `episode-item__marker episode-item__marker--${episode.emotion || 'neutral'}`;
-    const content = document.createElement('div');
-    content.className = 'episode-item__content';
-    const title = document.createElement('strong');
-    title.textContent = episode.title;
-    const summary = document.createElement('p');
-    summary.textContent = episode.summary;
-    const meta = document.createElement('small');
-    meta.textContent = `${sharedLifeDate(episode.sourceCreatedAt || episode.createdAt)} · ${EPISODE_CATEGORY_LABELS[episode.category] || '共同回忆'} · 重要度 ${episode.importance || 1}/5`;
-    if (episode.evidence) article.title = `你的原话：${episode.evidence}`;
-    content.append(title, summary, meta);
-    const actions = document.createElement('div');
-    actions.className = 'episode-item__actions';
-    if (episode.sourceMessageId || episode.evidence) {
-      actions.append(miniAction('查看原话', '回到记录这段回忆的历史消息', () => locateOriginalSource({
-        sessionId: episode.sourceSessionId,
-        messageId: episode.sourceMessageId,
-        evidence: episode.evidence
-      })));
-    }
-    actions.append(
-      miniAction(episode.pinned ? '★' : '☆', episode.pinned ? '取消置顶' : '设为重要回忆', async () => {
-        sharedLifeState = await api.updateEpisode(episode.id, { pinned: !episode.pinned });
-        renderSharedLife();
-      }),
-      miniAction('修正', '修正这段共同回忆的描述', async () => {
-        const values = await openInputDialog({
-          title: '修正共同回忆',
-          description: '修改后的描述会替换当前记录。',
-          fields: [{ name: 'summary', label: '回忆描述', value: episode.summary, type: 'textarea', maxLength: 1200 }]
-        });
-        if (!values || values.summary === episode.summary) return;
-        sharedLifeState = await api.updateEpisode(episode.id, { summary: values.summary });
-        renderSharedLife();
-      }),
-      miniAction('删除', '删除这段共同回忆', async () => {
-        if (!window.confirm(`确定删除“${episode.title}”吗？`)) return;
-        sharedLifeState = await api.deleteEpisode(episode.id);
-        renderSharedLife();
-      }, true)
-    );
-    article.append(marker, content, actions);
-    episodesList.appendChild(article);
-  }
 
   for (const topic of topics) {
     const article = document.createElement('article');
@@ -730,4 +684,80 @@ async function addManualPerson() {
   } finally {
     addPersonButton.disabled = false;
   }
+}
+
+function renderAlbum() {
+  const query = albumQuery.value.trim().toLowerCase();
+  const dateOf = entry => Date.parse(entry.sourceCreatedAt || entry.createdAt) || 0;
+  const episodes = (sharedLifeState?.episodes || []).filter(entry =>
+    (!importantOnly.checked || entry.pinned) &&
+    [entry.title, entry.summary, entry.evidence].some(text => String(text || '').toLowerCase().includes(query))
+  ).sort((a, b) => dateOf(b) - dateOf(a));
+  episodesList.replaceChildren();
+  episodesEmpty.classList.toggle('memory-empty--hidden', episodes.length > 0);
+  episodesEmpty.textContent = query || importantOnly.checked ? '没有符合条件的回忆。' : '还没有共同回忆。值得纪念的经历会按时间写进这里。';
+  let lastMonth;
+  for (const episode of episodes) {
+    const stamp = dateOf(episode);
+    const month = stamp ? new Date(stamp).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' }) : '时间未知';
+    if (month !== lastMonth) {
+      const heading = document.createElement('h3');
+      heading.textContent = month;
+      episodesList.append(heading);
+      lastMonth = month;
+    }
+    const article = document.createElement('article');
+    article.className = `episode-item${episode.pinned ? ' episode-item--pinned' : ''}`;
+    const marker = document.createElement('span');
+    marker.className = `episode-item__marker episode-item__marker--${episode.emotion || 'neutral'}`;
+    const content = document.createElement('div');
+    content.className = 'episode-item__content';
+    const title = document.createElement('strong');
+    title.textContent = episode.title;
+    const summary = document.createElement('p');
+    summary.textContent = episode.summary;
+    const meta = document.createElement('small');
+    meta.textContent = `${sharedLifeDate(episode.sourceCreatedAt || episode.createdAt)} · ${EPISODE_CATEGORY_LABELS[episode.category] || '共同回忆'} · 重要度 ${episode.importance || 1}/5`;
+    content.append(title, summary, meta);
+    if (episode.evidence) {
+      const quote = document.createElement('details');
+      const label = document.createElement('summary');
+      label.textContent = '那天，你说';
+      quote.append(label, document.createTextNode(episode.evidence));
+      content.append(quote);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'episode-item__actions';
+    if (episode.sourceMessageId || episode.evidence) {
+      actions.append(miniAction('查看原话', '回到记录这段回忆的历史消息', () => locateOriginalSource({
+        sessionId: episode.sourceSessionId,
+        messageId: episode.sourceMessageId,
+        evidence: episode.evidence
+      })));
+    }
+    actions.append(
+      miniAction(episode.pinned ? '★' : '☆', episode.pinned ? '取消置顶' : '设为重要回忆', async () => {
+        sharedLifeState = await api.updateEpisode(episode.id, { pinned: !episode.pinned });
+        renderSharedLife();
+      }),
+      miniAction('修正', '修正这段共同回忆的描述', async () => {
+        const values = await openInputDialog({
+          title: '修正共同回忆',
+          description: '修改后的描述会替换当前记录。',
+          fields: [{ name: 'summary', label: '回忆描述', value: episode.summary, type: 'textarea', maxLength: 1200 }]
+        });
+        if (!values || values.summary === episode.summary) return;
+        sharedLifeState = await api.updateEpisode(episode.id, { summary: values.summary });
+        renderSharedLife();
+      }),
+      miniAction('删除', '删除这段共同回忆', async () => {
+        if (!window.confirm(`确定删除“${episode.title}”吗？`)) return;
+        sharedLifeState = await api.deleteEpisode(episode.id);
+        renderSharedLife();
+      }, true)
+    );
+    article.append(marker, content, actions);
+    episodesList.appendChild(article);
+  }
+
 }

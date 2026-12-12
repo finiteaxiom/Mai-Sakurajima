@@ -156,3 +156,21 @@
     animation: mai-page-enter var(--mai-motion-slow) var(--mai-ease);
   }
 }
+
+/* 光色只作用在场景插画，正文及交互控件保留原主题对比度。 */
+[data-scene="dawn"] { --scene-light: linear-gradient(110deg, #ffdfb34a, #faabba14); }
+[data-scene="dusk"] { --scene-light: linear-gradient(105deg, #ff965536, #673d812b); }
+[data-scene="night"] { --scene-light: radial-gradient(ellipse at 67% 65%, #f49b3121, #19194288); }
+:is(.companion-scene, .study-desk)::before {
+  position: absolute; inset: 0; content: ""; pointer-events: none; background: var(--scene-light, transparent);
+}
+.album-tools { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; flex-wrap: wrap; }
+.album-tools label { display: flex; align-items: center; gap: 6px; }
+.album-tools input[type=checkbox] { width: auto; }
+#album-query { flex: 1 1 150px; min-width: 0; }
+#episodes-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+#episodes-list h3 { grid-column: 1/-1; font-size: 15px; margin: 8px 0 0; }
+#episodes-list article { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; overflow-wrap: anywhere; }
+#episodes-list .episode-item__actions { grid-column: 1/-1; align-self: end; }
+#episodes-list details { margin-top: 10px; font-size: 13px; line-height: 1.7; }
+#episodes-list summary { cursor: pointer; color: var(--mai-text-secondary); }

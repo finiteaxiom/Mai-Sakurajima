@@ -660,7 +660,7 @@
             <button id="review-tab" class="shared-life-tab" type="button" role="tab">核验</button>
             <button id="people-tab" class="shared-life-tab" type="button" role="tab">人物</button>
             <button id="digests-tab" class="shared-life-tab" type="button" role="tab">整理</button>
-            <button id="episodes-tab" class="shared-life-tab" type="button" role="tab">共同日记</button>
+            <button id="episodes-tab" class="shared-life-tab" type="button" role="tab">回忆相册</button>
             <button id="topics-tab" class="shared-life-tab" type="button" role="tab">未完话题</button>
             <button id="maintenance-tab" class="shared-life-tab" type="button" role="tab">数据</button>
           </div>
@@ -751,6 +751,10 @@
         </section>
 
         <section id="episodes-panel" class="shared-life-panel shared-life-panel--hidden">
+          <div class="album-tools">
+            <label><input type="checkbox" id="important-only"> 只看星标</label>
+            <input type="search" id="album-query" aria-label="搜索共同回忆" placeholder="在回忆里找一件事">
+          </div>
           <div id="episodes-list" class="episodes-list"></div>
           <div id="episodes-empty" class="memory-empty">还没有重要的共同事件。值得纪念的经历会按时间写进这里。</div>
         </section>
@@ -911,6 +915,7 @@
     <script src="chat/conversation-history.js"></script>
     <script src="chat/message-list.js"></script>
     <script src="chat/composer.js"></script>
+    <script src="scene-clock.js"></script>
     <script src="chat/shared-life.js"></script>
     <script src="chat/data-controls.js"></script>
     <script src="chat/memory-panel.js"></script>
