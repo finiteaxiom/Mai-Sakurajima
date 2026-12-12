@@ -26,3 +26,5 @@ foreach ($lib in 'ggml','llama') {
 }
 & $zig cc -O2 -s "-I$headers" "$PSScriptRoot/worker.c" "$cache/llama.lib" "$cache/ggml.lib" -o "$payload/mai-worker.exe"
 if ($LASTEXITCODE) { throw 'Could not build the local inference worker' }
+& $zig cc -O2 -s "$PSScriptRoot/power.c" -lshell32 -o "$payload/mai-power.exe"
+if ($LASTEXITCODE) { throw 'Could not build the power watcher' }

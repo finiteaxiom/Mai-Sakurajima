@@ -232,6 +232,12 @@ let outfitId = 'original';
 let pendingOutfit = null;
 let outfitRequest = 0;
 let userReducedOutfitMotion = false;
+let motionReceived = false;
+desktopApi.onReduceMotion?.(reduced => {
+  motionReceived = true;
+  userReducedOutfitMotion = reduced;
+  refreshFrame();
+});
 let reducedOutfitMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
   reducedOutfitMotion = event.matches;
@@ -401,6 +407,7 @@ function refreshFrame() {
 }
 
 function emitHearts(count = 10) {
+  if (screenLocked || document.hidden || userReducedOutfitMotion || reducedOutfitMotion) return;
   for (let index = 0; index < count; index += 1) {
     const heart = document.createElement('span');
     heart.className = 'heart-particle';
@@ -647,7 +654,7 @@ desktopApi.onTimerState?.(state => {
 });
 desktopApi.getSettings().then((settings) => {
   if (!timerReceived) syncFocus(settings.reminder);
-  userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
+  if (!motionReceived) userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
   refreshFrame();
   if (settings.firstLaunch) {
     showSpeech('我在这里，学弟。双击我，就能接着聊。');

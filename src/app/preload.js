@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
   getPetActivity: () => ipcRenderer.invoke('pet:activity'),
+  onReduceMotion: callback => ipcRenderer.on('pet:reduce-motion', (_event, reduced) => callback(reduced)),
   onScreenLocked: callback => {
     ipcRenderer.on('pet:screen-locked', (_event, locked) => callback(locked));
   },

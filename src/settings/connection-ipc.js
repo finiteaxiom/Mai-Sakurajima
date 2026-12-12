@@ -3,7 +3,7 @@ const { prepareChatSettings } = require('./chat-settings');
 function registerConnectionIpc({
   ipcMain, data, normalizeAppearanceSettings, saveMemory, resetRelationshipWaiting,
   saveSettings, scheduleProactiveGreeting, scheduleGirlfriendFollowUp, scheduleMomentPosting,
-  refreshTrayMenu, publicChatSettings, modelGateway
+  refreshTrayMenu, publicChatSettings, modelGateway, refreshMotion
 }) {
   ipcMain.handle('chat:save-config', (_event, input) => {
     const { nextSettings, cityChanged } = prepareChatSettings(data.settings, input, normalizeAppearanceSettings);
@@ -17,6 +17,7 @@ function registerConnectionIpc({
     }
     data.settings = nextSettings;
     saveSettings();
+    refreshMotion?.();
     scheduleProactiveGreeting(true);
     scheduleGirlfriendFollowUp();
     scheduleMomentPosting(true);

@@ -189,6 +189,7 @@ const { gateway: chatAttachmentGateway, isChatAttachmentSender } = createAttachm
   dialog, getChatWindow: () => chatWindow, getActiveSessionId: () => data.memory.activeSessionId
 });
 let timerWindow = null;
+let petPower;
 let tray = null;
 let quitting = false;
 const appStartedAt = Date.now();
@@ -512,7 +513,7 @@ function registerIpc() {
   registerConnectionIpc({
     ipcMain, data, normalizeAppearanceSettings, saveMemory, resetRelationshipWaiting,
     saveSettings, scheduleProactiveGreeting, scheduleGirlfriendFollowUp, scheduleMomentPosting,
-    refreshTrayMenu, publicChatSettings, modelGateway
+    refreshTrayMenu, publicChatSettings, modelGateway, refreshMotion: () => petPower?.sync()
   });
 
   chatSendHandler = registerChatIpc({
@@ -1090,11 +1091,11 @@ if (!gotLock) {
     }
     if (quitting) return;
     createWindow();
-    const pausePet = paused => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('pet:screen-locked', paused);
-    };
-    powerMonitor.on('lock-screen', () => pausePet(true));
-    powerMonitor.on('unlock-screen', () => pausePet(false));
+    petPower = require('../pet/power-policy').watchPetPower({
+      powerMonitor, root: embeddedProvider.root, getWindow: () => mainWindow,
+      getMotion: () => data.settings.appearance.motion,
+      releaseIdleModel: () => { if (!embeddedProvider.active) embeddedProvider.worker.release(); }
+    });
     createTray();
     scheduleProactiveGreeting(true);
     scheduleGirlfriendFollowUp();
@@ -1144,6 +1145,7 @@ if (!gotLock) {
     stopContactTimers();
     stopMomentTimer();
     stopReminderTimer();
+    petPower?.stop();
     petVisibility.dispose();
     stopActivityTracking();
     stopKnowledgeRefresh();
