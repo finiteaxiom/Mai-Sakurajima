@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const { EventEmitter, once } = require('node:events');
 const { extractStreamingReply } = require('./streaming-reply');
 
+const { ResidentWorker } = require('./resident-worker');
 const MODEL = 'Qwen3.5-4B';
 const CONTEXT_WINDOW = 16384;
 const PROMPT_LIMIT = 12000;
@@ -52,6 +53,7 @@ class EmbeddedModelProvider {
   constructor(root, estimateTokens) {
     this.id = 'embedded';
     this.root = root;
+    this.worker = new ResidentWorker(root);
     this.runner = path.join(root, 'llama-completion.exe');
     this.weights = path.join(root, 'model.gguf');
     this.estimateTokens = estimateTokens;
@@ -80,12 +82,15 @@ class EmbeddedModelProvider {
   stop() {
     this.waiter?.abort(failure('request_cancelled', '内置模型请求已取消。'));
     this.active?.();
+    this.worker.release();
   }
 
   async complete(options = {}) {
     if (options.signal?.aborted) throw options.signal.reason;
     if (!this.isConfigured()) throw failure('embedded_missing', this.metadata().reason);
     // 主动问候等后台生成可能与用户发送重叠，允许一轮等待引擎释放。
+    if (options.background && (this.active || this.waiter)) throw failure('embedded_busy', '优先处理当前聊天。');
+    if (!options.background && this.background) this.active?.();
     if (this.active || this.waiter) {
       if (this.waiter) throw failure('embedded_busy', '内置模型正在处理其他消息，请稍后再发。');
       const controller = new AbortController();
@@ -115,6 +120,7 @@ class EmbeddedModelProvider {
     let args = ['--offline', '-m', this.weights, '--file', pipeName, '--no-conversation', '--no-display-prompt',
       '--color', 'off', '--simple-io', '--no-escape', '--no-warmup', '--no-context-shift', '-c', String(CONTEXT_WINDOW), '-n', String(limit)];
     if (vision) {
+      this.worker.release();
       runner = path.join(this.root, 'llama-mtmd-cli.exe');
       const projector = path.join(this.root, 'mmproj.gguf');
       if (!fs.existsSync(runner) || !fs.existsSync(projector) || fs.statSync(projector).size !== 675569120) {
@@ -131,6 +137,10 @@ class EmbeddedModelProvider {
         '--no-warmup', '-c', String(CONTEXT_WINDOW), '-n', String(limit)];
     } else if (options.structured !== false) args.push('--json-schema', '{"type":"object","additionalProperties":true}');
 
+    const resident = !vision && !this.workerFailed && fs.existsSync(this.worker.executable);
+    const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
+      LOCALAPPDATA: process.env.LOCALAPPDATA, PATH: path.join(process.env.SystemRoot, 'System32') };
+    this.background = Boolean(options.background);
     return new Promise((resolve, reject) => {
       let child, client, stopped, raw = '', visible = '', finished = false;
       const pipe = net.createServer(socket => {
@@ -150,6 +160,7 @@ class EmbeddedModelProvider {
           try { fs.rmSync(imageDirectory, { recursive: true, force: true, maxRetries: 3 }); }
           catch { error ||= failure('embedded_vision_cleanup', '清理本轮图片缓存失败，请检查临时目录。'); }
         }
+        this.background = false;
         this.active = null;
         this.events.emit('idle');
         if (error) reject(error); else resolve(value);
@@ -157,18 +168,35 @@ class EmbeddedModelProvider {
       const stop = error => {
         if (finished) return;
         stopped = error;
+        if (resident) this.worker.release(error);
         if (child) child.kill(); else finish(error);
       };
       const abort = () => stop(options.signal?.reason || failure('request_cancelled', '内置模型请求已取消。'));
       this.active = abort;
       const timer = setTimeout(() => stop(failure('request_timeout', '内置模型生成超时，请缩短消息后重试。')), options.timeoutMs || 300000);
       options.signal?.addEventListener('abort', abort, { once: true });
+      if (resident) {
+        const structured = options.structured !== false;
+        this.worker.run(env, prompt, limit, structured, text => {
+          if (!options.stream || !options.onDelta || finished) return;
+          const next = structured ? extractStreamingReply(text, true).text : text.trim();
+          if (next.startsWith(visible) && next.length > visible.length) {
+            options.onDelta(next.slice(visible.length), next);
+            visible = next;
+          }
+        }).then(rawContent => {
+          if (!rawContent && !options.allowEmpty) return finish(failure('embedded_empty', '内置模型返回了空回复。'));
+          finish(null, { rawContent, message: { role: 'assistant', content: rawContent }, model: MODEL, finishReason: 'stop' });
+        }).catch(error => {
+          if (error.code === 'embedded_worker_exit') this.workerFailed = true;
+          finish(error);
+        });
+        return;
+      }
       pipe.once('error', () => stop(failure('embedded_pipe', '无法建立本机推理管道。')));
       pipe.listen(pipeName, () => {
         if (finished) { pipe.close(); return; }
         // 仅继承 Windows 加载器和显卡驱动所需的环境，不传递凭据或 llama.cpp 环境参数。
-        const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
-          LOCALAPPDATA: process.env.LOCALAPPDATA, PATH: path.join(process.env.SystemRoot, 'System32') };
         child = spawn(runner, args, { cwd: this.root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
         child.once('error', () => finish(failure('embedded_launch', '无法启动推理引擎，请重新安装离线套件。')));
         child.stdout.setEncoding('utf8');

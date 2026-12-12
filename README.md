@@ -32,7 +32,7 @@ npm run model:prepare
 npm start
 ```
 
-`model:prepare` 会准备并校验推理引擎和模型权重，首次运行可能需要下载约 3.32 GB 的模型与视觉投影文件。运行 `npm test` 可执行回归检查；`npm run dist` 会生成单文件安装包，7.1.0 的输出目录是 `dist/Mai-7.1.0-single-exe-x64/`。
+从源码准备模型需要 Python 3 和 pip，用于在构建缓存中安装固定版本的 Zig 编译器。安装版不需要这些工具。`model:prepare` 会准备并校验推理引擎和模型权重，首次运行可能需要下载约 3.32 GB 的模型与视觉投影文件。运行 `npm test` 可执行回归检查；`npm run dist` 会生成单文件安装包，7.1.0 的输出目录是 `dist/Mai-7.1.0-single-exe-x64/`。
 
 桌面源码在 `src/`，聊天、模型、知识库和记忆各有自己的目录。窗口页面在 `src/renderer/`，Electron 从 `src/app/main.js` 启动。
 

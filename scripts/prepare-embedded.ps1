@@ -36,6 +36,7 @@ if (!$RuntimeArchive) {
 Verify $RuntimeArchive $runtimeHash
 $unpacked = Join-Path $cache $tag
 Expand-Archive -LiteralPath $RuntimeArchive -DestinationPath $unpacked -Force
+& (Join-Path $PSScriptRoot 'inference/build.ps1')
 $files = 'llama-completion.exe','llama-completion-impl.dll','llama-mtmd-cli.exe','llama-common.dll','llama.dll','mtmd.dll','ggml.dll','ggml-base.dll','ggml-vulkan.dll','ggml-cpu-*.dll','libomp.dll','LICENSE-LLVM-OpenMP'
 foreach ($file in $files) { Copy-Item (Join-Path $unpacked $file) $payload -Force }
 Copy-Item (Join-Path $PSScriptRoot 'llama-LICENSE.txt') (Join-Path $payload 'LICENSE-llama.cpp.txt') -Force

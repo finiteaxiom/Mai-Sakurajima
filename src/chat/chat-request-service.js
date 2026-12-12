@@ -269,6 +269,7 @@ class ChatRequestService {
     const modelRequest = {
       ...modelConfiguration,
       ...(image ? { image } : {}),
+      ...(requestOptions.background ? { background: true } : {}),
       messages: [{ role: 'system', content: systemPrompt }, ...cleanMessages],
       maxTokens,
       structured,

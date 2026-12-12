@@ -82,6 +82,7 @@ function createMomentsService({
       ], {
         maxTokens: 180,
         structured: false,
+        background: true,
         diagnostic: createLlmDiagnostic('moment_generation', 'generateMomentContent')
       });
       const content = normalizeMomentText(generated.content, 1200);

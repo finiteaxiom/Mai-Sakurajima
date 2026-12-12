@@ -261,7 +261,7 @@ function createContactService({
         ...history,
         { role: 'user', content: instruction }
       ], {
-        maxTokens: 220,
+        maxTokens: 220, background: true,
         structured: true,
         sessionId: session.id,
         requestId: request?.requestId,
@@ -515,7 +515,7 @@ function createContactService({
         ...history,
         { role: 'user', content: instruction }
       ], {
-        maxTokens: 180,
+        maxTokens: 180, background: true,
         structured: true,
         sessionId,
         requestId: request.requestId,
