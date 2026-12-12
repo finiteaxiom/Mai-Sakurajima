@@ -7,6 +7,7 @@ const {
   ipcMain: rawIpcMain,
   Menu,
   nativeImage,
+  powerMonitor,
   screen,
   shell,
   Tray
@@ -1087,6 +1088,11 @@ if (!gotLock) {
     }
     if (quitting) return;
     createWindow();
+    const pausePet = paused => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('pet:screen-locked', paused);
+    };
+    powerMonitor.on('lock-screen', () => pausePet(true));
+    powerMonitor.on('unlock-screen', () => pausePet(false));
     createTray();
     scheduleProactiveGreeting(true);
     scheduleGirlfriendFollowUp();

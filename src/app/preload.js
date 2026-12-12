@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('maiWardrobe', {
 contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
+  onScreenLocked: callback => {
+    ipcRenderer.on('pet:screen-locked', (_event, locked) => callback(locked));
+  },
   moveWindow: (x, y) => ipcRenderer.send('pet:move-window', x, y),
   endDrag: () => ipcRenderer.send('pet:drag-end'),
   showContextMenu: () => ipcRenderer.send('pet:context-menu'),

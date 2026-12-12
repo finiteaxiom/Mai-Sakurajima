@@ -211,7 +211,9 @@ const AUTONOMOUS_ACTIONS = [
 ];
 
 let spriteSheet = new Image();
-let animationStarted = false;
+let frameTimer;
+let screenLocked = false;
+let paintedCell = '';
 let currentState = 'idle';
 let frameIndex = 0;
 let lastFrameAt = 0;
@@ -222,13 +224,21 @@ let gaze = null;
 let pointerContextPending = false;
 let drag = null;
 let lastInteractionAt = Date.now();
-const outfitPlayer = window.MaiPetSprites.createPlayer(context);
+const outfitPlayer = window.MaiPetSprites.createPlayer(context, true);
 let outfitId = 'original';
 let pendingOutfit = null;
 let outfitRequest = 0;
 let userReducedOutfitMotion = false;
 let reducedOutfitMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => { reducedOutfitMotion = event.matches; });
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
+  reducedOutfitMotion = event.matches;
+  refreshFrame();
+});
+document.addEventListener('visibilitychange', refreshFrame);
+desktopApi.onScreenLocked?.(locked => {
+  screenLocked = locked;
+  refreshFrame();
+});
 
 async function changeOutfit(id) {
   const request = ++outfitRequest;
@@ -243,7 +253,8 @@ async function changeOutfit(id) {
     outfitPlayer.setAsset(asset);
     outfitPlayer.setAction(currentState, performance.now(), true);
     updateProp(STATES[currentState]);
-    if (!animationStarted) { animationStarted = true; requestAnimationFrame(drawFrame); }
+    paintedCell = '';
+    refreshFrame();
   } catch {
     if (request !== outfitRequest) return;
     pendingOutfit = null;
@@ -298,9 +309,10 @@ function setState(name, options = {}) {
   clearTimeout(actionTimer);
   currentState = name;
   frameIndex = 0;
-  lastFrameAt = 0;
+  lastFrameAt = performance.now();
   gaze = null;
   outfitPlayer.setAction(name, performance.now(), Boolean(drag) || name === 'land' || name === 'love');
+  refreshFrame();
 
   const config = STATES[name];
   updateProp(config);
@@ -325,7 +337,7 @@ function setState(name, options = {}) {
 function scheduleAutonomy(delay = randomBetween(9000, 17000)) {
   clearTimeout(autonomyTimer);
   autonomyTimer = setTimeout(() => {
-    if (drag || currentState !== 'idle') {
+    if (screenLocked || document.hidden || drag || currentState !== 'idle') {
       scheduleAutonomy(5000);
       return;
     }
@@ -336,30 +348,36 @@ function scheduleAutonomy(delay = randomBetween(9000, 17000)) {
   }, delay);
 }
 
-function drawFrame(timestamp) {
+function refreshFrame() {
+  clearTimeout(frameTimer);
+  if (screenLocked || document.hidden) return;
+  const timestamp = performance.now();
+  const reduced = reducedOutfitMotion || userReducedOutfitMotion;
   if (outfitId !== 'original') {
-    outfitPlayer.draw(timestamp, reducedOutfitMotion || userReducedOutfitMotion);
-    requestAnimationFrame(drawFrame);
+    const delay = outfitPlayer.draw(timestamp, reduced);
+    if (!reduced && delay) frameTimer = setTimeout(refreshFrame, Math.ceil(delay));
     return;
   }
-  if (!spriteSheet.complete || spriteSheet.naturalWidth === 0) {
-    requestAnimationFrame(drawFrame);
-    return;
-  }
+  if (!spriteSheet.complete || spriteSheet.naturalWidth === 0) return;
 
   const config = STATES[currentState];
-  if (timestamp - lastFrameAt >= config.interval) {
+  if (reduced) frameIndex = 0;
+  else if (timestamp - lastFrameAt >= config.interval) {
     lastFrameAt = timestamp;
     frameIndex = (frameIndex + 1) % config.frames.length;
   }
 
   let row = config.row;
   let column = config.frames[frameIndex];
-  if (currentState === 'idle' && gaze) {
+  if (!reduced && currentState === 'idle' && gaze) {
     row = gaze.row;
     column = gaze.column;
+  } else if (!reduced && config.frames.length > 1) {
+    frameTimer = setTimeout(refreshFrame, Math.ceil(config.interval - (timestamp - lastFrameAt)));
   }
-
+  const cell = row + ':' + column;
+  if (paintedCell === cell) return;
+  paintedCell = cell;
   context.clearRect(0, 0, CELL_WIDTH, CELL_HEIGHT);
   context.imageSmoothingEnabled = false;
   context.drawImage(
@@ -373,7 +391,6 @@ function drawFrame(timestamp) {
     CELL_WIDTH,
     CELL_HEIGHT
   );
-  requestAnimationFrame(drawFrame);
 }
 
 function emitHearts(count = 10) {
@@ -533,7 +550,7 @@ document.addEventListener('contextmenu', (event) => {
 });
 
 setInterval(() => {
-  if (Date.now() - lastInteractionAt < 3 * 60 * 1000 || drag) {
+  if (document.hidden || screenLocked || Date.now() - lastInteractionAt < 3 * 60 * 1000 || drag) {
     return;
   }
   lastInteractionAt = Date.now();
@@ -546,12 +563,14 @@ setInterval(() => {
 }, 15000);
 
 setInterval(async () => {
-  if (pointerContextPending || currentState !== 'idle' || drag) {
+  if (document.hidden || screenLocked || outfitId !== 'original' || reducedOutfitMotion || userReducedOutfitMotion
+      || pointerContextPending || currentState !== 'idle' || drag) {
     return;
   }
   pointerContextPending = true;
   try {
     const petContext = await desktopApi.getContext();
+    if (currentState !== 'idle' || drag || outfitId !== 'original') return;
     const centerX = petContext.bounds.x + petContext.bounds.width / 2;
     const centerY = petContext.bounds.y + petContext.bounds.height / 2;
     const dx = petContext.cursor.x - centerX;
@@ -559,7 +578,9 @@ setInterval(async () => {
     const distance = Math.hypot(dx, dy);
 
     if (distance < 56) {
+      if (!gaze) return;
       gaze = null;
+      refreshFrame();
       return;
     }
 
@@ -568,20 +589,17 @@ setInterval(async () => {
       degrees += 360;
     }
     const directionIndex = Math.round(degrees / 22.5) % 16;
+    if (gaze && (gaze.row - 9) * 8 + gaze.column === directionIndex) return;
     gaze = directionIndex < 8
       ? { row: 9, column: directionIndex }
       : { row: 10, column: directionIndex - 8 };
+    refreshFrame();
   } finally {
     pointerContextPending = false;
   }
 }, 260);
 
-spriteSheet.addEventListener('load', () => {
-  if (!animationStarted) {
-    animationStarted = true;
-    requestAnimationFrame(drawFrame);
-  }
-});
+spriteSheet.addEventListener('load', refreshFrame);
 spriteSheet.addEventListener('error', () => {
   if (!spriteSheet.src.endsWith('spritesheet-original.png')) {
     spriteSheet.src = '../../assets/spritesheet-original.png';
@@ -591,6 +609,7 @@ spriteSheet.src = '../../assets/spritesheet-original.png';
 
 desktopApi.getSettings().then((settings) => {
   userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
+  refreshFrame();
   if (settings.firstLaunch) {
     showSpeech('我在这里，学弟。双击我，就能接着聊。');
   }
