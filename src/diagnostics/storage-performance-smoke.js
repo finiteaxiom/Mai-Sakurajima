@@ -5,7 +5,7 @@ const fs = require('fs');
 
 function createStoragePerformanceSmoke({
   data, workStore, loadMemory, publicChatState, buildSystemPrompt, getChatSendHandler,
-  memoryPath
+  memoryPath, checkpointMemory
 }) {
   async function runStoragePerformanceSmoke(outputPath) {
     const assert = require('node:assert/strict');
@@ -84,6 +84,7 @@ function createStoragePerformanceSmoke({
       assert.ok(response?.content, 'The local-time Chat path must return its ordinary reply.');
     }, submitSessionIds.length);
 
+    checkpointMemory();
     const nearCapDiskBefore = fs.statSync(memoryPath()).size;
     const nearCapResponse = await getChatSendHandler()({ sender }, {
       sessionId: largeSession.id,
@@ -92,6 +93,7 @@ function createStoragePerformanceSmoke({
     assert.ok(nearCapResponse?.content, 'A Chat turn with two remaining message slots must be accepted.');
     const nearCapAfter = data.memory.sessions.find((session) => session.id === largeSession.id);
     assert.equal(nearCapAfter.messages.length, 2000);
+    checkpointMemory();
     const fullCapBytes = fs.readFileSync(memoryPath());
     let fullCapRefusalCode = '';
     try {
@@ -103,6 +105,7 @@ function createStoragePerformanceSmoke({
       fullCapRefusalCode = String(error?.code || '');
     }
     assert.equal(fullCapRefusalCode, 'CHAT_HISTORY_LIMIT_REACHED');
+    checkpointMemory();
     assert.deepEqual(fs.readFileSync(memoryPath()), fullCapBytes, 'A full-cap refusal must not persist another turn.');
     output.scenarios.chatNearCapacityBoundary = {
       messagesBefore: 1998,

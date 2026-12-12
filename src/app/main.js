@@ -254,6 +254,7 @@ function saveProductDataOnShutdown() {
   const result = { memorySaved: false, knowledgeSaved: false, skipped: false };
   try {
     saveMemory();
+    checkpointMemory();
     result.memorySaved = true;
   } catch (error) {
     result.memoryError = String(error?.code || error?.message || error);
@@ -320,6 +321,7 @@ async function restoreUserBackup() {
       productDataGeneration += 1;
       chatAttachmentGateway.clear();
       chatRequestLifecycle.cancelAll('restore_started');
+      checkpointMemory();
       createAutomaticBackup('before-restore');
     },
     setProtectionState: (state) => { productDataWriteProtection.state = state; },
@@ -746,7 +748,7 @@ const {
 });
 
 const {
-  loadMemory, saveMemory, markMemorySaved
+  loadMemory, saveMemory, markMemorySaved, checkpointMemory
 } = createMemoryStore({
   data, memoryPath, safeFileTimestamp, rebuildMemoriesFromHistory,
   rebuildSharedLifeFromHistory: (options) => rebuildSharedLifeFromHistory(options),
@@ -795,7 +797,7 @@ function getStorageSmoke() {
   const { createStoragePerformanceSmoke } = require('../diagnostics/storage-performance-smoke');
   return createStoragePerformanceSmoke({
     data, workStore, loadMemory, publicChatState, buildSystemPrompt,
-    getChatSendHandler: () => chatSendHandler, memoryPath
+    getChatSendHandler: () => chatSendHandler, memoryPath, checkpointMemory
   });
 }
 

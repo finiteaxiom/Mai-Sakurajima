@@ -6,6 +6,7 @@ const { MEMORY_SCHEMA_VERSION } = require('./memory-limits');
 const { rebuildLifeHubFromHistory, rebuildContinuityState, synchronizeLifeHubState } = require('../life/life-hub-rebuild');
 const { normalizeAssistantState } = require('../life/life-assistant');
 const fs = require('fs');
+const { checkpoint, createSessionJournal } = require('./session-journal');
 
 function createMemoryStore({
   data, memoryPath, safeFileTimestamp, rebuildMemoriesFromHistory,
@@ -14,8 +15,23 @@ function createMemoryStore({
   // 保留上次提交的不可变文本。仅在回滚时重新解析，避免正常保存的两次深拷贝。
   let rollbackJson = JSON.stringify(data.memory);
   let committedJson;
+  let journal;
+  let useJournal = false;
+
+  function checkpointMemory() {
+    assertProductDataWritable();
+    journal?.close();
+    checkpoint(memoryPath());
+    if (journal) {
+      rollbackJson = JSON.stringify(journal.rollback() || JSON.parse(rollbackJson));
+      journal = null;
+      committedJson = undefined;
+    }
+  }
 
   function loadMemory() {
+    checkpointMemory();
+    useJournal = false;
     committedJson = undefined;
     const source = memoryPath();
     let loaded;
@@ -61,6 +77,7 @@ function createMemoryStore({
       data.memory.assistant = normalizeAssistantState(data.memory.assistant, { lifeItems: data.memory.lifeItems });
     }
     if (needsSchemaUpgrade || needsMomentReplyRepair) saveMemory();
+    useJournal = fs.statSync(source).size >= 2 * 1024 * 1024;
   }
 
   function backupMemoryBeforeUpgrade(version) {
@@ -80,23 +97,29 @@ function createMemoryStore({
     try {
       assertProductDataWritable();
       synchronizeLifeHubState(data.memory);
+      if (useJournal) {
+        journal ??= createSessionJournal(memoryPath());
+        journal.save(data.memory);
+        return;
+      }
       const next = JSON.stringify(data.memory, null, 2);
       if (next === committedJson && fs.existsSync(memoryPath())) return;
       writeFileAtomic(memoryPath(), Buffer.from(next, 'utf8'));
       committedJson = rollbackJson = next;
     } catch (error) {
-      data.memory = JSON.parse(rollbackJson);
+      data.memory = journal?.rollback() || JSON.parse(rollbackJson);
       throw error;
     }
   }
 
   function markMemorySaved() {
+    useJournal = false;
     committedJson = undefined;
     rollbackJson = JSON.stringify(data.memory);
   }
 
   return {
-    loadMemory, saveMemory, markMemorySaved
+    loadMemory, saveMemory, markMemorySaved, checkpointMemory
   };
 }
 
