@@ -171,4 +171,4 @@ class ChatAttachmentGateway {
   }
 }
 
-module.exports = { ChatAttachmentGateway, AttachmentError, MAX_CHARS, MAX_BYTES };
+module.exports = { readAttachment, ChatAttachmentGateway, AttachmentError, MAX_CHARS, MAX_BYTES };

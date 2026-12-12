@@ -128,6 +128,7 @@ function addPendingMessage(readingImage = false) {
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   if (readingImage) {
+    article.classList.add('reading-photo');
     const label = document.createElement('span');
     label.textContent = '麻衣正在看图';
     bubble.appendChild(label);

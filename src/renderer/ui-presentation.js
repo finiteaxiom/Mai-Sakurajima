@@ -71,6 +71,7 @@
   const layers = new MutationObserver(syncLayers);
   for (const { element } of pairs) layers.observe(element, { attributes: true, attributeFilter: ['class', 'hidden', 'aria-hidden'] });
   function onKey(event) {
+    if (document.querySelector('dialog:modal')) return;
     // The existing context-menu handler owns its Escape semantics above a drawer.
     if (!document.getElementById('conversation-context-menu').classList.contains('conversation-context-menu--hidden')) return;
     const top = stack.at(-1);

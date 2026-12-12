@@ -24,6 +24,8 @@ function createReminderService({
 
   function broadcastTimerState() {
     const state = publicReminderState();
+    const chat = getChatWindow();
+    if (chat && !chat.isDestroyed()) chat.webContents.send('timer:state', state);
     const pet = getMainWindow();
     if (pet && !pet.isDestroyed()) pet.webContents.send('timer:state', state);
     if (getTimerWindow() && !getTimerWindow().isDestroyed()) {

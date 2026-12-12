@@ -113,6 +113,7 @@ async function sendMessage(options = {}) {
       if (!currentTurn.isCurrent()) return;
       if (Array.isArray(result.sessions)) runtimeSessions = result.sessions;
       setMood(result);
+      window.maiLiving?.respond(pending, result.emotion);
       const replyView = chatTurnCoordinator.getState();
       if (chatConfig.memoryEnabled) refreshMemories(() => chatTurnCoordinator.isViewCurrent(replyView));
       refreshLifeState(() => chatTurnCoordinator.isViewCurrent(replyView));

@@ -190,6 +190,13 @@ const { gateway: chatAttachmentGateway, isChatAttachmentSender } = createAttachm
 });
 let timerWindow = null;
 let petPower;
+let scenePolicy = { paused: false, limited: false, generating: false };
+function updateScenePolicy(change) {
+  scenePolicy = { ...scenePolicy, ...change };
+  if (chatWindow && !chatWindow.isDestroyed()) chatWindow.webContents.send('living:policy', scenePolicy);
+}
+embeddedProvider.events.on('generating', () => updateScenePolicy({ generating: true }));
+embeddedProvider.events.on('idle', () => updateScenePolicy({ generating: false }));
 let tray = null;
 let quitting = false;
 const appStartedAt = Date.now();
@@ -480,7 +487,7 @@ function registerIpc() {
   });
 
   registerPetIpc({
-    ipcMain, publicPetSettings, data, saveSettings, getMainWindow: () => mainWindow,
+    ipcMain, publicLifeState, publicPetSettings, data, saveSettings, getMainWindow: () => mainWindow,
     WINDOW_WIDTH, WINDOW_HEIGHT, clampToDisplays, persistPosition, buildMenu, openChat,
     handlePetHover, setInvisibleMode, openTimerWindow, openAssistantWindow
   });
@@ -497,6 +504,11 @@ function registerIpc() {
       throw new Error('请从聊天窗口的设置中查看历史记录。');
     }
     return workStore.archive(sessionId);
+  });
+
+  require('../life/living-ipc').registerLivingIpc({
+    ipcMain, isChatSender: isChatAttachmentSender, data, saveMemory, assertProductDataWritable,
+    dialog, getChatWindow: () => chatWindow, publicLifeState, getPolicy: () => scenePolicy
   });
 
   registerChatAttachmentIpc({ ipcMain, gateway: chatAttachmentGateway, isChatSender: isChatAttachmentSender });
@@ -1092,7 +1104,7 @@ if (!gotLock) {
     if (quitting) return;
     createWindow();
     petPower = require('../pet/power-policy').watchPetPower({
-      powerMonitor, root: embeddedProvider.root, getWindow: () => mainWindow,
+      onPolicy: updateScenePolicy, powerMonitor, root: embeddedProvider.root, getWindow: () => mainWindow,
       getMotion: () => data.settings.appearance.motion,
       releaseIdleModel: () => { if (!embeddedProvider.active) embeddedProvider.worker.release(); }
     });

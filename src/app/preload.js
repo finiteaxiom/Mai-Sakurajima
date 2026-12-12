@@ -15,6 +15,13 @@ contextBridge.exposeInMainWorld('maiWardrobe', {
 contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
+  getScene: () => ipcRenderer.invoke('living:scene'),
+  getMailbox: () => ipcRenderer.invoke('living:mail'),
+  changeMailbox: input => ipcRenderer.invoke('living:change', input),
+  getMonth: month => ipcRenderer.invoke('living:month', month),
+  pickReelImage: () => ipcRenderer.invoke('living:photo'),
+  saveReel: bytes => ipcRenderer.invoke('living:export', bytes),
+  onScenePolicy: callback => { ipcRenderer.on('living:policy', (_event, state) => callback(state)); },
   getPetActivity: () => ipcRenderer.invoke('pet:activity'),
   onReduceMotion: callback => ipcRenderer.on('pet:reduce-motion', (_event, reduced) => callback(reduced)),
   onScreenLocked: callback => {

@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="chat/product-layout.css">
     <link rel="stylesheet" href="typography.css">
     <link rel="stylesheet" href="companion-scenes.css">
+    <link rel="stylesheet" href="chat/living.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -27,6 +28,10 @@
         <h2 class="session-heading" id="page-heading" hidden></h2>
         <h2 id="active-session-title" class="session-heading">新对话</h2>
         <div class="workspace-topbar__actions">
+          <button id="room-open" class="workspace-chrome-button" type="button" title="陪我一会儿" aria-label="陪我一会儿">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 1 1 16 0v9zM2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="10" r="1.4"/></svg>
+            <span>陪我一会儿</span>
+          </button>
           <button id="companion-inspector-toggle" class="workspace-chrome-button companion-inspector-toggle" type="button" aria-label="打开陪伴信息面板" title="陪伴信息" aria-controls="companion-context" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M9 4v16M13 9h3M13 13h3"></path></svg>
           </button>
@@ -752,6 +757,8 @@
 
         <section id="episodes-panel" class="shared-life-panel shared-life-panel--hidden">
           <div class="album-tools">
+            <button class="button button--secondary" type="button" data-reel-open>本月短片</button>
+            <button class="button button--secondary" type="button" data-mail-open>未来信箱</button>
             <label><input type="checkbox" id="important-only"> 只看星标</label>
             <input type="search" id="album-query" aria-label="搜索共同回忆" placeholder="在回忆里找一件事">
           </div>
@@ -888,6 +895,58 @@
       </section>
     </div>
 
+    <dialog id="quiet-room" aria-label="陪我一会儿">
+      <div class="room-view" aria-hidden="true"></div>
+      <header>
+        <button type="button" data-leave>←　返回</button>
+        <div class="room-links">
+          <button type="button" data-reel-open>回忆短片</button>
+          <button type="button" data-mail-open>未来信箱</button>
+        </div>
+      </header>
+      <section class="room-caption">
+        <time></time>
+        <h2></h2>
+        <p></p>
+        <small role="status"></small>
+      </section>
+      <footer>
+        <div id="room-choices" hidden aria-label="选择场景"></div>
+        <div class="room-actions">
+          <button type="button" data-switch aria-expanded="false" aria-controls="room-choices">换个地方</button>
+          <button type="button" data-sound>环境音 · 关</button>
+          <button type="button" data-focus>专注 25 分钟</button>
+          <button type="button" data-talk>聊一会儿</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog id="mai-mail" class="paper-dialog" aria-labelledby="mail-title">
+      <form method="dialog"><button aria-label="关闭信箱">×</button></form>
+      <h2 id="mail-title">写给未来的信</h2>
+      <p>到了那天，麻衣会在这里等你拆信。信件保存在本机和备份中，不参与聊天。</p>
+      <form id="mail-form">
+        <textarea aria-label="信件正文" maxlength="2000" rows="5" required placeholder="给那一天的自己……"></textarea>
+        <div><label>送达日期 <input type="date" required></label><button class="button button--primary">封好这封信</button></div>
+      </form>
+      <p role="status"></p><section id="mail-list"></section>
+    </dialog>
+    <dialog id="mai-reel" class="paper-dialog" aria-labelledby="reel-title">
+      <form method="dialog"><button aria-label="关闭短片">×</button></form>
+      <h2 id="reel-title">我们的时光</h2>
+      <p>从聊天天数、专注、已完成计划和星标回忆制作 30 秒短片。选入的照片只用于本次制作。</p>
+      <div class="reel-tools">
+        <input type="month" aria-label="短片月份">
+        <button type="button" data-picture>选一张照片</button>
+        <button type="button" data-forget hidden>移除照片</button>
+      </div>
+      <canvas width="1280" height="720" aria-label="回忆短片预览"></canvas>
+      <div class="reel-tools">
+        <button type="button" data-preview>播放预览</button>
+        <input type="range" min="0" max="29.95" step="0.05" value="0" aria-label="短片进度">
+        <button type="button" class="button button--primary" data-export>导出视频</button>
+      </div>
+      <p role="status"></p>
+    </dialog>
     <script src="avatar-fallback.js"></script>
     <script src="mood-labels.js"></script>
     <script src="appearance.js"></script>
@@ -921,6 +980,8 @@
     <script src="chat/data-controls.js"></script>
     <script src="chat/memory-panel.js"></script>
     <script src="chat/chat.js"></script>
+    <script src="chat/living.js"></script>
+    <script src="chat/reel.js"></script>
     <script src="chat/diagnostics.js"></script>
     <script src="wardrobe/wardrobe-launcher.js"></script>
   </body>

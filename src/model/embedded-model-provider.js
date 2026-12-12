@@ -141,6 +141,7 @@ class EmbeddedModelProvider {
     const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
       LOCALAPPDATA: process.env.LOCALAPPDATA, PATH: path.join(process.env.SystemRoot, 'System32') };
     this.background = Boolean(options.background);
+    this.events.emit('generating');
     return new Promise((resolve, reject) => {
       let child, client, stopped, raw = '', visible = '', finished = false;
       const pipe = net.createServer(socket => {

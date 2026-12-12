@@ -59,6 +59,7 @@ const {
   MAX_HABITS
 } = require('./memory-limits');
 const { makeLocalId } = require('./local-id');
+const { normalizeSpace } = require('../life/living-space');
 const { normalizeSession } = require('../chat/session-record');
 
 function normalizeLegacyAgentArchive(stored) {
@@ -228,6 +229,7 @@ function normalizeMemoryState(stored) {
   const normalizedState = {
     ...(stored && typeof stored === 'object' ? stored : {}),
     version: MEMORY_SCHEMA_VERSION,
+    livingSpace: normalizeSpace(stored?.livingSpace),
     facts: activeFacts,
     memoryCorrections,
     sessions,

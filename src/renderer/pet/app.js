@@ -631,9 +631,10 @@ async function syncDailyActivity() {
       'wind-down': 'sleep', 'late-night': 'lazy', 'morning-work': 'study', 'afternoon-work': 'work',
       'slow-morning': 'snack', 'weekend-rest': 'lazy', movie: 'lazy'
     };
-    scheduledAction = actions[activity.key] || '';
+    stage.dataset.sky = activity.sky || '';
+    scheduledAction = actions[activity.key] || (activity.sky ? 'lazy' : '');
     clearTimeout(activityTimer);
-    activityTimer = setTimeout(syncDailyActivity, Math.max(1000, Date.parse(activity.endsAt) - Date.now()));
+    activityTimer = setTimeout(syncDailyActivity, Math.min(300000, Math.max(1000, Date.parse(activity.endsAt) - Date.now())));
   } catch { scheduledAction = ''; }
 }
 document.addEventListener('visibilitychange', syncDailyActivity);

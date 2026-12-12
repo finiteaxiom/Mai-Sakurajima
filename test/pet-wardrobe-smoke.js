@@ -42,13 +42,13 @@ if (!process.versions.electron) {
       saveSettings: () => { if (failSave) throw new Error('fixture disk failure'); fs.writeFileSync(savedFile, JSON.stringify(settings)); },
       openWardrobe: manager.openWardrobe, getWindows: () => [pet, chat, manager.getWardrobeWindow()] });
     ipcMain.handle('pet:get-settings', () => settings);
-    ipcMain.handle('pet:activity', () => ({ key: 'reading', endsAt: new Date(Date.now() + 60000).toISOString() }));
+    ipcMain.handle('pet:activity', () => ({ key: 'reading', sky: 'rain', endsAt: new Date(Date.now() + 60000).toISOString() }));
     ipcMain.handle('pet:get-context', () => ({ cursor: { x: 0, y: 0 }, bounds: pet && !pet.isDestroyed() ? pet.getBounds() : { x: 40, y: 40, width: 310, height: 390 } }));
     const run = (win, code) => win.webContents.executeJavaScript(code);
     const waitFor = async (win, expression) => { for (let i = 0; i < 160; i++) { if (await run(win, expression)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw new Error('UI did not settle: ' + expression); };
     manager.createWindow();
     await new Promise(resolve => pet.webContents.once('did-finish-load', resolve));
-    await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study'");
+    await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study' && stage.dataset.sky === 'rain'");
     pet.webContents.send('timer:state', { active: true, mode: 'reading' });
     await waitFor(pet, "currentState === 'study'");
     pet.webContents.send('timer:state', { active: false });

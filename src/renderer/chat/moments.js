@@ -137,6 +137,7 @@ function renderMoments() {
     form.append(input, submit);
 
     article.append(header, body);
+    window.maiLiving?.postcard(article, moment);
     if (comments.childElementCount) {
       article.appendChild(comments);
     }

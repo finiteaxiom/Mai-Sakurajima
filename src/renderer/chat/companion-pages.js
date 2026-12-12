@@ -67,11 +67,11 @@
   navigation.observe(dialog, { attributes: true, attributeFilter: ['open', 'data-title'] });
   navigation.observe(moments, { attributes: true, attributeFilter: ['class'] });
   shell.addEventListener('click', event => {
-    if (event.target.closest('#workspace-sidebar-toggle, #companion-inspector-toggle, #close-companion-inspector')) return;
+    if (event.target.closest('#room-open, #workspace-sidebar-toggle, #companion-inspector-toggle, #close-companion-inspector')) return;
     if (dialog.open && !dialog.contains(event.target) && event.target.closest('button')) close();
   }, true);
   document.addEventListener('keydown', event => {
-    if (dialog.open && event.key === 'Escape') {
+    if (dialog.open && event.key === 'Escape' && !document.querySelector('dialog:modal:not(#companion-page)')) {
       event.preventDefault();
       event.stopImmediatePropagation();
       close();

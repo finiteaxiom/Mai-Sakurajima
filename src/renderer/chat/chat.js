@@ -993,7 +993,7 @@ knowledgeButton.addEventListener('click', () => window.maiPages.open('knowledge'
 lifeButton.addEventListener('click', openLife);
 sharedLifeButton.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
 document.querySelector('.chat-header').addEventListener('click', event => {
-  if (event.target.closest('button') && !momentsButton.contains(event.target)) {
+  if (event.target.closest('button') && !event.target.closest('#room-open') && !momentsButton.contains(event.target)) {
     momentsOverlay.classList.add('overlay--hidden');
   }
 }, true);
@@ -1061,7 +1061,7 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener('blur', closeConversationContextMenu);
 window.addEventListener('resize', () => { closeConversationContextMenu(); syncCompanionInspectorDrawer(); });
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return;
+  if (event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
   if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
   else if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden')) closeConversationContextMenu();
   else if (!avatarPickerOverlay.classList.contains('overlay--hidden')) closeAvatarPicker();

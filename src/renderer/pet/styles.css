@@ -51,6 +51,17 @@ body {
   filter: drop-shadow(0 12px 9px rgba(17, 10, 20, 0.2));
 }
 
+.stage[data-sky="rain"]::after, .stage[data-sky="snow"]::after {
+  content: "☂";
+  position: absolute;
+  top: 19%;
+  right: 18%;
+  font-size: 22px;
+  color: #91bde8;
+  text-shadow: 0 1px 3px #2d3149;
+  pointer-events: none;
+}
+.stage[data-sky="snow"]::after { content: "❄"; color: #f5faff; }
 .stage:active {
   cursor: grabbing;
 }

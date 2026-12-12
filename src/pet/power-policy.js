@@ -4,12 +4,14 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-function watchPetPower({ powerMonitor, root, getWindow, getMotion, releaseIdleModel }) {
+function watchPetPower({ powerMonitor, root, getWindow, getMotion, releaseIdleModel, onPolicy }) {
   let locked = false, sleeping = false, quiet = false;
   const listeners = [];
   function sync() {
     const paused = locked || sleeping;
-    const reduced = quiet || powerMonitor.isOnBatteryPower() || getMotion() !== 'full';
+    const limited = quiet || powerMonitor.isOnBatteryPower();
+    onPolicy?.({ paused, limited });
+    const reduced = limited || getMotion() !== 'full';
     if (quiet || paused) releaseIdleModel();
     const window = getWindow();
     if (!window || window.isDestroyed()) return;
