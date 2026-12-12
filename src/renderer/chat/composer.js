@@ -81,6 +81,7 @@ async function sendMessage(options = {}) {
       sessionId: requestSessionId,
       messages: turnConversation,
       attachmentId: attachment?.id || '',
+      reuseImage: attachment?.reuse === true,
       imageRegion: attachment?.region
     }, text => {
       if (!turn.isCurrent() || !pending.isConnected) return;
@@ -92,6 +93,10 @@ async function sendMessage(options = {}) {
       if (!currentTurn.isCurrent()
         || activeChatSessionId() !== requestSessionId
         || conversation !== turnConversation) return;
+      if (attachment?.reuse && result.nextImageId) {
+        pendingAttachment = { ...attachment, id: result.nextImageId, reuse: false };
+        renderChatAttachment();
+      }
       pending.classList.remove('message--pending', 'message--streaming');
       pending.removeAttribute('role');
       pending.removeAttribute('aria-label');

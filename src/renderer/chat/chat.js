@@ -959,7 +959,20 @@ composer.addEventListener('submit', (event) => {
   if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
   else sendMessage();
 });
-attachFileButton.addEventListener('click', selectChatAttachment);
+attachFileButton.addEventListener('click', () => selectChatAttachment());
+function offerImage(event, transfer) {
+  if (!transfer?.files.length) return;
+  event.preventDefault();
+  if (transfer.files.length !== 1) return showNotice('一次只能添加一张图片。');
+  if (pendingAttachment) return showNotice('请先移除当前附件。');
+  selectChatAttachment(transfer.files[0]);
+}
+messageInput.addEventListener('paste', event => offerImage(event, event.clipboardData));
+const dropZone = document.getElementById('composer');
+dropZone.addEventListener('dragover', event => {
+  if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+});
+dropZone.addEventListener('drop', event => offerImage(event, event.dataTransfer));
 messageInput.addEventListener('input', resizeInput);
 messageInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;

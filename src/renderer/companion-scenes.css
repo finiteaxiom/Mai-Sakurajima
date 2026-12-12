@@ -174,3 +174,7 @@
 #episodes-list .episode-item__actions { grid-column: 1/-1; align-self: end; }
 #episodes-list details { margin-top: 10px; font-size: 13px; line-height: 1.7; }
 #episodes-list summary { cursor: pointer; color: var(--mai-text-secondary); }
+#image-region .region-lens { position: absolute; pointer-events: none; border: 2px solid var(--mai-main-surface); border-radius: 50%; box-shadow: 0 2px 14px #15121940; background: var(--mai-main-surface); }
+#image-region .region-lens[hidden] { display: none; }
+.ui-chat #chat-attachment { flex-wrap: wrap; }
+.ui-chat #chat-attachment button[aria-pressed="true"] { background: var(--mai-text-primary); color: var(--mai-main-surface); }

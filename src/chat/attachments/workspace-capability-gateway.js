@@ -100,6 +100,21 @@ class ChatAttachmentGateway {
     const payload = await readAttachment(selected, this.prepareImage);
     this.assertActiveSession(sessionId);
     if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+    return this.issue(sessionId, payload);
+  }
+
+  importImage(sessionId, name, bytes) {
+    this.assertActiveSession(sessionId);
+    if (typeof name !== 'string' || !/^[^\\/:]{1,200}\.(png|jpe?g)$/i.test(name)) throw new AttachmentError('请选择 PNG 或 JPEG 图片。');
+    requireSafePath(path.join(process.cwd(), name));
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 8 * 1024 * 1024) throw new AttachmentError('请选择不超过 8 MiB 的图片。');
+    let image;
+    try { image = this.prepareImage(Buffer.from(bytes), name); }
+    catch (error) { throw new AttachmentError(error.message); }
+    return this.issue(sessionId, { kind: 'image', relativePath: name, ...image });
+  }
+
+  issue(sessionId, payload) {
     this.clear();
     const id = crypto.randomUUID();
     this.pending = { sessionId, id, payload };
@@ -117,14 +132,21 @@ class ChatAttachmentGateway {
     if (this.pending?.sessionId === sessionId && this.pending.id === id) this.clear();
   }
 
-  consume(sessionId, id, region) {
+  consume(sessionId, id, region, retain) {
     this.assertActiveSession(sessionId);
     const attachment = this.pending;
     if (!attachment || attachment.sessionId !== sessionId || attachment.id !== id) throw new AttachmentError(EXPIRED);
     this.clear();
     if (attachment.payload.kind === 'image') {
       const { relativePath, kind, pixels } = attachment.payload;
-      return { operation: 'read', payload: { relativePath, kind, bytes: pixels(region) } };
+      const bytes = pixels(region);
+      const generation = this.generation;
+      retain?.(() => {
+        if (this.generation !== generation) return null;
+        this.assertActiveSession(sessionId);
+        return this.issue(sessionId, attachment.payload).id;
+      });
+      return { operation: 'read', payload: { relativePath, kind, bytes } };
     }
     return { operation: 'read', payload: attachment.payload };
   }

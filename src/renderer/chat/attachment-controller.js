@@ -29,7 +29,16 @@ function renderChatAttachment() {
         }
       } catch { showNotice('无法打开图片预览，请重新选择图片。'); }
     });
-    attachmentChip.append(preview, edit);
+    const reuse = document.createElement('button');
+    reuse.type = 'button';
+    reuse.textContent = '下轮继续用图';
+    reuse.title = '本轮成功后保留预览一次，可在下一轮发送前移除';
+    reuse.setAttribute('aria-pressed', String(Boolean(pendingAttachment.reuse)));
+    reuse.onclick = () => {
+      pendingAttachment.reuse = !pendingAttachment.reuse;
+      reuse.setAttribute('aria-pressed', String(pendingAttachment.reuse));
+    };
+    attachmentChip.append(preview, edit, reuse);
     if (pendingAttachment.region) {
       const reset = document.createElement('button');
       reset.type = 'button';
@@ -45,14 +54,20 @@ function renderChatAttachment() {
   attachmentChip.append(name, remove);
 }
 
-async function selectChatAttachment() {
+async function selectChatAttachment(file) {
   const sessionId = activeChatSessionId();
   if (!sessionId || choosingAttachment || chatTurnCoordinator.getState().busy) return;
   const selection = ++attachmentSelection;
   choosingAttachment = true;
   renderChatAttachment();
   try {
-    const result = await api.selectChatAttachment({ sessionId });
+    let result;
+    if (file instanceof File) {
+      if (!/\.(png|jpe?g)$/i.test(file.name) || file.size > 8 * 1024 * 1024) throw new Error('请添加一张 8 MiB 以内的 PNG 或 JPEG 图片。');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (selection !== attachmentSelection) return;
+      result = await api.importChatImage({ sessionId, bytes, name: file.name });
+    } else result = await api.selectChatAttachment({ sessionId });
     if (selection !== attachmentSelection || chatTurnCoordinator.getState().disposed) {
       if (result?.attachment) await api.removeChatAttachment({ sessionId, id: result.attachment.id });
       return;

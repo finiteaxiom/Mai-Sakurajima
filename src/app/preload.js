@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   clearCustomAvatar: (target) => ipcRenderer.invoke('chat:clear-custom-avatar', target),
   saveChatConfig: (config) => ipcRenderer.invoke('chat:save-config', config),
   getWorkArchive: (sessionId) => ipcRenderer.invoke('archive:get-work', sessionId),
+  importChatImage: (input) => ipcRenderer.invoke('chat-attachment:image', input),
   selectChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:select', input),
   removeChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:remove', input),
   // Chat 发送和停止都交给 Main；Renderer 不直接操作模型请求或会话文件。

@@ -54,6 +54,14 @@ async function verifyVision(contents, directory) {
     if (animationName() !== 'none') throw new Error('Clock did not stop');
     maiPages.close();
     await beginNewChat();
+    for (const kind of ['paste','drop']) {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob('${data}'), c => c.charCodeAt(0))], 'card.png', {type:'image/png'}));
+      if (kind === 'paste') messageInput.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer }));
+      else document.getElementById('composer').dispatchEvent(new DragEvent('drop', { dataTransfer: transfer }));
+      await wait(()=>pendingAttachment?.kind === 'image');
+      await removeChatAttachment();
+    }
     const pick = async () => { attachFileButton.click(); await wait(()=>!!pendingAttachment); };
     await pick();
     if (!attachmentChip.querySelector('img')) throw new Error('Missing image preview');
@@ -83,6 +91,8 @@ async function verifyVision(contents, directory) {
       await wait(()=>regionDialog.open && !regionDialog.querySelector('[data-apply]').disabled);
     };
     await editRegion();
+    regionDialog.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove',{clientX:100,clientY:100}));
+    if (regionDialog.querySelector('.region-lens').hidden) throw new Error('No magnifier');
     for (const [i, value] of [128, 40, 300, 135].entries()) {
       const input = regionDialog.querySelectorAll('input')[i];
       input.value = value;
@@ -93,10 +103,14 @@ async function verifyVision(contents, directory) {
     await editRegion();
     regionDialog.querySelector('[data-cancel]').click();
     await wait(()=>!regionDialog.open);
+    const originalId = pendingAttachment.id;
+    attachmentChip.querySelector('[aria-pressed]').click();
     if (pendingAttachment.region.x !== 128) throw new Error('Cancel lost image selection');
     messageInput.value='只回答图片中的四位数字。';
     sendButton.click();
     await wait(()=>!chatTurnCoordinator.getState().busy);
+    if (!pendingAttachment || pendingAttachment.id === originalId || pendingAttachment.reuse) throw new Error('Image not renewed once');
+    await removeChatAttachment();
     const state=await api.getChatState();
     return {reply:state.messages.at(-1)?.content, count:state.messages.length, role:state.messages.at(-1)?.role, notice:notice.textContent};
   })()`);

@@ -12,6 +12,7 @@ function registerChatAttachmentIpc({ ipcMain, gateway, isChatSender }) {
     }
   });
   handle('chat-attachment:select', async ({ sessionId }) => ({ attachment: await gateway.select(sessionId) }));
+  handle('chat-attachment:image', ({ sessionId, name, bytes }) => ({ attachment: gateway.importImage(sessionId, name, bytes) }));
   handle('chat-attachment:remove', ({ sessionId, id }) => { gateway.remove(sessionId, id); });
 }
 

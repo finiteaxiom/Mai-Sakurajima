@@ -11,6 +11,26 @@
     const image = new Image();
     const context = canvas.getContext('2d');
     let start, result;
+    const lens = document.createElement('canvas');
+    lens.width = lens.height = 144;
+    lens.className = 'region-lens';
+    lens.hidden = true;
+    lens.setAttribute('aria-hidden', 'true');
+    dialog.append(lens);
+    const zoom = lens.getContext('2d');
+    function magnify(event) {
+      const [x, y] = point(event);
+      const box = canvas.getBoundingClientRect(), frame = dialog.getBoundingClientRect();
+      const scale = box.width * 3 / width;
+      zoom.clearRect(0, 0, 144, 144);
+      zoom.drawImage(image, 72 - x * scale, 72 - y * scale, width * scale, height * scale);
+      zoom.fillStyle = '#ae7bc8';
+      zoom.fillRect(64, 71, 16, 2);
+      zoom.fillRect(71, 64, 2, 16);
+      lens.style.left = (event.clientX > box.left + box.width / 2 ? 16 : dialog.clientWidth - 164) + 'px';
+      lens.style.top = (box.top - frame.top + dialog.scrollTop) + 'px';
+      lens.hidden = false;
+    }
     const events = new AbortController();
     const listen = (element, type, handler) => element.addEventListener(type, handler, { signal: events.signal });
     const read = () => Object.fromEntries(fields.map((field, i) => [keys[i], field.valueAsNumber]));
@@ -61,7 +81,9 @@
         start = point(event);
         canvas.setPointerCapture(event.pointerId);
       });
-      listen(canvas, 'pointermove', update);
+      listen(canvas, 'pointermove', event => { update(event); magnify(event); });
+      listen(canvas, 'pointerleave', () => { lens.hidden = true; });
+      listen(canvas, 'pointerup', () => { lens.hidden = true; });
       listen(canvas, 'pointerup', event => { update(event); start = null; });
       listen(canvas, 'lostpointercapture', () => { start = null; });
       listen(apply, 'click', () => {
@@ -80,6 +102,7 @@
       return result;
     } finally {
       events.abort();
+      lens.remove();
       if (dialog.open) dialog.close();
       canvas.width = canvas.height = 1;
     }

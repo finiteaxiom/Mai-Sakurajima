@@ -28,8 +28,10 @@ function registerChatIpc({
       request.assertCurrent();
       const attachmentId = !Array.isArray(input) && input?.attachmentId;
       if (attachmentId && !isChatAttachmentSender(event)) throw new AttachmentError('请在当前聊天中发送附件。');
-      const workspaceContext = attachmentId ? chatAttachmentGateway.consume(sessionId, attachmentId, input.imageRegion) : null;
-      return await getChatService().send({
+      let renew;
+      const workspaceContext = attachmentId ? chatAttachmentGateway.consume(sessionId, attachmentId, input.imageRegion,
+        input.reuseImage === true ? callback => { renew = callback; } : undefined) : null;
+      const result = await getChatService().send({
         messages: cleanMessages,
         sessionId,
         requestId: request.requestId,
@@ -43,6 +45,11 @@ function registerChatIpc({
           } : null,
         diagnostic: createLlmDiagnostic('chat_response', 'ChatService.send')
       });
+      if (renew && !result.cancelled && !request.controller.signal.aborted) {
+        const nextImageId = renew();
+        if (nextImageId) return { ...result, nextImageId };
+      }
+      return result;
     } catch (error) {
       if (request.status === 'cancelled' || request.controller.signal.aborted) {
         return {

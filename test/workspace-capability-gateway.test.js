@@ -92,3 +92,23 @@ test('linked files cannot be attached', async t => {
   fs.linkSync(state.path, path.join(path.dirname(state.path), 'alias.md'));
   await assert.rejects(gateway.select('first'), /链接/);
 });
+
+test('image transfer checks the name, size and session and rotates a token only once', t => {
+  const { gateway } = fixture(t);
+  gateway.prepareImage = () => ({ pixels: () => Buffer.from('pixels') });
+  const bytes = new Uint8Array([1]);
+  for (const name of ['password.png', '../file.png', 'file.gif']) {
+    assert.throws(() => gateway.importImage('first', name, bytes));
+  }
+  assert.throws(() => gateway.importImage('first', 'a.jpg', new Uint8Array(8388609)));
+  const { id } = gateway.importImage('first', 'a.png', bytes);
+  let renew;
+  gateway.consume('first', id, null, fn => { renew = fn; });
+  assert.throws(() => gateway.consume('first', id));
+  const next = renew();
+  assert.notEqual(next, id);
+  assert.equal(renew(), null);
+  gateway.consume('first', next, null, fn => { renew = fn; });
+  gateway.clear();
+  assert.equal(renew(), null);
+});
