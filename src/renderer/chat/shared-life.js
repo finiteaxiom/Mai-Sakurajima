@@ -197,7 +197,7 @@ const CONTINUITY_TYPE_LABELS = {
   project: '项目',
   habit: '习惯',
   moment: '朋友圈',
-  episode: '共同日记',
+  episode: '共同回忆',
   topic: '未完话题'
 };
 

@@ -20,6 +20,8 @@ async function verifyVision(contents, directory) {
   fs.writeFileSync(file, Buffer.from(data, 'base64'));
   const jpeg = path.join(directory, 'preview.jpg');
   fs.writeFileSync(jpeg, require('electron').nativeImage.createFromPath(file).toJPEG(90));
+  const exported = path.join(directory, 'saved-region.png');
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: exported });
   let selections = 0;
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [++selections === 1 ? jpeg : file] });
   // Wait for the real inference process to receive a normalized snapshot before cancelling.
@@ -98,6 +100,8 @@ async function verifyVision(contents, directory) {
       input.value = value;
       input.dispatchEvent(new Event('input'));
     }
+    regionDialog.querySelector('[data-save-region]').click();
+    await wait(()=>regionDialog.querySelector('[data-save-status]').textContent.includes('已保存'));
     regionDialog.querySelector('[data-apply]').click();
     await wait(()=>pendingAttachment.region?.width === 300);
     await editRegion();
@@ -117,6 +121,7 @@ async function verifyVision(contents, directory) {
   const [result] = await Promise.all([verify, cancelStartedInference()]);
   assert.ok(!fs.readdirSync(directory).some(name => name.startsWith('mai-visual-turn-')));
   assert.equal(result.role, 'assistant', result.notice);
+  assert.deepEqual(require('electron').nativeImage.createFromPath(exported).getSize(), {width:900,height:405});
   assert.equal(result.count, 2);
   assert.equal(result.reply.trim(), '6385');
   assert.doesNotMatch(result.reply, /<think>|<\|im_/);

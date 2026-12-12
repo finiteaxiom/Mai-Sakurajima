@@ -167,7 +167,10 @@
 .album-tools { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; flex-wrap: wrap; }
 .album-tools label { display: flex; align-items: center; gap: 6px; }
 .album-tools input[type=checkbox] { width: auto; }
-#album-query { flex: 1 1 150px; min-width: 0; }
+#album-query { flex: 1 1 150px; min-width: 0; padding: 8px 14px; }
+.album-tools label { color: var(--mai-text-secondary); font-size: 14px; }
+#image-region [data-save-region] { margin-right: auto; }
+#image-region [data-save-status]:not(:empty) { margin: 8px 0; font-size: 13px; }
 #episodes-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 14px; }
 #episodes-list h3 { grid-column: 1/-1; font-size: 15px; margin: 8px 0 0; }
 #episodes-list article { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; overflow-wrap: anywhere; }

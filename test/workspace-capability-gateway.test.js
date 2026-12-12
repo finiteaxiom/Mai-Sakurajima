@@ -112,3 +112,16 @@ test('image transfer checks the name, size and session and rotates a token only 
   gateway.clear();
   assert.equal(renew(), null);
 });
+
+test('saving an image requires an explicit new destination and a still current token', async t => {
+  const { gateway, file, state } = fixture(t);
+  gateway.prepareImage = () => ({ pixels: () => Buffer.from('pixels') });
+  const { id } = gateway.importImage('first', 'a.png', new Uint8Array([1]));
+  file('existing.png', 'original');
+  gateway.pickDestination = async () => state.path;
+  await assert.rejects(gateway.saveRegion('first', id), /已存在/);
+  assert.equal(fs.readFileSync(state.path,'utf8'), 'original');
+  gateway.pickDestination = async () => { gateway.clear(); return state.path + '.png'; };
+  await assert.rejects(gateway.saveRegion('first', id), /失效/);
+  assert.ok(!fs.existsSync(state.path + '.png'));
+});

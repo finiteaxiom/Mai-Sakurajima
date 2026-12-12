@@ -343,6 +343,16 @@ if (!process.versions.electron) {
         }
         assert.equal(await run(`document.querySelectorAll('.memory-correction-actions button').length`),4);
         assert.equal(await run(`!document.getElementById('projects-panel').classList.contains('shared-life-panel--hidden')`),true);
+        await run("selectSharedLifeTab('episodes')");
+        await delay();
+        await capture('memory-album');
+        assert.equal(await run("episodesList.querySelectorAll('h3').length"), 1);
+        assert.equal(await run("['dawn','day','dusk','night'].includes(document.documentElement.dataset.scene)"), true);
+        assert.equal(await run("albumQuery.value='unmatched-57321';albumQuery.dispatchEvent(new Event('input'));episodesList.children.length"), 0);
+        assert.equal(await run("albumQuery.value='';albumQuery.dispatchEvent(new Event('input'));episodesList.querySelectorAll('article').length"), 1);
+        await run("importantOnly.click()");
+        assert.equal(await run("episodesList.querySelectorAll('article').length === Number(Boolean(sharedLifeState.episodes[0].pinned))"), true);
+        await run("importantOnly.click()");
         await run(`document.getElementById('timeline-tab').click()`);
         assert.equal(await run(`!!document.getElementById('world-activity').textContent && !document.getElementById('timeline-panel').classList.contains('shared-life-panel--hidden')`),true);
       }

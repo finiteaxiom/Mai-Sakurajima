@@ -8,6 +8,13 @@ function createAttachmentSession({ dialog, getChatWindow, getActiveSessionId }) 
     assertActiveSession(sessionId) {
       if (!sessionId || sessionId !== getActiveSessionId()) throw new AttachmentError('当前聊天已切换，请重新选择附件。');
     },
+    async pickDestination() {
+      const result = await dialog.showSaveDialog(getChatWindow(), {
+        title: '收藏选区到本机文件夹', defaultPath: 'Mai-' + Date.now() + '.png',
+        filters: [{ name: 'PNG 图片', extensions: ['png'] }], properties: ['dontAddToRecent']
+      });
+      return result.canceled ? '' : result.filePath;
+    },
     async selectFile() {
       const selected = await dialog.showOpenDialog(getChatWindow(), {
         properties: ['openFile', 'dontAddToRecent'],

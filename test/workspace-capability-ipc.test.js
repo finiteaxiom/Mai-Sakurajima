@@ -15,7 +15,7 @@ test('only the Chat frame may select a file with the native picker or remove its
       remove: (...args) => { calls.push(args); }
     }
   });
-  assert.deepEqual([...handlers.keys()].sort(), ['chat-attachment:image', 'chat-attachment:remove', 'chat-attachment:select']);
+  assert.deepEqual([...handlers.keys()].sort(), ['chat-attachment:image', 'chat-attachment:remove', 'chat-attachment:save-region', 'chat-attachment:select']);
   assert.equal((await handlers.get('chat-attachment:image')({}, { sessionId: 'first' })).ok, false);
   const select = handlers.get('chat-attachment:select');
   assert.equal((await select({}, { sessionId: 'first' })).ok, false);

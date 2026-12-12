@@ -76,7 +76,8 @@ async function readAttachment(selected, prepareImage) {
 }
 
 class ChatAttachmentGateway {
-  constructor({ selectFile, assertActiveSession, prepareImage }) {
+  constructor({ selectFile, assertActiveSession, prepareImage, pickDestination }) {
+    this.pickDestination = pickDestination;
     this.prepareImage = prepareImage;
     this.selectFile = selectFile;
     this.assertActiveSession = assertActiveSession;
@@ -125,6 +126,24 @@ class ChatAttachmentGateway {
       return { id, name: payload.relativePath, kind: 'image', width, height, preview, thumbnail };
     }
     return { id, name: payload.relativePath, contentTruncated: payload.contentTruncated };
+  }
+
+  async saveRegion(sessionId, id, region) {
+    this.assertActiveSession(sessionId);
+    const item = this.pending;
+    if (!item || item.sessionId !== sessionId || item.id !== id || item.payload.kind !== 'image') throw new AttachmentError(EXPIRED);
+    const bytes = item.payload.pixels(region);
+    const target = await this.pickDestination();
+    if (!target) return false;
+    this.assertActiveSession(sessionId);
+    if (this.pending !== item) throw new AttachmentError(EXPIRED);
+    if (!/\.png$/i.test(target)) throw new AttachmentError('请保存为 PNG 图片。');
+    requireSafePath(target);
+    try { await fs.promises.writeFile(target, bytes, { flag: 'wx' }); }
+    catch (error) {
+      throw new AttachmentError(error.code === 'EEXIST' ? '文件已存在，请另选新文件名。' : '无法保存图片，请重试。');
+    }
+    return true;
   }
 
   remove(sessionId, id) {

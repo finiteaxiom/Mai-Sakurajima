@@ -8,6 +8,11 @@
   window.chooseImageRegion = async attachment => {
     if (dialog.open) return null;
     const { width, height } = attachment;
+    const save = dialog.querySelector('[data-save-region]');
+    const status = dialog.querySelector('[data-save-status]');
+    status.textContent = '';
+    const sessionId = activeChatSessionId();
+    let saving = false;
     const image = new Image();
     const context = canvas.getContext('2d');
     let start, result;
@@ -39,6 +44,7 @@
       const { x, y, width: w, height: h } = read();
       apply.disabled = ![x,y,w,h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1
         || x + w > width || y + h > height;
+      save.disabled = saving || apply.disabled;
       if (!image.naturalWidth) return;
       context.drawImage(image, 0, 0);
       if (apply.disabled) return;
@@ -67,7 +73,18 @@
     dialog.showModal();
     const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     try {
-      apply.disabled = true;
+      apply.disabled = save.disabled = true;
+      listen(save, 'click', async () => {
+        saving = save.disabled = true;
+        try {
+          const saved = await api.saveChatRegion({ sessionId, id: attachment.id, region: read() });
+          if (!events.signal.aborted) status.textContent = saved.ok ? (saved.saved ? '选区已保存为本地 PNG，不会加入聊天记录。' : '') : saved.error.userMessage;
+        } catch { if (!events.signal.aborted) status.textContent = '无法保存选区。'; }
+        finally {
+          saving = false;
+          if (!events.signal.aborted) save.disabled = apply.disabled;
+        }
+      });
       listen(dialog.querySelector('[data-cancel]'), 'click', () => dialog.close());
       image.src = attachment.preview;
       await image.decode();

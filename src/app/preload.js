@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   clearCustomAvatar: (target) => ipcRenderer.invoke('chat:clear-custom-avatar', target),
   saveChatConfig: (config) => ipcRenderer.invoke('chat:save-config', config),
   getWorkArchive: (sessionId) => ipcRenderer.invoke('archive:get-work', sessionId),
+  saveChatRegion: input => ipcRenderer.invoke('chat-attachment:save-region', input),
   importChatImage: (input) => ipcRenderer.invoke('chat-attachment:image', input),
   selectChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:select', input),
   removeChatAttachment: (input) => ipcRenderer.invoke('chat-attachment:remove', input),
