@@ -48,6 +48,28 @@ if (!process.versions.electron) {
     const waitFor = async (win, expression) => { for (let i = 0; i < 160; i++) { if (await run(win, expression)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw new Error('UI did not settle: ' + expression); };
     manager.createWindow();
     await new Promise(resolve => pet.webContents.once('did-finish-load', resolve));
+    await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study'");
+    pet.webContents.send('timer:state', { active: true, mode: 'reading' });
+    await waitFor(pet, "currentState === 'study'");
+    pet.webContents.send('timer:state', { active: false });
+    await waitFor(pet, "currentState === 'idle'");
+    await run(pet, "showAiPayload({ emotion:'happy', action:'idle' })");
+    assert.equal(await run(pet, "currentState"), 'jump');
+    await run(pet, "setState('idle'); window.paintCount = 0; const originalDraw = context.drawImage.bind(context); context.drawImage = (...args) => { window.paintCount++; originalDraw(...args); }; true");
+    const countPaints = () => run(pet, "new Promise(resolve => { window.paintCount = 0; setTimeout(() => resolve(window.paintCount), 1250); })");
+    const idle = await countPaints();
+    pet.webContents.send('pet:reduce-motion', true);
+    await waitFor(pet, 'userReducedOutfitMotion');
+    const reduced = await countPaints();
+    pet.webContents.send('pet:screen-locked', true);
+    pet.webContents.send('pet:reduce-motion', false);
+    await waitFor(pet, 'screenLocked && !userReducedOutfitMotion');
+    const locked = await countPaints();
+    pet.webContents.send('pet:screen-locked', false);
+    await waitFor(pet, '!screenLocked');
+    assert.equal(locked, 0);
+    assert.equal(reduced, 0);
+    console.log(JSON.stringify({ idle, reduced, locked, intervalMs: 1250 }));
     // The real native menu opens the production wardrobe window.
     manager.buildMenu().items.find(item => item.label === '衣橱与动作…').click();
     const wardrobe = manager.getWardrobeWindow();
