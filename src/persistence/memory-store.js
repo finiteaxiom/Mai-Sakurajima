@@ -1,4 +1,4 @@
-const { readJsonFile, preserveFileAtomically, ensureFileBackup, writeJsonAtomic: persistJsonAtomic } = require('./json-persistence');
+const { readJsonFile, preserveFileAtomically, ensureFileBackup, writeFileAtomic } = require('./json-persistence');
 const path = require('path');
 const { normalizeMemoryState } = require('./memory-schema');
 const { normalizeMomentReplyText, normalizeMomentText } = require('../life/moments');
@@ -11,9 +11,12 @@ function createMemoryStore({
   data, memoryPath, safeFileTimestamp, rebuildMemoriesFromHistory,
   rebuildSharedLifeFromHistory, assertProductDataWritable
 }) {
-  let lastSavedMemoryState = structuredClone(data.memory);
+  // 保留上次提交的不可变文本。仅在回滚时重新解析，避免正常保存的两次深拷贝。
+  let rollbackJson = JSON.stringify(data.memory);
+  let committedJson;
 
   function loadMemory() {
+    committedJson = undefined;
     const source = memoryPath();
     let loaded;
     try {
@@ -27,14 +30,14 @@ function createMemoryStore({
       preserveFileAtomically(source, recoveryPath);
       console.error(`Unreadable memory database was preserved at ${recoveryPath}:`, error);
       data.memory = normalizeMemoryState({});
-      lastSavedMemoryState = structuredClone(data.memory);
+      rollbackJson = JSON.stringify(data.memory);
       saveMemory();
       return;
     }
 
     if (!loaded.exists) {
       data.memory = normalizeMemoryState({});
-      lastSavedMemoryState = structuredClone(data.memory);
+      rollbackJson = JSON.stringify(data.memory);
       return;
     }
 
@@ -49,7 +52,7 @@ function createMemoryStore({
     const needsSchemaUpgrade = Number(stored?.version || 0) < MEMORY_SCHEMA_VERSION;
     if (needsSchemaUpgrade) backupMemoryBeforeUpgrade(Number(stored?.version || 0));
     data.memory = normalized;
-    lastSavedMemoryState = structuredClone(normalized);
+    rollbackJson = JSON.stringify(normalized);
     if (needsSchemaUpgrade && Number(stored?.version || 0) < 11) {
       if (Number(stored?.version || 0) < 7) rebuildMemoriesFromHistory({ save: false });
       if (Number(stored?.version || 0) < 8) rebuildSharedLifeFromHistory({ save: false });
@@ -74,20 +77,22 @@ function createMemoryStore({
   }
 
   function saveMemory() {
-    const rollbackState = structuredClone(lastSavedMemoryState || data.memory);
     try {
       assertProductDataWritable();
       synchronizeLifeHubState(data.memory);
-      persistJsonAtomic(memoryPath(), data.memory);
-      lastSavedMemoryState = structuredClone(data.memory);
+      const next = JSON.stringify(data.memory, null, 2);
+      if (next === committedJson && fs.existsSync(memoryPath())) return;
+      writeFileAtomic(memoryPath(), Buffer.from(next, 'utf8'));
+      committedJson = rollbackJson = next;
     } catch (error) {
-      data.memory = rollbackState;
+      data.memory = JSON.parse(rollbackJson);
       throw error;
     }
   }
 
   function markMemorySaved() {
-    lastSavedMemoryState = structuredClone(data.memory);
+    committedJson = undefined;
+    rollbackJson = JSON.stringify(data.memory);
   }
 
   return {
