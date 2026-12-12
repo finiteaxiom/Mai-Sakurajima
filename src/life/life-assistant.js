@@ -319,6 +319,14 @@ function todayUsage(state, now = Date.now()) {
   return { apps: day.apps.slice(0, 20), totalSeconds, productiveSeconds };
 }
 
+function reflectOnFocus(value, id, text) {
+  const state = normalizeAssistantState(value);
+  const item = state.focusSessions.find(entry => entry.id === id && entry.status === 'completed');
+  if (!item || typeof text !== 'string' || text.length > 500) throw new Error('请检查专注记录及回顾长度。');
+  item.reflection = cleanText(text, 500);
+  return state;
+}
+
 function todayFocus(state, now = Date.now()) {
   const date = localDateKey(now);
   const sessions = state.focusSessions.filter((item) => localDateKey(item.startedAt) === date && item.status === 'completed');
@@ -537,7 +545,7 @@ module.exports = {
   defaultAssistantState,
   ensureBriefing,
   ensureMaiPlan,
-  finishFocusSession,
+  finishFocusSession, reflectOnFocus,
   localDateKey,
   markAssistantCue,
   normalizeAssistantState,

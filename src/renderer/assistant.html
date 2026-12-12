@@ -84,6 +84,11 @@
           <button class="button button--primary" type="submit">开始专注</button>
         </form>
         <div id="focus-summary" class="summary-strip"></div>
+        <div id="focus-review" hidden>
+          <label for="focus-note"></label>
+          <textarea id="focus-note" rows="3" maxlength="500" placeholder="这一段，最值得记下来的是……"></textarea>
+          <div class="item-actions"><button id="save-note" class="button button--primary">保存回顾</button><button id="cancel-note" class="button button--secondary">取消</button></div>
+        </div>
         <div id="focus-list" class="card-list"></div>
       </section>
 

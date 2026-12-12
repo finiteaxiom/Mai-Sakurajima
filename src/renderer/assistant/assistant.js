@@ -153,7 +153,25 @@ function renderCalendar() {
   });
 }
 
+const review = q('#focus-review');
+const focusNote = q('#focus-note');
+q('#cancel-note').onclick = () => { review.hidden = true; focusNote.value = ''; };
+q('#save-note').onclick = async () => {
+  review.inert = true;
+  try {
+    assistant = await api.saveFocusReflection(review.dataset.id, focusNote.value);
+    review.hidden = true;
+    focusNote.value = '';
+    renderAll();
+    notice('已更新专注回顾。');
+  } catch (error) { notice(errorText(error), true); }
+  finally { review.inert = false; }
+};
+
 function renderFocus() {
+  const start = q('#focus-form button');
+  start.disabled = Boolean(assistant.currentFocus);
+  start.textContent = start.disabled ? '正在专注' : '开始专注';
   q('#study-desk').classList.toggle('focus-running', assistant.currentFocus?.status === 'active');
   const today = assistant.today?.focus || { minutes: 0, studyMinutes: 0, sessions: [] };
   q('#focus-summary').textContent = `今天完成 ${today.sessions.length} 次专注，共 ${today.minutes} 分钟；学习与阅读 ${today.studyMinutes} 分钟。`;
@@ -161,7 +179,21 @@ function renderFocus() {
   const list = q('#focus-list'); list.innerHTML = '';
   const sessions = assistant.focusSessions || [];
   if (!sessions.length) return list.appendChild(empty('还没有完成的专注记录。'));
-  sessions.slice(0, 20).forEach((item) => list.appendChild(card(item.label, `${item.actualMinutes} 分钟`, `${formatDate(item.startedAt)} · ${item.mode} · ${item.status === 'completed' ? '完成' : '取消'}`)));
+  const modes = Object.fromEntries(Array.from(q('#focus-mode').options, option => [option.value, option.text]));
+  sessions.slice(0, 20).forEach(item => {
+    const completed = item.status === 'completed';
+    const node = card(item.label, item.reflection || item.actualMinutes + ' 分钟',
+      [formatDate(item.startedAt), modes[item.mode], completed ? '完成' : '取消', item.reflection && item.actualMinutes + ' 分钟'].filter(Boolean).join(' · '));
+    if (completed) node.append(button(item.reflection ? '编辑回顾' : '写下回顾', () => {
+      if (!review.hidden && review.dataset.id !== item.id) return notice('请先保存或取消当前回顾。');
+      if (review.hidden) focusNote.value = item.reflection || '';
+      review.dataset.id = item.id;
+      review.querySelector('label').textContent = '回顾 · ' + item.label;
+      review.hidden = false;
+      focusNote.focus();
+    }));
+    list.append(node);
+  });
 }
 
 function renderPromises() {

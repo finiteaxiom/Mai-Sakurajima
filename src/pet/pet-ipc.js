@@ -1,4 +1,5 @@
 const { screen } = require('electron');
+const { currentScheduleEntry } = require('../life/world-engine');
 
 function registerPetIpc({
   ipcMain, publicPetSettings, data, saveSettings, getMainWindow, WINDOW_WIDTH, WINDOW_HEIGHT,
@@ -12,6 +13,10 @@ function registerPetIpc({
       saveSettings();
     }
     return result;
+  });
+  ipcMain.handle('pet:activity', () => {
+    const { key, endsAt } = currentScheduleEntry();
+    return { key, endsAt };
   });
 
   ipcMain.handle('pet:get-context', () => ({

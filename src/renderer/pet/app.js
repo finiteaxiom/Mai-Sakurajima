@@ -213,6 +213,9 @@ const AUTONOMOUS_ACTIONS = [
 let spriteSheet = new Image();
 let frameTimer;
 let screenLocked = false;
+let focusMode = '';
+let scheduledAction = '';
+let activityTimer;
 let paintedCell = '';
 let currentState = 'idle';
 let frameIndex = 0;
@@ -300,6 +303,7 @@ function showSpeech(message) {
 }
 
 function setState(name, options = {}) {
+  if (name === 'idle' && focusMode) name = focusMode === 'rest' ? 'sleep' : 'study';
   if (!STATES[name]) {
     return;
   }
@@ -336,12 +340,15 @@ function setState(name, options = {}) {
 
 function scheduleAutonomy(delay = randomBetween(9000, 17000)) {
   clearTimeout(autonomyTimer);
+  if (focusMode) return;
   autonomyTimer = setTimeout(() => {
     if (screenLocked || document.hidden || drag || currentState !== 'idle') {
       scheduleAutonomy(5000);
       return;
     }
-    const action = outfitId === 'original' ? weightedAction() : {
+    const action = scheduledAction && Math.random() < .65
+      ? { name: scheduledAction, min: 6500, max: 10000 }
+      : outfitId === 'original' ? weightedAction() : {
       name: choose(['outfitPrimary', 'outfitSecondary', 'wave', 'sleep']), min: 6500, max: 10000
     };
     setState(action.name, { duration: randomBetween(action.min, action.max) });
@@ -550,7 +557,7 @@ document.addEventListener('contextmenu', (event) => {
 });
 
 setInterval(() => {
-  if (document.hidden || screenLocked || Date.now() - lastInteractionAt < 3 * 60 * 1000 || drag) {
+  if (document.hidden || screenLocked || focusMode || Date.now() - lastInteractionAt < 3 * 60 * 1000 || drag) {
     return;
   }
   lastInteractionAt = Date.now();
@@ -607,7 +614,39 @@ spriteSheet.addEventListener('error', () => {
 });
 spriteSheet.src = '../../assets/spritesheet-original.png';
 
+async function syncDailyActivity() {
+  clearTimeout(activityTimer);
+  if (document.hidden || !desktopApi.getPetActivity) return;
+  try {
+    const activity = await desktopApi.getPetActivity();
+    const actions = {
+      sleeping: 'sleep', waking: 'wave', reading: 'study', dinner: 'snack', lunch: 'snack',
+      'wind-down': 'sleep', 'late-night': 'lazy', 'morning-work': 'study', 'afternoon-work': 'work',
+      'slow-morning': 'snack', 'weekend-rest': 'lazy', movie: 'lazy'
+    };
+    scheduledAction = actions[activity.key] || '';
+    clearTimeout(activityTimer);
+    activityTimer = setTimeout(syncDailyActivity, Math.max(1000, Date.parse(activity.endsAt) - Date.now()));
+  } catch { scheduledAction = ''; }
+}
+document.addEventListener('visibilitychange', syncDailyActivity);
+syncDailyActivity();
+
+function syncFocus(state) {
+  const mode = state?.active ? state.mode || 'study' : '';
+  if (mode === focusMode) return;
+  focusMode = mode;
+  if (drag) return;
+  setState('idle');
+  scheduleAutonomy();
+}
+let timerReceived = false;
+desktopApi.onTimerState?.(state => {
+  timerReceived = true;
+  syncFocus(state);
+});
 desktopApi.getSettings().then((settings) => {
+  if (!timerReceived) syncFocus(settings.reminder);
   userReducedOutfitMotion = ['off', 'reduced'].includes(settings.appearance?.motion);
   refreshFrame();
   if (settings.firstLaunch) {
@@ -634,7 +673,9 @@ desktopApi.onInvisibleMode((enabled) => {
 function showAiPayload(payload, proactive = false) {
   const normalized = typeof payload === 'string' ? { content: payload } : (payload || {});
   const availableActions = new Set(Object.keys(STATES));
-  const action = availableActions.has(normalized.action) ? normalized.action : 'wave';
+  const reaction = { happy: 'jump', shy: 'love', sleepy: 'sleep', focused: 'study', concerned: 'idle', curious: 'wave' };
+  const action = normalized.action && normalized.action !== 'idle' && availableActions.has(normalized.action)
+    ? normalized.action : reaction[normalized.emotion] || 'idle';
   const durations = {
     idle: 4800,
     wave: 4300,

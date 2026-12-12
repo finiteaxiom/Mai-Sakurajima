@@ -542,7 +542,7 @@ function registerIpc() {
     publicAssistantState,
     updateAssistantSettings,
     createAssistantBriefing,
-    answerPromise,
+    answerPromise, saveFocusReflection,
     startFocus: (input) => {
       startReminder(input?.minutes, input?.label, input?.mode);
       openTimerWindow();
@@ -947,7 +947,7 @@ const {
 const {
   publicAssistantState, broadcastAssistantState, updateAssistantSettings,
   scheduleActivityTracking, createAssistantBriefing, answerPromise, stopActivityTracking,
-  hasActivityTimer
+  hasActivityTimer, saveFocusReflection
 } = createAssistantService({
   data, publicMindState, publicLifeItems,
   getChatWindow: () => chatWindow, saveSettings, scheduleKnowledgeRefresh,

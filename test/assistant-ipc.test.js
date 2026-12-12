@@ -16,13 +16,14 @@ function createHarness() {
   return { handlers, calls };
 }
 
-test('assistant IPC registers the existing five public channels', () => {
+test('assistant IPC registers only the expected public channels', () => {
   const { handlers } = createHarness();
   assert.deepEqual([...handlers.keys()], [
     'assistant:get-state',
     'assistant:save-settings',
     'assistant:create-briefing',
     'assistant:answer-promise',
+    'assistant:reflect-focus',
     'assistant:start-focus'
   ]);
 });

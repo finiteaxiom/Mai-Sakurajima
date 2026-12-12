@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('maiWardrobe', {
 contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
+  getPetActivity: () => ipcRenderer.invoke('pet:activity'),
   onScreenLocked: callback => {
     ipcRenderer.on('pet:screen-locked', (_event, locked) => callback(locked));
   },
@@ -114,6 +115,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   saveAssistantSettings: (input) => ipcRenderer.invoke('assistant:save-settings', input),
   createAssistantBriefing: (type) => ipcRenderer.invoke('assistant:create-briefing', type),
   answerPromise: (id, response) => ipcRenderer.invoke('assistant:answer-promise', id, response),
+  saveFocusReflection: (id, text) => ipcRenderer.invoke('assistant:reflect-focus', id, text),
   startFocusSession: (input) => ipcRenderer.invoke('assistant:start-focus', input),
   getKnowledgeState: () => ipcRenderer.invoke('knowledge:get-state'),
   searchKnowledge: (input) => ipcRenderer.invoke('knowledge:search', input),

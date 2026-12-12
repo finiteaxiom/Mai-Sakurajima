@@ -54,6 +54,10 @@ function createContactService({
   let girlfriendFollowUpTimer = null;
   let girlfriendMessageSending = false;
 
+  function focusDelay() {
+    return Math.max(0, (Number(getSettings().reminder?.endAt) || 0) - Date.now());
+  }
+
   const PROACTIVE_GREETINGS = {
     morning: ['早，学弟。我正翻今天的剧本。', '早上好。我刚把窗帘拉开。'],
     noon: ['到午饭时间了。今天我想吃点清淡的。'],
@@ -298,6 +302,7 @@ function createContactService({
     try {
     const greeting = await createProactiveConversationStarter(decision, sessionId, request);
     request.assertCurrent();
+    if (decision.reason !== 'manual_preview' && focusDelay()) return null;
     if (!conversationState.getSession(getMemoryState(), sessionId)) return null;
     const session = appendProactiveHistory(greeting, 'greeting', sessionId);
     if (decision.item?.id) {
@@ -375,6 +380,10 @@ function createContactService({
       let nextDelay = policyCheckDelay;
       try {
         const decisionNow = Date.now();
+        if (focusDelay()) {
+          nextDelay = focusDelay() + 60000;
+          return;
+        }
         let decision = decideProactive({
           now: decisionNow,
           mind: getMemoryState().mind,
@@ -466,7 +475,7 @@ function createContactService({
     const dueAt = baseTime + delayMinutes * 60 * 1000;
     const activeSession = String(relationship.waitingSessionId || '');
     const busyDelay = chatRequestLifecycle.hasSession(activeSession) ? 60 * 1000 : 0;
-    const delay = Math.max(1000, dueAt - Date.now(), quietHoursDelay(), busyDelay);
+    const delay = Math.max(1000, dueAt - Date.now(), quietHoursDelay(), busyDelay, focusDelay());
     girlfriendFollowUpTimer = setTimeout(deliverGirlfriendFollowUp, Math.min(delay, 2147483000));
   }
 
@@ -534,7 +543,7 @@ function createContactService({
     if (!relationship.waitingSince || relationship.followUpCount >= policy.maxFollowUps) {
       return null;
     }
-    if (!force && quietHoursDelay() > 0) {
+    if (!force && (quietHoursDelay() > 0 || focusDelay())) {
       scheduleGirlfriendFollowUp();
       return null;
     }
@@ -572,6 +581,8 @@ function createContactService({
       );
       request.assertCurrent();
       if (
+        (!force && focusDelay() > 0)
+        ||
         getSettings().deepseek.girlfriendModeEnabled !== true
         || getMemoryState().relationship.waitingSince !== waitingMarker
         || getMemoryState().relationship.waitingSessionId !== waitingSessionId

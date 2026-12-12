@@ -24,6 +24,8 @@ function createReminderService({
 
   function broadcastTimerState() {
     const state = publicReminderState();
+    const pet = getMainWindow();
+    if (pet && !pet.isDestroyed()) pet.webContents.send('timer:state', state);
     if (getTimerWindow() && !getTimerWindow().isDestroyed()) {
       getTimerWindow().webContents.send('timer:state', state);
     }
@@ -55,6 +57,7 @@ function createReminderService({
   }
 
   function startReminder(minutes, label, mode = 'study') {
+    if (publicReminderState().active) throw new Error('已有计时正在进行，请先结束当前计时。');
     const normalizedMinutes = Number(minutes);
     if (!Number.isFinite(normalizedMinutes) || normalizedMinutes < 1 || normalizedMinutes > 180) {
       throw new Error('倒计时必须在 1 到 180 分钟之间。');

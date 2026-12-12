@@ -1,5 +1,5 @@
 const { advanceWorldState } = require('./world-engine');
-const { ensureMaiPlan, publicAssistantState: buildPublicAssistantState, applyActivitySample, ensureBriefing, answerAssistantPromise } = require('./life-assistant');
+const { reflectOnFocus, ensureMaiPlan, publicAssistantState: buildPublicAssistantState, applyActivitySample, ensureBriefing, answerAssistantPromise } = require('./life-assistant');
 const { readForegroundApplication } = require('./activity-tracker');
 const { publicContinuityState: buildPublicContinuityState } = require('./continuity-engine');
 
@@ -27,6 +27,12 @@ function createAssistantService({
         activityTrackingEnabled: data.settings.assistant.activityTrackingEnabled === true
       }
     });
+  }
+
+  function saveFocusReflection(id, text) {
+    data.memory.assistant = reflectOnFocus(data.memory.assistant, id, text);
+    saveMemory();
+    return broadcastAssistantState();
   }
 
   function broadcastAssistantState() {
@@ -128,7 +134,7 @@ function createAssistantService({
   }
 
   return {
-    publicAssistantState, broadcastAssistantState, updateAssistantSettings,
+    saveFocusReflection, publicAssistantState, broadcastAssistantState, updateAssistantSettings,
     scheduleActivityTracking, createAssistantBriefing, answerPromise, stopActivityTracking,
     hasActivityTimer
   };

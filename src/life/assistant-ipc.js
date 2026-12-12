@@ -5,12 +5,13 @@ function registerAssistantIpc({
   updateAssistantSettings,
   createAssistantBriefing,
   answerPromise,
-  startFocus
+  startFocus, saveFocusReflection
 }) {
   ipcMain.handle('assistant:get-state', () => publicAssistantState());
   ipcMain.handle('assistant:save-settings', (_event, input) => updateAssistantSettings(input));
   ipcMain.handle('assistant:create-briefing', (_event, type) => createAssistantBriefing(type));
   ipcMain.handle('assistant:answer-promise', (_event, id, response) => answerPromise(id, response));
+  ipcMain.handle('assistant:reflect-focus', (_event, id, text) => saveFocusReflection(id, text));
   ipcMain.handle('assistant:start-focus', (_event, input) => startFocus(input));
 }
 

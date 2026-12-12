@@ -43,7 +43,8 @@ function render() {
   countdown.textContent = formatTime(active ? remaining : (Number(minutesInput.value) || 25) * 60 * 1000);
   timerLabel.textContent = active ? timerState.label : '准备开始';
   timerStatus.textContent = pending ? (pendingOperation === 'start' ? '正在开始计时…' : '正在取消计时…')
-    : active ? '麻衣正在替你看着时间' : timerState.endAt > 0 ? '时间到了' : '选择时长后开始';
+    : active ? (remaining <= 60000 ? '最后一分钟，慢慢收尾吧' : '麻衣正在替你看着时间')
+    : timerState.endAt > 0 ? '时间到了' : '选择时长后开始';
   startButton.disabled = active || pending;
   cancelButton.disabled = !active || pending;
   startButton.textContent = pendingOperation === 'start' ? '正在开始…' : '开始专注';
