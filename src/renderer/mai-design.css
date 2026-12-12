@@ -27,9 +27,9 @@
   --mai-floating-surface: #FFFFFF;
   --mai-interactive-surface: #F0EFED;
   --mai-wallpaper-overlay: rgba(243,242,245,.28);
-  --mai-radius-small: 10px;
-  --mai-radius-medium: 16px;
-  --mai-radius-large: 20px;
+  --mai-radius-small: 8px;
+  --mai-radius-medium: 12px;
+  --mai-radius-large: 16px;
   --mai-radius-panel: 24px;
   --mai-radius-pill: 999px;
   --mai-space-1: 4px; --mai-space-2: 8px; --mai-space-3: 12px;
@@ -37,7 +37,7 @@
   --mai-blur-frame: blur(14px);
   --mai-blur-panel: blur(12px);
   --mai-glass-shadow: 0 8px 28px rgba(40,30,55,.09);
-  --mai-motion-fast: 100ms; --mai-motion-normal: 140ms; --mai-motion-slow: 180ms;
+  --mai-motion-fast: 120ms; --mai-motion-normal: 140ms; --mai-motion-slow: 200ms;
   --mai-ease: cubic-bezier(.2,.8,.2,1);
   --mai-ui-scale: 1; --mai-glass-opacity: 72%;
   --mai-control-height: 42px; --mai-icon-button-size: 36px; --mai-composer-min-height: 72px;

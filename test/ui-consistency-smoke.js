@@ -47,10 +47,12 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
       const pages=[['memory-button','memory-overlay','close-memory'],['life-button','life-overlay','close-life'],['shared-life-button','shared-life-overlay','close-shared-life'],['moments-button','moments-overlay','close-moments']];
       for(const [button,overlay,close] of pages){
         await run(chat,`document.getElementById('${button}').focus();document.getElementById('${button}').click()`);await wait(150);
-        await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && chatApp.inert`);
+        const embedded = overlay === 'moments-overlay';
+        await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && chatApp.inert === ${!embedded}`);
+        if (embedded) await check(chat, `${t} timeline keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '私人朋友圈'`);
         await capture(chat,`${overlay}-${t}`);
         await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);await wait(40);
-        await check(chat,`${t} ${overlay} restores opener`,`document.getElementById('${overlay}').inert && document.activeElement===document.getElementById('${button}')`);
+        await check(chat,`${t} ${overlay} restores opener`,`!document.getElementById('${overlay}').getClientRects().length && document.activeElement===document.getElementById('${button}')`);
       }
       await run(chat,`openSettings('appearance')`);await capture(chat,`appearance-settings-${t}`);
       await run(chat,`window.maiSettingsView.select('diagnostics');document.getElementById('diagnostics-refresh').click()`);await wait(80);await capture(chat,`diagnostics-${t}`);

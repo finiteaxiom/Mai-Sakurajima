@@ -24,6 +24,7 @@
     assistant.contentWindow.selectTab(tab);
   }
   function open(page) {
+    document.getElementById('moments-overlay').classList.add('overlay--hidden');
     if (page === 'wardrobe') {
       wardrobe ||= mount('wardrobe');
       if (assistant) assistant.hidden = true;
@@ -53,8 +54,20 @@
   });
   const shell = document.querySelector('.chat-app');
   shell.append(dialog);
+  const moments = document.getElementById('moments-overlay');
+  const heading = document.getElementById('page-heading');
+  const conversation = document.getElementById('active-session-title');
+  function updateHeading() {
+    const title = dialog.open ? dialog.dataset.title : moments.classList.contains('overlay--hidden') ? '' : '私人朋友圈';
+    heading.textContent = title;
+    heading.hidden = !title;
+    conversation.hidden = Boolean(title);
+  }
+  const navigation = new MutationObserver(updateHeading);
+  navigation.observe(dialog, { attributes: true, attributeFilter: ['open', 'data-title'] });
+  navigation.observe(moments, { attributes: true, attributeFilter: ['class'] });
   shell.addEventListener('click', event => {
-    if (event.target.closest('#workspace-sidebar-toggle')) return;
+    if (event.target.closest('#workspace-sidebar-toggle, #companion-inspector-toggle, #close-companion-inspector')) return;
     if (dialog.open && !dialog.contains(event.target) && event.target.closest('button')) close();
   }, true);
   document.addEventListener('keydown', event => {

@@ -54,7 +54,8 @@
             <button id="open-timer" class="button button--primary" type="button">开始一段专注</button>
           </article>
         </div>
-        <div class="section-heading"><div><span class="card-label">DAILY RHYTHM</span><h2>简报与复盘</h2></div></div>
+        <div id="today-agenda"></div>
+        <div class="section-heading"><div><h2>简报与复盘</h2></div></div>
         <div class="action-row">
           <button id="create-morning" class="button button--secondary" type="button">生成今日晨报</button>
           <button id="create-review" class="button button--secondary" type="button">生成晚间复盘</button>
@@ -63,7 +64,7 @@
       </section>
 
       <section id="calendar-panel" class="panel is-hidden">
-        <div class="section-heading"><div><span class="card-label">CALENDAR</span><h2>日历与待办</h2></div><p>明确时间的事项会进入主动提醒，但不会反复催促。</p></div>
+        <div class="section-heading"><div><h2>日历与待办</h2></div><p>明确时间的事项会进入主动提醒，但不会反复催促。</p></div>
         <form id="calendar-form" class="editor-grid">
           <input id="calendar-title" maxlength="100" placeholder="事项名称" required>
           <input id="calendar-due" type="datetime-local" required>
@@ -75,7 +76,7 @@
       </section>
 
       <section id="focus-panel" class="panel is-hidden">
-        <div class="section-heading"><div><span class="card-label">FOCUS</span><h2>学习模式与番茄钟</h2></div><p>结束后自动计入当天专注统计。</p></div>
+        <div class="section-heading"><div><h2>学习模式与番茄钟</h2></div><p>结束后自动计入当天专注统计。</p></div>
         <form id="focus-form" class="editor-grid">
           <input id="focus-label" maxlength="80" value="学习" placeholder="这次要做什么">
           <select id="focus-mode"><option value="study">学习</option><option value="reading">阅读</option><option value="work">工作</option><option value="creative">创作</option><option value="rest">休息</option><option value="custom">其他</option></select>
@@ -87,12 +88,12 @@
       </section>
 
       <section id="promises-panel" class="panel is-hidden">
-        <div class="section-heading"><div><span class="card-label">PROMISES</span><h2>承诺兑现</h2></div><p>只记录有用户原话证据的承诺；同一项最多主动询问三次。</p></div>
+        <div class="section-heading"><div><h2>承诺兑现</h2></div><p>只记录有用户原话证据的承诺；同一项最多主动询问三次。</p></div>
         <div id="promise-list" class="card-list"></div>
       </section>
 
       <section id="usage-panel" class="panel is-hidden">
-        <div class="section-heading"><div><span class="card-label">ACTIVITY</span><h2>软件使用与工作时长</h2></div><p>只保存进程名称和聚合时长，不保存窗口标题、键盘输入、截图或文件内容。</p></div>
+        <div class="section-heading"><div><h2>软件使用与工作时长</h2></div><p>只保存进程名称和聚合时长，不保存窗口标题、键盘输入、截图或文件内容。</p></div>
         <article class="feature-card">
           <span class="card-label">当前前台应用</span><h2 id="current-app">感知已关闭</h2>
           <p id="usage-total"></p>
@@ -101,8 +102,13 @@
       </section>
 
       <section id="knowledge-panel" class="panel is-hidden">
-        <div class="section-heading"><h2>本地知识库</h2></div>
+        <h2 class="library-title">我的资料</h2>
         <div class="companion-scene scene-journal" aria-hidden="true"></div>
+        <form id="knowledge-search-form" class="search-row">
+          <input id="knowledge-search" type="search" maxlength="300" aria-label="搜索资料" placeholder="搜索可检索的资料">
+          <button class="button button--secondary" type="submit">搜索</button>
+        </form>
+        <div id="knowledge-results" class="card-list"></div>
         <label class="library-label" for="knowledge-library-select">导入到</label>
         <div class="knowledge-toolbar">
           <select id="knowledge-library-select" aria-describedby="library-access"></select>
@@ -110,11 +116,6 @@
           <button id="refresh-knowledge" class="button button--secondary" type="button">检查文件更新</button>
         </div>
         <p id="library-access" aria-live="polite"></p>
-        <form id="knowledge-search-form" class="search-row">
-          <input id="knowledge-search" type="search" maxlength="300" aria-label="搜索资料" placeholder="搜索可检索的资料">
-          <button class="button button--secondary" type="submit">搜索</button>
-        </form>
-        <div id="knowledge-results" class="card-list"></div>
         <details class="editor-details">
           <summary>新建本地笔记</summary>
           <form id="note-form" class="note-form">
@@ -131,6 +132,13 @@
             <button class="button button--secondary" type="submit">新建知识库</button>
           </form>
         </details>
+        <div class="document-filters" role="group" aria-label="筛选资料" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="notes" aria-pressed="false">笔记</button>
+          <button type="button" data-filter="pdf" aria-pressed="false">PDF</button>
+          <button type="button" data-filter="local" aria-pressed="false">仅本地</button>
+          <button type="button" data-filter="locked" aria-pressed="false">锁定</button>
+        </div>
         <div id="document-list" class="card-list"></div>
       </section>
 
@@ -174,6 +182,7 @@
     </div>
     <script src="avatar-fallback.js"></script>
     <script src="embedded-page.js"></script>
+    <script src="mood-labels.js"></script>
     <script src="appearance.js"></script>
     <script src="assistant/assistant.js"></script>
   </body>

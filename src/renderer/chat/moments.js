@@ -54,7 +54,17 @@ function renderMoments() {
     : '自动更新已关闭 · 仍可手动发布';
   momentsAutoStatus.classList.toggle('moments-auto-status--off', !enabled);
 
+  let previousDate;
   for (const moment of moments) {
+    const created = new Date(moment.createdAt);
+    const date = Number.isFinite(created.getTime()) ? created.toLocaleDateString('zh-CN', { dateStyle: 'long' }) : '';
+    if (date && date !== previousDate) {
+      const day = document.createElement('h3');
+      day.className = 'moment-date';
+      day.textContent = date;
+      momentsList.append(day);
+      previousDate = date;
+    }
     const article = document.createElement('article');
     article.className = 'moment-card';
 
@@ -69,7 +79,7 @@ function renderMoments() {
     const authorName = document.createElement('strong');
     authorName.textContent = '樱岛麻衣';
     const postedAt = document.createElement('time');
-    postedAt.textContent = momentTimestamp(moment.createdAt);
+    postedAt.textContent = date ? created.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : momentTimestamp(moment.createdAt);
     postedAt.dateTime = moment.createdAt || '';
     author.append(authorName, postedAt);
     header.append(avatar, author);
@@ -158,7 +168,7 @@ async function openMoments() {
 
 function closeMoments() {
   momentsOverlay.classList.add('overlay--hidden');
-  messageInput.focus();
+  momentsButton.focus({ preventScroll: true });
 }
 
 async function generateMoment() {

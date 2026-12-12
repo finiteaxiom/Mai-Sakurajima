@@ -34,8 +34,9 @@
       tail.forEach((char, i) => {
         const glyph = document.createElement('span');
         glyph.textContent = char;
+        if (char.length > 2 || /\s/.test(char)) glyph.className = 'reply-phrase';
         batch.append(glyph);
-        glyph.animate([{ opacity: 0.2, top: '3px' }, { opacity: 1, top: '0px' }],
+        glyph.animate([{ opacity: 0.2, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }],
           { duration: 150, delay: i * 14, fill: 'backwards', easing: 'ease-out' });
       });
       batch.className = 'reply-reveal';

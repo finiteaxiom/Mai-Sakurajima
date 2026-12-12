@@ -127,6 +127,19 @@ function renderCalendar() {
   const list = q('#calendar-list');
   list.innerHTML = '';
   const items = assistant.lifeItems || [];
+  const agenda = q('#today-agenda');
+  const today = new Date().toDateString();
+  const due = items.filter(item => !item.completed && new Date(item.effectiveDueAt || item.dueAt).toDateString() === today);
+  agenda.replaceChildren();
+  if (due.length) {
+    const heading = document.createElement('h3');
+    heading.textContent = '今天的安排';
+    agenda.append(heading);
+    for (const item of due.sort((a,b) => new Date(a.effectiveDueAt || a.dueAt) - new Date(b.effectiveDueAt || b.dueAt))) {
+      const time = new Date(item.effectiveDueAt || item.dueAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      agenda.append(button(time + '　' + item.title, () => selectTab('calendar')));
+    }
+  }
   if (!items.length) return list.appendChild(empty('还没有日历或待办事项。'));
   const recurringLabels = { none: '单次', daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' };
   items.forEach((item) => {
@@ -195,6 +208,15 @@ function showLibraryAccess() {
 }
 q('#knowledge-library-select').addEventListener('change', showLibraryAccess);
 
+let documentFilter = 'all';
+const indexLabels = { ready: '已索引', missing: '文件丢失', error: '索引失败', indexing: '正在索引' };
+q('.document-filters').addEventListener('click', event => {
+  const filter = event.target.closest('[data-filter]');
+  if (!filter) return;
+  documentFilter = filter.dataset.filter;
+  renderKnowledge();
+});
+
 function renderKnowledge() {
   const selector = q('#knowledge-library-select');
   const current = selector.value;
@@ -207,9 +229,15 @@ function renderKnowledge() {
   const docs = q('#document-list'); docs.innerHTML = '';
   q('#knowledge-panel').classList.toggle('has-documents', Boolean(knowledge.documents?.length));
   if (!knowledge.documents?.length) docs.appendChild(empty('还没有资料。导入一份文件，或新建一篇笔记。'));
+  q('.document-filters').hidden = !knowledge.documents?.length;
+  if (!knowledge.documents?.length) documentFilter = 'all';
+  qa('[data-filter]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.filter === documentFilter)));
   (knowledge.documents || []).forEach((entry) => {
     const library = knowledge.libraries.find((item) => item.id === entry.libraryId);
-    const node = card(entry.title, entry.sourcePath || '应用内笔记', `${library?.name || '知识库'} · ${privacyLabel(library?.privacy)} · ${entry.characterCount || 0} 字 · ${entry.status}`);
+    if (documentFilter === 'notes' && entry.sourcePath) return;
+    if (documentFilter === 'pdf' && !/\.pdf$/i.test(entry.sourcePath)) return;
+    if (['locked', 'local'].includes(documentFilter) && library?.privacy !== documentFilter) return;
+    const node = card(entry.title, entry.sourcePath || '应用内笔记', `${library?.name || '知识库'} · ${privacyLabel(library?.privacy)} · ${entry.characterCount || 0} 字 · ${indexLabels[entry.status] || '等待索引'}`);
     node.dataset.documentId = entry.id;
     const actions = document.createElement('div'); actions.className = 'item-actions';
     actions.append(button('移动资料', async (trigger) => {
@@ -229,6 +257,7 @@ function renderKnowledge() {
     }), button('删除索引', async () => { if (confirm(`删除“${entry.title}”的本地索引？原文件不会删除。`)) { knowledge = await api.deleteKnowledgeDocument(entry.id); renderKnowledge(); } }, true));
     node.appendChild(actions); docs.appendChild(node);
   });
+  if (!docs.childElementCount) docs.appendChild(empty('这个分类还没有资料。'));
   q('#hero-summary').textContent = `${knowledge.summary?.documents || 0} 份资料 · ${knowledge.summary?.libraries || 0} 个隐私分库 · 本地索引`;
 }
 
@@ -247,7 +276,7 @@ function renderAll() {
   if (!assistant || !knowledge) return;
   q('#mai-activity').textContent = assistant.mai?.currentActivity || '安排自己的生活';
   q('#mai-detail').textContent = `${assistant.mai?.location || '家里'} · 下一项：${assistant.mai?.nextActivity || '留一点自由时间'}`;
-  q('#mai-mood').textContent = `心情 ${assistant.mai?.mood || 'calm'} · 精力 ${assistant.mai?.energy || 0}`;
+  q('#mai-mood').textContent = MIND_MOOD_LABELS[assistant.mai?.mood] || '平静';
   q('#mai-plan').textContent = `个人计划：${assistant.mai?.personalPlan || '好好生活'}`;
   renderBriefs(); renderCalendar(); renderFocus(); renderPromises(); renderUsage(); renderKnowledge(); renderSettings();
 }
