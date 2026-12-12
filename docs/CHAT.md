@@ -20,6 +20,8 @@
 
 ## 当前请求生命周期
 
+渲染端由 `chat/composer.js` 协调发送与取消，`attachment-controller.js` 管理待发送附件，`conversation-history.js` 保存会话草稿和阅读位置。长会话由 `message-list.js` 按可视区域挂载 96 条历史消息，以占位元素保留滚动范围。跨消息选择时临时保留已选内容，结束选择后收回窗口。新到消息独立追加，存储容量与模型上下文预算仍由主进程管理。
+
 ```text
 Renderer chat:send
   -> Main chatSendHandler

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { createChatTurnCoordinator } = require('../src/renderer/chat/chat-turn-coordinator');
 
 function loadRendererFunction(sandbox, startMarker, endMarker, exportName) {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src/renderer', 'chat/chat.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src/renderer', 'chat/composer.js'), 'utf8');
   const start = source.indexOf(startMarker);
   const end = source.indexOf(endMarker, start);
   assert.ok(start >= 0 && end > start, `${exportName} should be present in the Renderer source`);

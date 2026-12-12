@@ -169,30 +169,31 @@ if (!process.versions.electron) {
     window.setContentSize(1440,900); await delay();
     // Long history uses one batch and never replays entry animations on hydration.
     await run(`loadHistory(Array.from({length:500},(_,i)=>({role:i%2?'assistant':'user',content:'合成历史 '+i+'：保留阅读位置，测试长内容。'.repeat(4)})))`);
-    async function windowLoadedHistory(count) {
-      for (let i = 0; i < 100; i++) {
-        if (await run("messagesElement.querySelectorAll('[data-history-index]').length") === count) return;
-        await delay(50);
-      }
-      throw new Error('Historical messages did not finish rendering');
+    async function checkWindow(first, last) {
+      await delay(100);
+      const indexes = await run("Array.from(messagesElement.querySelectorAll('[data-history-index]'), row => Number(row.dataset.historyIndex))");
+      assert.equal(indexes.length, 96);
+      assert.equal(indexes[0], first);
+      assert.equal(indexes.at(-1), last);
     }
-    assert.ok(await run("messagesElement.querySelectorAll('[data-history-index]').length < 500"));
-    await windowLoadedHistory(500);
+    await checkWindow(404, 499);
     assert.equal(await run(`document.querySelectorAll('.message--new').length`),0);
     await run(`messagesElement.scrollTop=240; messagesElement.dispatchEvent(new Event('scroll'));`);
     await run(`addMessage('assistant','阅读期间到达的新消息');`); await delay();
+    await checkWindow(0, 95);
     assert.equal(await run(`messagesElement.scrollTop`),240);
     assert.equal(await run(`document.getElementById('scroll-latest').hidden`),false);
     await run(`document.getElementById('scroll-latest').click()`); await delay();
     assert.equal(await run(`document.getElementById('scroll-latest').hidden`),true);
+    await checkWindow(404, 499);
     await run(`window.testScrollState = {activeSessionId:activeChatSessionId(), sessions:runtimeSessions, messages:conversation.slice()};
       window.testHistory = Array.from({length:160},(_,i)=>({role:'user',content:'会话位置 '+i}));
       projectChatState({...testScrollState,messages:testHistory});`);
-    await windowLoadedHistory(160);
+    await delay(100);
     await run(`messagesElement.scrollTop=320;messagesElement.dispatchEvent(new Event('scroll'));
       projectChatState({...testScrollState,activeSessionId:'scroll-other',messages:[]});
       projectChatState({...testScrollState,messages:testHistory});`); await delay();
-    await windowLoadedHistory(160);
+    await delay(100);
     assert.equal(await run('messagesElement.scrollTop'),320);
     await run('projectChatState(testScrollState)');
     await run(`loadHistory(['2026-10-01T10:00:00','2026-10-01T10:02:00','2026-10-01T10:32:00'].map((createdAt,i)=>({role:'assistant',content:'时间分组 '+i,createdAt})))`);

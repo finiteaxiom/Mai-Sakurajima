@@ -107,7 +107,8 @@ test('Work project and settings controls keep their intended high-contrast state
 
 test('Chat explicitly attaches one file and never infers filesystem intent from messages', () => {
   const html = fs.readFileSync(path.join(renderer, 'chat.html'), 'utf8');
-  const script = fs.readFileSync(path.join(renderer, 'chat/chat.js'), 'utf8');
+  const script = ['chat', 'attachment-controller', 'composer'].map(name =>
+    fs.readFileSync(path.join(renderer, 'chat', name + '.js'), 'utf8')).join('\n');
   const preload = fs.readFileSync(path.join(root, 'src/app/preload.js'), 'utf8');
   assert.match(html, /id="attach-file"/);
   assert.match(html, /id="chat-attachment"/);
