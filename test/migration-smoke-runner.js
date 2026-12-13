@@ -111,7 +111,7 @@ async function main() {
     await runMigration(testRoot);
 
     let migrated = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
-    assert.equal(migrated.version, 17);
+    assert.equal(migrated.version, 18);
     assert.ok(migrated.facts.some((fact) => fact.id === 'fact-keep' && fact.text.includes('草莓蛋糕')));
     assert.ok(migrated.sessions.some((session) => session.id === 'old-session' && session.messages.length === 2));
     assert.ok(migrated.sessions[0].messages.every((message) => message.id));
@@ -129,7 +129,7 @@ async function main() {
     assert.equal(Object.hasOwn(migrated, 'agentSessions'), false);
     assert.equal(Object.hasOwn(migrated, 'activeAgentSessionId'), false);
 
-    const migrationBackup = path.join(testRoot, 'mai-pet-memory.before-v17-from-v10.backup.json');
+    const migrationBackup = path.join(testRoot, 'mai-pet-memory.before-v18-from-v10.backup.json');
     assert.equal(fs.readFileSync(migrationBackup, 'utf8'), JSON.stringify(oldMemory, null, 2));
     assert.ok(fs.readdirSync(path.join(testRoot, 'backups')).some((name) => /^mai-backup-.*-daily\.json$/.test(name)));
 
@@ -156,7 +156,7 @@ async function main() {
     fs.writeFileSync(memoryPath, v15Text, 'utf8');
     await runMigration(testRoot);
     migrated = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
-    assert.equal(migrated.version, 17);
+    assert.equal(migrated.version, 18);
     assert.ok(migrated.facts.some((fact) => fact.id === 'fact-keep' && fact.history.length === 1));
     assert.ok(migrated.facts.find((fact) => fact.id === 'fact-keep').evidenceTrail.length >= 1);
     assert.ok(migrated.memoryCorrections.some((item) => item.id === 'correction-keep'));
@@ -165,21 +165,26 @@ async function main() {
     assert.ok(migrated.moments.some((item) => item.id === 'moment-keep'));
     assert.equal(migrated.behaviorPatterns[0].id, 'late_sleep');
     assert.deepEqual(migrated.unknownV14Section, v15Snapshot.unknownV14Section);
-    assert.equal(fs.readFileSync(path.join(testRoot, 'mai-pet-memory.before-v17-from-v15.backup.json'), 'utf8'), v15Text);
+    assert.equal(fs.readFileSync(path.join(testRoot, 'mai-pet-memory.before-v18-from-v15.backup.json'), 'utf8'), v15Text);
     const v16 = { ...migrated, version: 16 };
     delete v16.livingSpace;
     const v16Text = JSON.stringify(v16);
     fs.writeFileSync(memoryPath, v16Text);
     await runMigration(testRoot);
-    assert.equal(fs.readFileSync(path.join(testRoot, 'mai-pet-memory.before-v17-from-v16.backup.json'), 'utf8'), v16Text);
+    assert.equal(fs.readFileSync(path.join(testRoot, 'mai-pet-memory.before-v18-from-v16.backup.json'), 'utf8'), v16Text);
     const upgraded = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
     assert.deepEqual(upgraded.livingSpace, { letters: [], hearts: [] });
     assert.deepEqual(upgraded.sessions, v16.sessions);
     assert.deepEqual(upgraded.moments, v16.moments);
+    const v17Text = JSON.stringify({...upgraded,version:17,livingSpace:{hearts:['moment-keep'],letters:[{id:'before',day:'2027-01-01',written:'2026-01-01',body:'留给明天',opened:false}]}});
+    fs.writeFileSync(memoryPath,v17Text);
+    await runMigration(testRoot);
+    assert.equal(fs.readFileSync(path.join(testRoot,'mai-pet-memory.before-v18-from-v17.backup.json'),'utf8'),v17Text);
+    assert.deepEqual(JSON.parse(fs.readFileSync(memoryPath,'utf8')).livingSpace, JSON.parse(v17Text).livingSpace);
     const idempotentBefore = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
     await runMigration(testRoot);
     const idempotentAfter = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
-    assert.equal(idempotentAfter.version, 17);
+    assert.equal(idempotentAfter.version, 18);
     assert.deepEqual(
       idempotentAfter.facts.map((fact) => ({ id: fact.id, text: fact.text, key: fact.key, history: fact.history, evidenceTrail: fact.evidenceTrail })),
       idempotentBefore.facts.map((fact) => ({ id: fact.id, text: fact.text, key: fact.key, history: fact.history, evidenceTrail: fact.evidenceTrail }))
@@ -238,7 +243,7 @@ async function main() {
     fs.writeFileSync(memoryPath, corruptText, 'utf8');
     await runMigration(testRoot);
     const recovered = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
-    assert.equal(recovered.version, 17);
+    assert.equal(recovered.version, 18);
     assert.ok(Array.isArray(recovered.facts));
     const unreadableBackup = fs.readdirSync(testRoot)
       .find((name) => /^mai-pet-memory\.unreadable-.*\.backup\.json$/.test(name));
@@ -246,7 +251,7 @@ async function main() {
     assert.equal(fs.readFileSync(path.join(testRoot, unreadableBackup), 'utf8'), corruptText);
 
     const beforeUpgradeText = JSON.stringify({ ...repaired, version: 15, migrationSentinel: 'old-version-preserved' }, null, 2);
-    const conflictBackupPath = path.join(testRoot, 'mai-pet-memory.before-v17-from-v15.backup.json');
+    const conflictBackupPath = path.join(testRoot, 'mai-pet-memory.before-v18-from-v15.backup.json');
     const conflictBackupText = 'preexisting recovery evidence must remain untouched';
     const migrationFailurePath = path.join(testRoot, 'migration-backup-failure-result.json');
     fs.writeFileSync(memoryPath, beforeUpgradeText, 'utf8');

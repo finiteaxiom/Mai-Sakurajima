@@ -18,7 +18,7 @@ Reader（读取方）可以消费公开状态或上下文。Writer（写入方�
 
 | 数据 | 存储与保护 |
 |---|---|
-| `memoryState` | `mai-pet-memory.json`，当前 Schema v17 |
+| `memoryState` | `mai-pet-memory.json`，当前 Schema v18 |
 | `settings` | `mai-pet-deepseek-settings.json`；DeepSeek API Key 优先使用 Electron `safeStorage` 加密 |
 | `knowledgeState` | `mai-knowledge-index.json` |
 | Work Project / WorkSession | `mai-work.json`；由 `src/archive/work-store.js` 独立原子写入，不与 Chat sessions 混存 |
@@ -27,14 +27,14 @@ Reader（读取方）可以消费公开状态或上下文。Writer（写入方�
 
 `src/persistence/json-persistence.js` 在目标同目录创建独占临时文件，写入并同步后直接替换目标；替换失败时保留旧目标、清理临时文件并向调用者抛错，不先删除目标。Memory、Settings、Knowledge 和 Work 保存失败时，Main/WorkStore 回滚内存快照并将错误返回调用方。缺失文件、JSON 解析错误和访问错误分别处理；访问或写入错误会停止安全加载，不会被当作空数据。
 
-Memory、Settings、Knowledge 与 Work 文件 JSON 损坏时，Mai 先用原始字节创建 `.unreadable-*.backup.json`，成功保护后才可写入规范空状态；保护或恢复写入失败会中止启动并保留源文件。Memory Schema 升级前的 `.before-v17-from-v<旧版本>.backup.json` 也必须先成功创建；同名备份内容冲突或创建失败时不提交升级。WorkStore 的损坏恢复遵循相同规则。
+Memory、Settings、Knowledge 与 Work 文件 JSON 损坏时，Mai 先用原始字节创建 `.unreadable-*.backup.json`，成功保护后才可写入规范空状态；保护或恢复写入失败会中止启动并保留源文件。Memory Schema 升级前的 `.before-v18-from-v<旧版本>.backup.json` 也必须先成功创建；同名备份内容冲突或创建失败时不提交升级。WorkStore 的损坏恢复遵循相同规则。
 
 `WorkStore` 保存项目名称、每个项目显式选择的 Workspace、WorkSession 的用户消息、最终回复、终态与最小操作结果；不保存文件正文、完整内部 Event trace、reasoning content、Secret 或完整模型 Context。加载时要求根节点为对象；`projects`、`sessions` 可以在旧数据中缺失，但只要存在就必须是对象数组；旧会话也可省略 `messages`，消息可省略 `operationResults`。存在的消息和操作结果必须满足对应的对象、数组及必需字段结构，避免归一化静默过滤坏记录。解析错误与已识别结构错误会先保护原始字节，再恢复默认状态；若原文保护或恢复写入失败，该实例会拒绝后续 mutation。归一化异常会先尝试保护原文件，随后锁住该实例；访问错误单独传播。任一加载失败后，后续保存保持阻断，直到一次显式 `load()` 成功，避免调用方捕获错误后覆盖源文件。
 
 ## `memoryState` 主要结构
 
 ```text
-memoryState (Schema v17)
+memoryState (Schema v18)
   ├─ sessions / activeSessionId
   ├─ facts / memoryCorrections / behaviorPatterns
   ├─ mind / relationship / world
@@ -42,7 +42,7 @@ memoryState (Schema v17)
   ├─ projects / habits / continuityMeta
   ├─ lifeItems / assistant
   ├─ moments / momentsMeta
-  ├─ livingSpace (letters / hearts)
+  ├─ livingSpace (letters / hearts / birthday?)
   ├─ sharedLifeMeta / hubMeta / memoryMeta
   ├─ reality.weather
   └─ legacyAgentArchive
@@ -52,7 +52,9 @@ memoryState (Schema v17)
 
 `living:change` 只接受聊天主窗口的信件操作和朋友圈喜欢状态，沿用 Memory 写保护、备份和恢复。信件按本机日期送达，日期限制属于界面行为。正文随本地 Memory 和备份明文保存，不加密，不进 Prompt，不自动发送。共同时光按现存聊天记录中用户发言的本地自然日去重。
 
-回忆短片按用户选定月份汇总非附件聊天的天数、已完成专注、最多两条星标事件和当月更新的已完成计划。照片须通过单独的系统选择器指定，沿用聊天图片安全校验，预览不写入历史。导出时由用户选择新的本地 WebM 文件，最多 64 MiB，短片可能包含隐私信息。输出文件由用户管理，不属于应用备份。
+v18 为 livingSpace 增加可选生日月日（MM-DD），保存空值即可清除。日期以本机日历为准。首次聊天日、连续天数和纪念信从保留的用户发言日期推算，删除记录会影响计算。生日、相遇周年、跨年与圣诞信件在相应日期展示，连续 3、7、30、100 天各解锁一封纪念信。它们不会写进模型记忆或自动发送。
+
+回忆短片按用户选定月份汇总非附件聊天的天数、已完成专注、最多两条星标事件和当月更新的已完成计划。照片须通过单独的系统选择器指定，沿用聊天图片安全校验，预览不写入历史。导出时由用户选择新的本地 WebM 文件，最多 64 MiB，短片可能包含隐私信息。输出文件由用户管理，不属于应用备份。只有主动点击「请麻衣写片尾」才向内置模型发送当月主题摘要，排除统计数字、信件和照片，不经过普通会话上下文。可编辑寄语只在制作窗口内保留。
 
 ### Conversation
 
@@ -122,7 +124,7 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 
 启动时会检查每日自动备份；用户也可通过 UI 创建、列出、恢复和导出备份。备份与恢复必须保留 Schema 兼容性，且不导出 API Key。
 
-当旧 `memoryState.version` 低于 v17 时，Main 会在同一数据目录创建一次 `mai-pet-memory.before-v17-from-v<旧版本>.backup.json`，再规范化到 v17。早期版本需要的历史重建只在相应旧版本路径运行；重复启动不会反复创建相同升级备份。完整历史与回滚注意事项见 [MIGRATION-v6.md](MIGRATION-v6.md)。
+当旧 `memoryState.version` 低于 v18 时，Main 会在同一数据目录创建一次 `mai-pet-memory.before-v18-from-v<旧版本>.backup.json`，再规范化到 v18。早期版本需要的历史重建只在相应旧版本路径运行；重复启动不会反复创建相同升级备份。完整历史与回滚注意事项见 [MIGRATION-v6.md](MIGRATION-v6.md)。
 
 ## 大型聊天库的 SQLite 事务
 

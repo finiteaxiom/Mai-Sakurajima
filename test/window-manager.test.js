@@ -44,11 +44,12 @@ class FakeWindow {
 }
 FakeWindow.nextId = 1;
 
-function createHarness() {
+function createHarness(workAreaSize = { width: 1920, height: 1040 }) {
   const state = { main: null, chat: null, timer: null, assistant: null, tray: null };
   let stopped = 0;
   const closedWebContentsIds = [];
   const manager = createWindowManager({
+    screen: { getPrimaryDisplay: () => ({ workAreaSize }) },
     app: { quit() {} },
     BrowserWindow: FakeWindow,
     Menu: { buildFromTemplate: (items) => ({ items, popup() {} }) },
@@ -98,6 +99,19 @@ test('window manager creates the pet window with the existing secure preload bou
   assert.equal(state.main.options.webPreferences.nodeIntegration, false);
   assert.equal(state.main.options.webPreferences.sandbox, true);
   assert.match(state.main.loadedFile, /renderer[\\/]index\.html$/);
+});
+
+test('Chat starts in widescreen where space permits and adapts to smaller desktops', () => {
+  for (const [width, height] of [[1920, 1040], [1280, 760], [1024, 710]]) {
+    const { manager, state } = createHarness({ width, height });
+    manager.openChat();
+    const options = state.chat.options;
+    assert.equal(options.useContentSize, true);
+    assert.ok(options.width <= width && options.height <= height);
+    assert.ok(options.width >= 900 && options.height >= 640);
+    if (width === 1920) assert.deepEqual([options.width, options.height], [1280, 720]);
+    assert.notEqual(options.resizable, false);
+  }
 });
 
 test('window manager denies media permission and preserves Chat close ownership', () => {

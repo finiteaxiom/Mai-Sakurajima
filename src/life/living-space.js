@@ -1,4 +1,5 @@
 'use strict';
+const { celebrations } = require('./season-calendar');
 const { randomUUID } = require('node:crypto');
 
 function dateKey(value = Date.now()) {
@@ -16,6 +17,7 @@ function validDate(day) {
 function normalizeSpace(value) {
   if (value == null) return { letters: [], hearts: [] };
   if (
+    (value.birthday != null && !validDate('2000-' + value.birthday)) ||
     !Array.isArray(value.letters) ||
     !Array.isArray(value.hearts) ||
     !value.hearts.every((id) => typeof id === 'string') ||
@@ -31,12 +33,21 @@ function normalizeSpace(value) {
   ) {
     throw new Error('未来信件格式异常，已停止读取以保护原始内容。');
   }
-  return { letters: value.letters.map((item) => ({ ...item })), hearts: [...new Set(value.hearts)] };
+  return {
+    ...(value.birthday ? { birthday: value.birthday } : {}),
+    letters: value.letters.map((item) => ({ ...item })),
+    hearts: [...new Set(value.hearts)]
+  };
 }
 
 function mutate(memory, input, now = Date.now()) {
   const space = normalizeSpace(memory.livingSpace);
   switch (input?.action) {
+    case 'birthday':
+      if (input.value === '') delete space.birthday;
+      else if (typeof input.value === 'string' && validDate('2000-' + input.value)) space.birthday = input.value;
+      else throw new Error('请填写有效的月日。');
+      break;
     case 'write': {
       const body = typeof input.body === 'string' ? input.body.trim() : '';
       if (!body || body.length > 2000 || !validDate(input.day) || input.day <= dateKey(now))
@@ -82,6 +93,8 @@ function publicSpace(memory, now = Date.now()) {
     }
   }
   return {
+    ...celebrations(days, today, memory.livingSpace?.birthday),
+    birthday: memory.livingSpace?.birthday || '',
     days: days.size,
     hearts,
     letters: letters

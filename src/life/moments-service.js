@@ -59,6 +59,7 @@ function createMomentsService({
   async function generateMomentContent() {
     const now = new Date();
     const assistant = publicAssistantState();
+    const thread = require('./season-calendar').dailyThread(now);
     const recent = (Array.isArray(getMemoryState().moments) ? getMemoryState().moments : [])
       .slice(0, 5)
       .map((moment, index) => `${index + 1}. ${moment.content}`)
@@ -70,7 +71,8 @@ function createMomentsService({
     const instruction = [
       '以樱岛麻衣的第一人称写一条学弟能看到的私人朋友圈动态。',
       `现在是 ${now.toLocaleString('zh-CN', { hour12: false })}。`,
-      `你此刻的连续日程是“${getMemoryState().world.currentLabel}”，地点“${getMemoryState().world.location}”；你今天给自己的个人计划是“${assistant.mai?.personalPlan || '留一点自己的时间'}”。`,
+      thread.cue,
+      `你今天给自己的个人计划是“${assistant.mai?.personalPlan || '留一点自己的时间'}”。`,
       '写 25—120 个汉字、1—3 句话，像真实的人随手分享生活：可以写眼前的小事、工作后的心情、天气、想念、最近共同话题或一个具体问题。',
       '语气自然、有自己的生活和主见，不要每次都围绕睡觉、休息、工作或学习，不要像客服，不要提及桌宠、AI、系统、自动生成、提示词或朋友圈机制。',
       '可以自然关联上述真实日程或个人计划，但不能编造已经完成或发生的具体事件。不要加标题、引号、话题标签或“动态：”前缀；直接输出正文。',

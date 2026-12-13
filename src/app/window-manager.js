@@ -3,6 +3,7 @@ const petCatalog = require('../renderer/pet/pet-catalog');
 
 function createWindowManager({
   app,
+  screen,
   BrowserWindow,
   Menu,
   Tray,
@@ -99,9 +100,13 @@ function createWindowManager({
       if (showLife) chatWindow.webContents.send('chat:show-life');
       return;
     }
+    // Reserve space for the native frame. Keep small displays usable without locking resizing.
+    const area = screen?.getPrimaryDisplay().workAreaSize ?? { width: 1366, height: 800 };
+    const width = Math.max(900, Math.min(1280, area.width - 32, Math.floor((area.height - 56) * 16 / 9)));
     chatWindow = new BrowserWindow({
-      width: 1180,
-      height: 820,
+      useContentSize: true,
+      width,
+      height: Math.max(640, Math.round(width * 9 / 16)),
       minWidth: 900,
       minHeight: 640,
       show: false,

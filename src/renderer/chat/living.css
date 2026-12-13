@@ -31,7 +31,7 @@
   padding: 0;
   margin: 0;
   border: none;
-  background: #18172a;
+  background: linear-gradient(160deg, var(--room-tone, #343044), #171522 80%);
   color: #fffaf3;
   overflow: hidden;
 }
@@ -51,13 +51,22 @@
 }
 .room-view {
   z-index: -2;
+  inset: var(--frame-top) 0 auto;
+  margin-inline: auto;
+  width: var(--frame-width);
+  height: var(--frame-height);
   background-position: center;
-  background-size: cover;
+  background-size: contain;
+  background-repeat: no-repeat;
 }
-.room-view:is([data-landscape='night'], [data-landscape='rain'], [data-landscape='festival']),
-.room-view:is([data-landscape='night'], [data-landscape='rain'], [data-landscape='festival']) video {
-  object-position: 82% center;
-  background-position: 82% center;
+.room-view .living-clip {
+  object-fit: contain;
+}
+#quiet-room:has(.room-view:is([data-landscape='tea'], [data-landscape='desk'], [data-landscape='ginkgo'])) {
+  --room-tone: #553e40;
+}
+#quiet-room:has(.room-view:is([data-landscape='coast'], [data-landscape='snow'], [data-landscape='beach'])) {
+  --room-tone: #2e425a;
 }
 #quiet-room[data-season='冬'] .room-view::after {
   background-color: #39517e16;

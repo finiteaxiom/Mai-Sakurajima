@@ -508,7 +508,7 @@ function registerIpc() {
 
   require('../life/living-ipc').registerLivingIpc({
     ipcMain, isChatSender: isChatAttachmentSender, data, saveMemory, assertProductDataWritable,
-    dialog, getChatWindow: () => chatWindow, publicLifeState, getPolicy: () => scenePolicy
+    dialog, getChatWindow: () => chatWindow, publicLifeState, modelGateway, getPolicy: () => scenePolicy
   });
 
   registerChatAttachmentIpc({ ipcMain, gateway: chatAttachmentGateway, isChatSender: isChatAttachmentSender });
@@ -866,6 +866,7 @@ const chatTurnStateWriter = createChatTurnStateWriter({
 
 windowManager = createWindowManager({
   app,
+  screen,
   BrowserWindow,
   Menu,
   Tray,

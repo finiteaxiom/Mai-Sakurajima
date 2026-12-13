@@ -12,7 +12,37 @@
   const status = find('[role=status]');
   const canvas = find('canvas'),
     ctx = canvas.getContext('2d');
-  const controls = [slider, preview, save, month, picture, forget];
+  const write = find('[data-write-end]'),
+    ending = find('[data-end]'),
+    music = find('[data-music]');
+  const controls = [slider, preview, save, month, picture, forget, write, ending, music];
+  let score,
+    writing = false,
+    movie,
+    activeKey;
+  function releaseMovie() {
+    if (!movie) return;
+    movie.pause();
+    movie.removeAttribute('src');
+    movie.load();
+    movie = null;
+    activeKey = null;
+  }
+  function motion(slide, time) {
+    if (slide.key === activeKey) return;
+    releaseMovie();
+    if (!slide.key) return;
+    const video = document.createElement('video');
+    movie = video;
+    activeKey = slide.key;
+    video.muted = true;
+    video.loop = true;
+    video.src = 'media/living/' + slide.key + '.mp4';
+    video.onloadedmetadata = () => {
+      if (movie === video) video.currentTime = time % video.duration;
+    };
+    video.play().catch(() => {});
+  }
   let generation = 0,
     photo,
     frames = [],
@@ -22,7 +52,7 @@
   function setBusy(value) {
     busy = value;
     for (const node of controls)
-      node.disabled = busy || (!frames.length && [slider, preview, save].includes(node));
+      node.disabled = busy || (!frames.length && [slider, preview, save, write].includes(node));
   }
   async function decode(src) {
     const image = new Image();
@@ -31,7 +61,9 @@
     return image;
   }
   function drawSlide(slide, progress, opacity) {
-    const { image, title, text, label } = slide;
+    const { title, label } = slide;
+    const text = slide === frames.at(-1) && ending.value.trim() ? ending.value.trim() : slide.text;
+    const image = movie && slide.key === activeKey && movie.readyState >= 2 ? movie : slide.image;
     if (slide.personal) {
       // 保留照片的完整边缘，竖图和截图也不裁切。
       ctx.save();
@@ -51,19 +83,24 @@
       ctx.restore();
       return;
     }
-    const scale = Math.max(canvas.width / image.width, canvas.height / image.height) * (1 + progress * 0.04);
-    const width = image.width * scale,
-      height = image.height * scale;
+    const w = image.videoWidth || image.width,
+      h = image.videoHeight || image.height;
+    // Keep the entire panorama above the titles, including during the slow zoom.
+    const scale = Math.min(canvas.width / w, 440 / h) * (0.97 + progress * 0.03);
+    const width = w * scale,
+      height = h * scale;
     ctx.save();
     ctx.globalAlpha = opacity;
-    ctx.drawImage(image, (1280 - width) / 2, (720 - height) / 2, width, height);
-    const shade = ctx.createLinearGradient(0, 100, 0, 720);
-    shade.addColorStop(0, '#0c122410');
-    shade.addColorStop(0.68, '#14122cce');
+    ctx.fillStyle = '#18172a';
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.drawImage(image, (1280 - width) / 2, (440 - height) / 2, width, height);
+    const shade = ctx.createLinearGradient(0, 310, 0, 720);
+    shade.addColorStop(0, '#0c122400');
+    shade.addColorStop(0.32, '#14122cce');
     shade.addColorStop(1, '#14122cf2');
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, 1280, 720);
-    ctx.translate(86, 420 - progress * 12);
+    ctx.translate(86, 466 - progress * 12);
     ctx.fillStyle = '#ffdeb8';
     ctx.font = '26px "Microsoft YaHei",sans-serif';
     ctx.fillText(label, 0, 0);
@@ -89,6 +126,13 @@
     const cursor = (time * frames.length) / 30;
     const index = Math.min(frames.length - 1, Math.floor(cursor));
     const t = cursor - index;
+    if (
+      frameId &&
+      (recorder ||
+        (!document.body.classList.contains('quiet-motion') && !document.querySelector('.message--pending')))
+    )
+      motion(frames[index], (t * 30) / frames.length);
+    else releaseMovie();
     drawSlide(frames[index], t, 1);
     if (t > 0.85 && frames[index + 1]) drawSlide(frames[index + 1], 0, (t - 0.85) / 0.15);
     slider.value = time;
@@ -96,6 +140,9 @@
   function stop() {
     cancelAnimationFrame(frameId);
     frameId = 0;
+    releaseMovie();
+    score?.close();
+    score = null;
     preview.textContent = '播放预览';
     if (recorder?.state === 'recording') recorder.stop();
   }
@@ -141,6 +188,7 @@
           label,
           title,
           text,
+          key,
           personal: !key,
           image: key ? await decode('media/living/' + key + '.jpg') : photo
         }))
@@ -156,6 +204,7 @@
     }
   }
   function play(start) {
+    if (music.checked && !recorder) score = window.startReelScore(start, false);
     const base = performance.now() - start * 1000;
     preview.textContent = '暂停';
     function tick(now) {
@@ -175,8 +224,12 @@
     try {
       draw(0);
       stream = canvas.captureStream(24);
+      if (music.checked) {
+        score = window.startReelScore(0, true);
+        stream.addTrack(score.track);
+      }
       const encoder = new MediaRecorder(stream, {
-        mimeType: 'video/webm;codecs=vp8',
+        mimeType: music.checked ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8',
         videoBitsPerSecond: 3500000
       });
       recorder = encoder;
@@ -233,7 +286,36 @@
     stop();
     draw(+slider.value);
   };
-  month.onchange = load;
+  music.onchange = stop;
+  ending.oninput = () => {
+    stop();
+    draw(29.95);
+  };
+  write.onclick = async () => {
+    stop();
+    const ticket = generation;
+    setBusy(true);
+    writing = true;
+    status.textContent = '麻衣正在本机写片尾…';
+    try {
+      const text = await api.narrateMonth(month.value);
+      if (ticket !== generation) return;
+      ending.value = text;
+      draw(29.95);
+      status.textContent = '片尾已写好。请核对内容，也可以直接修改。';
+    } catch {
+      if (ticket === generation) status.textContent = '这次没写成。请确认有当月记录，稍后重试或自己填写。';
+    } finally {
+      if (ticket === generation) {
+        writing = false;
+        setBusy(false);
+      }
+    }
+  };
+  month.onchange = () => {
+    ending.value = '';
+    load();
+  };
   for (const button of document.querySelectorAll('[data-reel-open]'))
     button.onclick = () => {
       const now = new Date();
@@ -243,6 +325,9 @@
     };
   modal.onclose = () => {
     generation++;
+    if (writing) api.cancelNarration?.().catch(() => {});
+    writing = false;
+    ending.value = '';
     stop();
     recorder = photo = null;
     forget.hidden = true;

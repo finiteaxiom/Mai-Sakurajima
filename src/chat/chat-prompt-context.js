@@ -21,6 +21,7 @@ const {
   buildPersonaGuidance,
   buildBehaviorPatternGuidance
 } = require('./persona');
+const { threadContext } = require('../life/season-calendar');
 const { advanceWorldState, worldContext } = require('../life/world-engine');
 const { selectEpisodeContext, selectTopicContext } = require('../life/shared-life');
 const { lifeHubContext } = require('../life/life-hub');
@@ -301,7 +302,9 @@ function createChatPromptContext(options = {}) {
     ];
     const dynamicSections = [
       ['behavior_patterns', buildBehaviorPatternGuidance(behaviorPatterns)],
-      ['world_state', worldContext(nextWorldState, worldPromptAt)],
+      ['world_state', [worldContext(nextWorldState, worldPromptAt),
+        threadContext(state, worldPromptAt, latestUserText, settings.deepseek.memoryEnabled === true)
+      ].filter(Boolean).join('\n')],
       ['external_reality', externalReality],
       ['mind_state', renderMindContext(state)],
       ['memory_context', sharedMemory.text],

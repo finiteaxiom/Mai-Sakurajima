@@ -4,6 +4,7 @@
   const room = $('#quiet-room');
   const choices = $('#room-choices');
   const scenes = {
+    ...window.maiSeasons.art,
     tea: ['清晨的红茶', '茶还热着，慢慢来。'],
     desk: ['午后书桌', '你忙你的，我在旁边看会儿书。'],
     coast: ['湘南海边的晚班电车', '等下一班电车经过，我们再走吧。'],
@@ -24,15 +25,36 @@
     refresh,
     version = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const poster = (key) => 'url("media/living/' + key + '.jpg")';
+  const seasons = window.maiSeasons;
+  let special = '';
   function automatic(date) {
     const hour = date.getHours();
-    if (/雨|雷/.test(policy.weather)) return 'rain';
+    const month = date.getMonth() + 1;
     if (timer.active && timer.mode !== 'rest') return 'desk';
+    if (special === '生日快乐' || special.includes('周年') || special === '跨年的钟声') return 'festival';
+    if (special === '冬夜的灯') return 'lights';
+    if (/雪/.test(policy.weather)) return 'snow';
+    if (/雨|雷/.test(policy.weather)) return 'rain';
     if (hour < 5 || hour >= 22) return 'night';
-    if (hour >= 19) return [6, 7, 8].includes(date.getMonth() + 1) ? 'festival' : 'night';
-    if (hour >= 17 || policy.key === 'personal-outing') return 'coast';
+    if (hour >= 19)
+      return [6, 7, 8].includes(month)
+        ? date.getDate() % 2
+          ? 'lanterns'
+          : 'festival'
+        : month === 12
+          ? 'lights'
+          : 'night';
     if (hour < 9 || ['lunch', 'slow-morning'].includes(policy.key)) return 'tea';
+    if (hour >= 18) return 'coast';
+    if (hour >= 15 || policy.key === 'personal-outing' || (date.getDay() === 0 && hour >= 10)) {
+      const pair = [
+        ['snow', 'snow'],
+        ['station', 'campus'],
+        ['beach', 'lanterns'],
+        ['ginkgo', 'library']
+      ][Math.floor((month % 12) / 3)];
+      return pair[date.getDate() % 2];
+    }
     return 'desk';
   }
   function target() {
@@ -76,9 +98,15 @@
       reduced.matches ||
       document.body.dataset.maiMotion !== 'full';
     document.body.classList.toggle('quiet-motion', !!quiet);
+    seasons.sync(key, Boolean(quiet || policy.generating || !choices.hidden), timer, policy, special);
     if (room.open) {
+      $('[data-promise]').hidden = !policy.due || timer.active;
+      $('[data-promise]').textContent = '有个约定到期了 · 查看';
       room.querySelector('h2').textContent = scenes[key][0];
-      room.querySelector('p').textContent = scenes[key][1];
+      room.querySelector('p').textContent =
+        !manual && special ? '今天给你留了封信。要拆开看看吗？' : scenes[key][1];
+      room.dataset.occasion = !manual && special ? special : '';
+      if (!manual && special) room.querySelector('h2').textContent = special;
       const season = ['冬', '春', '夏', '秋'][Math.floor(((now.getMonth() + 1) % 12) / 3)];
       room.dataset.season = season;
       room.querySelector('small').textContent = [
@@ -95,14 +123,16 @@
     if (next !== host || current !== key) {
       clearClip();
       host?.classList.remove('scene-playing');
+      host?.classList.add('still-season');
       host = next;
       current = key;
       if (host) {
-        host.style.backgroundImage = poster(key);
+        seasons.landscape(host, key);
         host.dataset.landscape = key;
       }
     }
-    if (!host || quiet || policy.generating) {
+    if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
+    if (!host || quiet || policy.generating || seasons.scenic(key)) {
       clearClip();
       return;
     }
@@ -145,44 +175,12 @@
     sync();
     refresh = setTimeout(reload, Math.max(1000, Math.min(60000, Date.parse(policy.endsAt) - Date.now() || 60000)));
   }
-  // 环境音由用户开启，噪声经过低通滤波与缓慢起伏，退出时释放音频设备。
-  let audio,
-    filter,
-    volume,
-    sounding = false;
+  let sounding = false;
   function ambience(key) {
-    const play = sounding && room.open && !document.hidden && !policy.paused && !$('#mai-reel[open]');
-    if (!play && audio) {
-      audio.close().catch(() => {});
-      audio = null;
-    }
-    if (play && !audio) {
-      audio = new AudioContext();
-      const source = audio.createBufferSource();
-      source.buffer = audio.createBuffer(1, audio.sampleRate * 5, audio.sampleRate);
-      const samples = source.buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      source.loop = true;
-      filter = audio.createBiquadFilter();
-      volume = audio.createGain();
-      volume.gain.value = 0;
-      const swell = audio.createOscillator(),
-        depth = audio.createGain();
-      swell.frequency.value = 0.115;
-      depth.gain.value = 0.018;
-      swell.connect(depth).connect(volume.gain);
-      source.connect(filter).connect(volume).connect(audio.destination);
-      source.start();
-      swell.start();
-    }
-    if (play) {
-      filter.frequency.setTargetAtTime(
-        { rain: 2200, coast: 620, tea: 930, desk: 450, night: 300, festival: 540 }[key],
-        audio.currentTime,
-        0.35
-      );
-      volume.gain.setTargetAtTime(key === 'rain' ? 0.045 : 0.085, audio.currentTime, 0.25);
-    }
+    window.maiSeasons.listen(
+      key,
+      sounding && room.open && !document.hidden && !policy.paused && !$('#mai-reel[open]')
+    );
     $('[data-sound]').textContent = '环境音 · ' + (sounding ? '开' : '关');
     $('[data-sound]').setAttribute('aria-pressed', sounding);
   }
@@ -207,6 +205,7 @@
   }
   function expand(show) {
     choices.hidden = !show;
+    sync();
     $('[data-switch]').setAttribute('aria-expanded', show);
     wake();
   }
@@ -214,7 +213,7 @@
     const button = document.createElement('button');
     button.dataset.key = key;
     button.textContent = key ? scenes[key][0].replace('湘南海边的', '') : '跟随时间';
-    if (key) button.style.backgroundImage = poster(key);
+    if (key) seasons.backdrop(button, key);
     button.onclick = () => {
       manual = key;
       expand(false);
@@ -247,6 +246,10 @@
     .getTimerState?.()
     .then(updateTimer)
     .catch(() => {});
+  $('[data-promise]').onclick = () => {
+    room.close();
+    window.maiPages.open('promises');
+  };
   $('#room-open').onclick = () => open();
   $('[data-switch]').onclick = () => expand(choices.hidden);
   $('[data-leave]').onclick = () => room.close();
@@ -300,6 +303,24 @@
       const data = input ? await api.changeMailbox(input) : await api.getMailbox?.();
       if (!data || ticket !== mailVersion) return;
       days = data.days;
+      special = data.special || '';
+      const birthday = $('#birthday-form input');
+      if (!mail.open || birthday.dataset.saved !== data.birthday) birthday.value = data.birthday || '';
+      birthday.dataset.saved = data.birthday || '';
+      $('#special-dates p').textContent = data.first
+        ? '最早保留的聊天在 ' + data.first + '，最长连续聊天 ' + data.longest + ' 天。'
+        : '开始聊天后，这里会记下你们相遇的日子。';
+      $('#time-cards').replaceChildren(
+        ...(data.cards || []).map((card) => {
+          const details = document.createElement('details'),
+            summary = document.createElement('summary'),
+            body = document.createElement('p');
+          summary.textContent = '麻衣来信 · ' + card.title + '　' + card.day;
+          body.textContent = card.body;
+          details.append(summary, body);
+          return details;
+        })
+      );
       hearts = new Set(data.hearts);
       for (const button of document.querySelectorAll('.moment-heart')) like(button);
       const waiting = data.letters.some((x) => x.due && !x.opened);
@@ -336,7 +357,7 @@
         }
         list.append(article);
       }
-      if (room.open) sync();
+      sync();
       return true;
     } catch {
       status.textContent = '操作失败，请检查本地数据状态。';
@@ -352,6 +373,16 @@
       mail.showModal();
       mailbox();
     };
+  $('#birthday-form').onsubmit = async (event) => {
+    event.preventDefault();
+    const value = $('#birthday-form input').value.trim();
+    const ok = await mailbox({ action: 'birthday', value });
+    mail.querySelector('[role=status]').textContent = ok
+      ? value
+        ? '生日已记下。'
+        : '已清除生日。'
+      : '请检查月日格式和本地数据。';
+  };
   form.onsubmit = async (event) => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -381,6 +412,14 @@
     like(heart);
     article.querySelector('header, .moment-card__header').append(heart);
     const key = Object.entries({
+      station: /樱花|站台/,
+      campus: /校园|放学/,
+      ginkgo: /银杏|落叶/,
+      library: /图书馆|小说/,
+      lights: /圣诞/,
+      snow: /雪/,
+      lanterns: /夏日祭|灯笼/,
+      beach: /海滩|沙滩/,
       rain: /雨/,
       festival: /烟花|花火/,
       coast: /海边|电车|海风/,
@@ -391,7 +430,7 @@
     if (key) {
       const cover = document.createElement('button');
       cover.className = 'souvenir';
-      cover.style.backgroundImage = poster(key);
+      seasons.backdrop(cover, key);
       cover.setAttribute('aria-label', '去看看 · ' + scenes[key][0]);
       cover.onclick = () => open(key);
       article.append(cover);

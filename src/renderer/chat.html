@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="typography.css">
     <link rel="stylesheet" href="companion-scenes.css">
     <link rel="stylesheet" href="chat/living.css">
+    <link rel="stylesheet" href="chat/seasons.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -904,11 +905,13 @@
           <button type="button" data-mail-open>未来信箱</button>
         </div>
       </header>
+      <button type="button" id="room-actor" aria-label="和麻衣打个招呼"><canvas width="192" height="208"></canvas><span role="status"></span></button>
       <section class="room-caption">
         <time></time>
         <h2></h2>
         <p></p>
         <small role="status"></small>
+        <button type="button" data-promise hidden>看看约定</button>
       </section>
       <footer>
         <div id="room-choices" hidden aria-label="选择场景"></div>
@@ -924,6 +927,12 @@
       <form method="dialog"><button aria-label="关闭信箱">×</button></form>
       <h2 id="mail-title">写给未来的信</h2>
       <p>到了那天，麻衣会在这里等你拆信。信件保存在本机和备份中，不参与聊天。</p>
+      <section id="time-cards"></section>
+      <details id="special-dates"><summary>生日与共同纪念日</summary>
+        <p></p>
+        <form id="birthday-form"><label>你的生日 <input aria-label="生日月日" maxlength="5" placeholder="月-日" pattern="[0-9]{2}-[0-9]{2}" title="例如 04-15，留空可清除"></label><button>保存</button></form>
+        <p>只记月日，例如 04-15。留空保存即可清除。</p>
+      </details>
       <form id="mail-form">
         <textarea aria-label="信件正文" maxlength="2000" rows="5" required placeholder="给那一天的自己……"></textarea>
         <div><label>送达日期 <input type="date" required></label><button class="button button--primary">封好这封信</button></div>
@@ -938,6 +947,11 @@
         <input type="month" aria-label="短片月份">
         <button type="button" data-picture>选一张照片</button>
         <button type="button" data-forget hidden>移除照片</button>
+      </div>
+      <div class="reel-tools reel-personal">
+        <button type="button" data-write-end>请麻衣写片尾</button>
+        <input type="text" maxlength="60" aria-label="片尾寄语" placeholder="也可以自己写一句" data-end>
+        <label><input type="checkbox" data-music checked> 配乐</label>
       </div>
       <canvas width="1280" height="720" aria-label="回忆短片预览"></canvas>
       <div class="reel-tools">
@@ -980,7 +994,11 @@
     <script src="chat/data-controls.js"></script>
     <script src="chat/memory-panel.js"></script>
     <script src="chat/chat.js"></script>
+    <script src="pet/pet-catalog.js"></script>
+    <script src="pet/pet-sprites.js"></script>
+    <script src="chat/seasons.js"></script>
     <script src="chat/living.js"></script>
+    <script src="chat/reel-score.js"></script>
     <script src="chat/reel.js"></script>
     <script src="chat/diagnostics.js"></script>
     <script src="wardrobe/wardrobe-launcher.js"></script>

@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('maiPet', {
   getScene: () => ipcRenderer.invoke('living:scene'),
   getMailbox: () => ipcRenderer.invoke('living:mail'),
   changeMailbox: input => ipcRenderer.invoke('living:change', input),
+  narrateMonth: month => ipcRenderer.invoke('living:narrate',month),
+  cancelNarration: () => ipcRenderer.invoke('living:cancel-narration'),
   getMonth: month => ipcRenderer.invoke('living:month', month),
   pickReelImage: () => ipcRenderer.invoke('living:photo'),
   saveReel: bytes => ipcRenderer.invoke('living:export', bytes),

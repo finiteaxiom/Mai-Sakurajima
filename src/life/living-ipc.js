@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { currentScheduleEntry } = require('./world-engine');
+const { dailyThread, duePromise } = require('./season-calendar');
+const { narrate } = require('./reel-narration');
 const { publicSpace, mutate, monthReel } = require('./living-space');
 
 function registerLivingIpc({
@@ -13,6 +14,7 @@ function registerLivingIpc({
   dialog,
   getChatWindow,
   publicLifeState,
+  modelGateway,
   getPolicy
 }) {
   const handle = (name, action) =>
@@ -22,9 +24,11 @@ function registerLivingIpc({
     });
   handle('scene', () => {
     const { weatherEnabled, weather } = publicLifeState();
-    const { key, label, endsAt } = currentScheduleEntry();
+    const { key, label, endsAt, detail } = dailyThread(new Date());
     return {
       key,
+      detail,
+      due: duePromise(data?.memory || {}, Date.now())?.title || '',
       label,
       endsAt,
       weather: weatherEnabled && !weather?.stale ? weather?.description || '' : '',
@@ -39,6 +43,22 @@ function registerLivingIpc({
     return publicSpace(data.memory);
   });
   handle('month', (month) => monthReel(data.memory, month));
+  let writing;
+  handle('cancel-narration', () => writing?.abort());
+  handle('narrate', async (month) => {
+    const records = monthReel(data.memory, month);
+    if (writing) throw new Error('正在写片尾。');
+    const ticket = (writing = new AbortController());
+    const sender = getChatWindow().webContents;
+    const cancel = () => ticket.abort();
+    sender.once('destroyed', cancel);
+    try {
+      return await narrate(modelGateway, records, AbortSignal.any([ticket.signal, AbortSignal.timeout(60000)]));
+    } finally {
+      sender.removeListener('destroyed', cancel);
+      writing = null;
+    }
+  });
   handle('photo', async () => {
     const result = await dialog.showOpenDialog(getChatWindow(), {
       title: '选择回忆短片的照片',
