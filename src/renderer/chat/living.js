@@ -109,14 +109,14 @@
     if (room.open) {
       $('[data-promise]').hidden = !policy.due || timer.active;
       $('[data-promise]').textContent = '有个约定到期了 · 查看';
-      room.querySelector('h2').textContent = scenes[key][0];
+      room.querySelector('h2').textContent = key==='house'&&window.maiLifeRoom.settings().cafe?'湘南咖啡馆':scenes[key][0];
       room.querySelector('.room-caption p').textContent =
         !manual && special ? '今天给你留了封信。要拆开看看吗？' : scenes[key][1];
       room.dataset.occasion = !manual && special ? special : '';
       if (!manual && special) room.querySelector('h2').textContent = special;
       const season = ['冬', '春', '夏', '秋'][Math.floor(((now.getMonth() + 1) % 12) / 3)];
       room.dataset.season = season;
-      room.querySelector('small').textContent = [
+      room.querySelector('.room-caption small').textContent = [
         season + '日',
         policy.weather,
         timer.active ? timer.label : policy.label,
@@ -196,7 +196,7 @@
   function ambience(key) {
     window.maiSeasons.listen(
       key,
-      sounding && room.open && !document.hidden && !policy.paused && !$('#mai-reel[open]')
+      sounding && room.open && !document.hidden && !policy.paused && !$('#mai-reel[open]') && $('#watch').paused
     );
     $('[data-sound]').textContent = '环境音 · ' + (sounding ? '开' : '关');
     $('[data-sound]').setAttribute('aria-pressed', sounding);
@@ -296,7 +296,7 @@
           : await api.startTimer({ minutes: 25, mode: 'study', label: '一起专注' })
       );
     } catch {
-      room.querySelector('small').textContent = '计时暂时不可用，请稍后再试。';
+      room.querySelector('.room-caption small').textContent = '计时暂时不可用，请稍后再试。';
     } finally {
       button.disabled = false;
     }
@@ -460,7 +460,7 @@
     }
   }
   window.maiLiving = {
-    postcard,
+    open, go(key){manual=key;expand(false);sync()},postcard,
     sync,
     respond(row, emotion) {
       window.maiStudio.reply(emotion);

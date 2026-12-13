@@ -1,7 +1,25 @@
 import * as T from '../../../node_modules/three/build/three.module.js';
 
 // Room coordinates remain in Blender space. Only the outer group changes basis.
-export function createWorld(view, actor, fail) {
+export function createWorld(
+  view,
+  actor,
+  fail,
+  { compact = false, cafe = false, previous = null, mini = false } = {}
+) {
+  const framing = cafe ? 14.2 / 15.8 : 1;
+  let fastUntil = 0,
+    slow = 0,
+    healthy = 0,
+    autoLow = false,
+    lastTexture = -1,
+    lastFrame = '',
+    lastActivity = performance.now();
+  function wake() {
+    lastActivity = performance.now();
+    fastUntil = lastActivity + 1100;
+  }
+  const savedCamera = previous?.cafe === cafe ? previous.camera : null;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   const canvas = renderer.domElement;
   canvas.className = 'world';
@@ -11,7 +29,29 @@ export function createWorld(view, actor, fail) {
     camera = new T.OrthographicCamera(-7.1, 7.1, 3.994, -3.994, 0.1, 60);
   root.rotation.x = -Math.PI / 2;
   scene.add(root);
-  const { objects, anchors, pins } = window.MaiRoomData;
+  const { objects, anchors, pins } = cafe ? window.MaiCafeData : window.MaiRoomData;
+  const maps = [];
+  function surface(fabric) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i++) {
+      g.strokeStyle = 'rgba(90,53,24,' + (0.035 + 0.04 * Math.sin(i * 34)) + ')';
+      g.beginPath();
+      g.moveTo(0, i);
+      g.bezierCurveTo(90, i + (fabric ? 0 : 12), 160, i - (fabric ? 0 : 8), 256, i);
+      g.stroke();
+      if (fabric && i % 3 === 0) g.fillRect(i, 0, 1, 256);
+    }
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    maps.push(map);
+    return map;
+  }
+  const grain = surface(false),
+    linen = surface(true);
   const groups = {},
     materials = new Map();
   const meshes = {
@@ -53,6 +93,8 @@ export function createWorld(view, actor, fail) {
     if (!materials.has(key)) {
       const mat = new T.MeshStandardMaterial({ color: '#' + color, roughness: 0.86 });
       if (['sky', 'lamp', 'talk', 'reel'].includes(name)) mat.emissive.copy(mat.color);
+      if (['wall', 'desk', 'wardrobe', 'knowledge'].includes(name)) mat.map = grain;
+      if (['sofa', 'curtain', 'rug'].includes(name)) mat.map = linen;
       materials.set(key, mat);
     }
     const rounded = kind === 'cube' && bevel >= 0.03 && Math.min(...size) > 0.09;
@@ -116,7 +158,8 @@ export function createWorld(view, actor, fail) {
     particle.position.set(((i * 29) % 67) / 15 - 2.16, 2.64, 2.5);
     precipitation.add(particle);
   }
-  const texture = new T.CanvasTexture(actor.querySelector('canvas'));
+  const source = actor.matches('canvas') ? actor : actor.querySelector('canvas');
+  const texture = new T.CanvasTexture(source);
   texture.colorSpace = T.SRGBColorSpace;
   texture.magFilter = T.NearestFilter;
   texture.generateMipmaps = false;
@@ -139,6 +182,15 @@ export function createWorld(view, actor, fail) {
     wardrobe: [-2.05, 0.55],
     mail: [0.57, -0.95]
   };
+  // Leave a clear walking lane between the cafe counter and the round tables.
+  if (cafe)
+    Object.assign(spots, {
+      window: [-1.36, -0.62],
+      desk: [-0.54, -0.44],
+      sofa: [-1.49, -1.68],
+      wardrobe: [-1.69, -0.23],
+      mail: [0.49, -0.78]
+    });
   let x = -0.49,
     y = -1.15,
     route = [],
@@ -155,6 +207,14 @@ export function createWorld(view, actor, fail) {
     pitch = 0.47,
     zoom = 1,
     center = new T.Vector3(0, 1.84, 0);
+  if (savedCamera) {
+    ({ yaw, pitch, zoom } = savedCamera);
+    center.fromArray(savedCamera.center);
+  }
+  if (previous?.cafe === cafe) {
+    x = previous.x;
+    y = previous.y;
+  }
   const dest = { yaw, pitch, zoom, center: center.clone() };
   const presets = {
     wide: [0.412, 0.47, 1, 0, 1.84, 0],
@@ -162,26 +222,30 @@ export function createWorld(view, actor, fail) {
     window: [0.095, 0.18, 1.64, 0.18, 2.15, -1.38]
   };
   function preset(key) {
+    wake();
     const [a, b, c, ...p] = presets[key];
     Object.assign(dest, { yaw: a, pitch: b, zoom: c });
     dest.center.set(...p);
   }
   canvas.onpointerdown = (e) => {
+    wake();
     drag = [e.clientX, e.clientY, dest.yaw, dest.pitch];
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onlostpointercapture = () => (drag = null);
   canvas.onpointermove = (e) => {
     if (drag) {
+      wake();
       dest.yaw = T.MathUtils.clamp(drag[2] + (drag[0] - e.clientX) / 460, -0.24, 0.98);
       dest.pitch = T.MathUtils.clamp(drag[3] + (e.clientY - drag[1]) / 460, 0.14, 0.74);
     }
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
+    wake();
     dest.zoom = T.MathUtils.clamp(dest.zoom * Math.exp(-e.deltaY * 0.001), 0.8, 1.9);
   };
-  const map = document.querySelector('.house-map');
+  const map = compact ? document.createElement('div') : document.querySelector('.house-map');
   const artifacts = {
     birthday: 'rug',
     holiday: 'window',
@@ -204,6 +268,8 @@ export function createWorld(view, actor, fail) {
     visit = '',
     until = 0;
   function interact(id) {
+    if (hit) resetHit();
+    wake();
     hit = id;
     since = performance.now();
     visit = spots[id] ? id : ['focus', 'talk', 'memory'].includes(id) ? 'desk' : 'rug';
@@ -215,6 +281,15 @@ export function createWorld(view, actor, fail) {
       { p: m.position.clone(), r: m.rotation.clone(), color: m.material?.color.clone() }
     ])
   );
+  function resetHit() {
+    for (const o of groups[hit] || []) {
+      const base = bases.get(o);
+      o.position.copy(base.p);
+      o.rotation.copy(base.r);
+      o.material.emissiveIntensity = 1;
+    }
+    hit = '';
+  }
   // Keep the Blender meshes as transforms. Batch identical material/geometry
   // pairs, including the rain, waves and individual books, into one draw each.
   const batches = new Map();
@@ -235,19 +310,106 @@ export function createWorld(view, actor, fail) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     first.parent.add(mesh);
     for (const o of list) o.visible = false;
-    instances.push({ list, mesh });
+    instances.push({
+      list,
+      mesh,
+      staticGroup: list.every((o) => groups.wall.includes(o) || groups.terrace?.includes(o))
+    });
   }
   const themes = {
+    spring: ['e8a7ac', 'ffe8ef', 'bf708a'],
+    winter: ['852b39', 'fff7ed', 'a73e33'],
+    festival: ['e89345', 'fbd79a', '405479'],
+    city: ['615d93', '9677bb', '343a78'],
+    rain: ['394663', '95b4bf', '385867'],
     oak: ['d79867', 'f5ebd4', 'b76355'],
     sage: ['6ba798', 'feedd6', '41756d'],
     lilac: ['a38bbb', 'efe0f5', '775b91']
   };
+  let closure = 0;
+  const planter = new T.Group(),
+    sprout = new T.Group(),
+    bloom = new T.Group();
+  root.add(planter);
+  planter.add(sprout);
+  sprout.add(bloom);
+  planter.position.set(-1.55, 2.34, 1.17);
+  prop(planter, 'tube', [0, 0, 0.12], [0.31, 0.31, 0.24], 0xbb6450);
+  sprout.position.z = 0.22;
+  prop(sprout, 'tube', [0, 0, 0.25], [0.021, 0.021, 0.52], 0x337744);
+  for (let i = 0; i < 4; i++)
+    prop(
+      sprout,
+      'orb',
+      [i % 2 ? 0.1 : -0.1, 0, 0.09 + i * 0.09],
+      [0.23, 0.12, 0.1],
+      0x6caa60,
+      i % 2 ? -0.46 : 0.46
+    );
+  for (let i = 0; i < 6; i++)
+    prop(
+      bloom,
+      'orb',
+      [Math.cos((i * Math.PI) / 3) * 0.1, 0, 0.54 + Math.sin((i * Math.PI) / 3) * 0.1],
+      [0.15, 0.09, 0.15],
+      0xf2a0c8
+    );
+  prop(bloom, 'orb', [0, -0.05, 0.54], [0.13, 0.1, 0.13], 0xffc356);
+  const gift = new T.Group();
+  root.add(gift);
+  prop(gift, 'cube', [0, 0, 0.16], [0.46, 0.38, 0.32], 0xab3d4c);
+  prop(gift, 'cube', [0, 0, 0.34], [0.5, 0.4, 0.08], 0xf6bc76);
+  prop(gift, 'cube', [0, 0, 0.21], [0.08, 0.411, 0.43], 0xffe2af);
+  const tv = new T.Mesh(new T.PlaneGeometry(1.46, 0.821), new T.MeshBasicMaterial({ color: 0xffffff }));
+  tv.rotation.x = Math.PI / 2;
+  tv.position.set(3.04, -0.72, 1.57);
+  tv.visible = false;
+  root.add(tv);
+  let screen;
   function update(next) {
+    if (next.video !== screen) {
+      tv.material.map?.dispose();
+      screen = next.video;
+      tv.visible = !!screen;
+      tv.material.map = screen ? new T.VideoTexture(screen) : null;
+      if (screen) tv.material.map.colorSpace = T.SRGBColorSpace;
+      tv.material.needsUpdate = true;
+    }
+    const position =
+      next.position === 'table'
+        ? [0.27, 1.07, 1.285]
+        : next.position === 'left'
+          ? [-1.89, 2.44, 1.18]
+          : [1.89, 2.42, 1.18];
+    for (const item of [gift, flowers, boat]) item.position.set(...position);
+    planter.visible = !!next.seed;
+    sprout.scale.setScalar((next.stage || 0) / 4);
+    bloom.visible = next.stage === 4 && next.seed !== 'mint';
+    bloom.children[0].material.color.set(next.seed === 'lavender' ? 0xab91e9 : 0xf2a0c8);
+    gift.visible = next.ornament === 'gift' || !!next.delivery;
+    if (next.delivery) gift.position.set(0.18, -0.74, 0.13);
+    groups.rug.forEach((o, i) => {
+      o.scale.x =
+        next.rug === 'off'
+          ? 0
+          : next.rug === 'plain'
+            ? 2.1
+            : objects.find(
+                (row) => row[2][0] === o.position.x && row[2][2] === o.position.z && row[0] === 'rug'
+              )?.[3][0] || 2.8;
+    });
+    groups.sofa.forEach((o, i) => {
+      const base = bases.get(o);
+      o.scale.y = next.seat === 'chair' ? 0.55 : 1;
+      o.position.y = -0.63 + (base.p.y + 0.63) * o.scale.y;
+      o.scale.z = next.seat === 'bench' && i > 0 ? 0.04 : 1;
+      o.position.z = next.seat === 'bench' && i > 0 ? 0.43 : base.p.z;
+    });
     flowers.visible = next.ornament === 'flowers';
     boat.visible = next.ornament === 'boat';
     if (next.theme !== state.theme) {
       ['rug', 'curtain', 'sofa'].forEach((k, i) =>
-        groups[k].forEach((o) =>
+        (groups[k] || []).forEach((o) =>
           o.material.color
             .copy(bases.get(o).color)
             .lerp(new T.Color('#' + themes[next.theme][i]), next.theme === 'oak' ? 0 : 0.54)
@@ -261,11 +423,7 @@ export function createWorld(view, actor, fail) {
       ? 'desk'
       : t < until
         ? visit
-        : state.mail && Math.floor(t / 12000) % 4 === 1
-          ? 'mail'
-          : h < 6 || h >= 23
-            ? 'sofa'
-            : ['desk', 'window', 'rug', 'wardrobe', 'sofa'][Math.floor(Date.now() / 42000) % 5];
+        : state.spot || (state.mail ? 'mail' : h < 6 || h >= 23 ? 'sofa' : 'rug');
     if (target !== goal) {
       goal = target;
       route = [];
@@ -282,29 +440,52 @@ export function createWorld(view, actor, fail) {
       y += (b - y) * k;
       if (d < 0.025) route.shift();
     } else
-      actor.dataset.movePose = state.focus
-        ? ''
-        : goal === 'sofa'
-          ? 'sleep'
-          : goal === 'desk'
-            ? 'outfitPrimary'
-            : goal === 'window'
-              ? 'outfitSecondary'
-              : 'idle';
+      actor.dataset.movePose =
+        state.activity === 'movie'
+          ? 'idle'
+          : state.activity === 'read'
+            ? 'study'
+            : state.activity === 'tea'
+              ? 'snack'
+              : state.focus
+                ? ''
+                : goal === 'sofa'
+                  ? 'sleep'
+                  : goal === 'desk'
+                    ? 'outfitPrimary'
+                    : goal === 'window'
+                      ? 'outfitSecondary'
+                      : 'idle';
     sprite.visible = shadow.visible = !actor.hidden;
     sprite.position.set(x, 0.115, -y);
     shadow.position.set(x, y, 0.111);
-    texture.needsUpdate = true;
+    const frame = source.dataset.spriteFrame;
+    if (frame ? frame !== lastFrame : t - lastTexture > 90) {
+      texture.needsUpdate = true;
+      lastFrame = frame;
+      lastTexture = t;
+    }
+    if (compact) return;
     project(actor, [x, y, 1.01]);
     actor.style.width = 9 * zoom + '%';
     actor.style.height = 22 * zoom + '%';
   }
   function draw(t) {
     raf = requestAnimationFrame(draw);
-    if (t - last < 1000 / (state.economy ? 15 : 25) - 1) return;
+    const low = state.economy || autoLow;
+    const rate = mini
+      ? 12
+      : low
+        ? 15
+        : t < fastUntil
+          ? 60
+          : t - lastActivity > 25000 && !route.length
+            ? 15
+            : 30;
+    if (t - last < 1000 / rate - 1.8) return;
     const dt = Math.min(0.15, (t - last) / 1000);
     last = t;
-    const w = Math.min(state.economy ? 960 : 1920, Math.round(view.clientWidth * devicePixelRatio));
+    const w = Math.min(mini ? 560 : low ? 960 : 1920, Math.round(view.clientWidth * devicePixelRatio));
     if (!w) return;
     if (canvas.width !== w) renderer.setSize(w, Math.round((w * 9) / 16), false);
     const k = 1 - Math.exp(-8 * dt);
@@ -312,13 +493,14 @@ export function createWorld(view, actor, fail) {
     pitch += (dest.pitch - pitch) * k;
     zoom += (dest.zoom - zoom) * k;
     center.lerp(dest.center, k);
-    camera.zoom = zoom;
+    camera.zoom = zoom * framing;
     camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(19.58, Math.PI / 2 - pitch, yaw).add(center);
     camera.lookAt(center);
+    if (cafe) camera.position.y += 0.22;
     camera.updateMatrixWorld();
     const now = new Date(),
-      h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+      h = state.evening ? 18.2 : now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const light = T.MathUtils.smoothstep(Math.sin(((h - 6) * Math.PI) / 12), -0.19, 0.34);
     const day = light * (state.rain ? 0.62 : 1);
     sun.position.set((h - 12) * 1.2, 5 + day * 4, 3);
@@ -327,7 +509,7 @@ export function createWorld(view, actor, fail) {
     ambient.color.set(0x8698ef).lerp(new T.Color(0xfff7e7), day);
     lamp.intensity = state.lamp ? 7 - day * 4 : 0;
     for (const o of groups.lamp) o.material.emissiveIntensity = state.lamp ? 0.85 : 0;
-    precipitation.visible = state.snow || state.rain;
+    precipitation.visible = Boolean(state.snow || state.rain);
     if (precipitation.visible)
       precipitation.children.slice(0, 68).forEach((o, i) => {
         o.position.z = 3.82 - ((t * (state.snow ? 0.00045 : 0.002) + i * 0.817) % 2.4);
@@ -347,9 +529,13 @@ export function createWorld(view, actor, fail) {
     sky[2].position.x = 1.75 * Math.sin(((h - 12) * Math.PI) / 12);
     sky[2].material.emissive.set(day > 0.26 ? 0xffde72 : 0xcbeaff);
     for (let i = 3; i < 75; i++) sky[i].scale.x = 0.12 + 0.09 * Math.sin(i + t / 800);
-    groups.curtain.forEach((o, i) => {
+    closure += ((state.curtain ? 1 : 0) - closure) * (1 - Math.exp(-2.6 * dt));
+    (groups.curtain || []).forEach((o, i) => {
       o.rotation.x = 0.045 * Math.sin(t / 1300 + i * 0.38);
       o.position.y = 2.29 + o.rotation.x * 1.2;
+      const base = bases.get(o).p.x;
+      o.position.x = T.MathUtils.lerp(base, Math.sign(base) * (0.19 + (i % 6) * 0.39), closure);
+      o.scale.x = T.MathUtils.lerp(0.127, 0.5, closure);
     });
     groups.plant.forEach((o, i) => {
       if (o.geometry === meshes.orb) o.rotation.y = bases.get(o).r.y + 0.05 * Math.sin(t / 720 + i);
@@ -376,7 +562,7 @@ export function createWorld(view, actor, fail) {
         else if (hit === 'memory' || hit === 'album') o.rotation.x = base.r.x + b * 0.65;
         else o.position.z = base.p.z + b * 0.13;
       });
-      if (a === 1) hit = '';
+      if (a === 1) resetHit();
     }
     move(t, dt, h);
     for (const el of map.children) {
@@ -391,8 +577,10 @@ export function createWorld(view, actor, fail) {
           el.dataset.treasure === 'book' ? -0.5 : 0.45
         );
     }
-    for (const { list, mesh } of instances) {
-      if (!mesh.parent.visible) continue;
+    for (const batch of instances) {
+      const { list, mesh } = batch;
+      if (!mesh.parent.visible || batch.done) continue;
+      batch.done = batch.staticGroup;
       list.forEach((o, i) => {
         o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
@@ -405,14 +593,20 @@ export function createWorld(view, actor, fail) {
       fps = (count * 1000) / (t - start);
       count = 0;
       start = t;
-      if (fps < 10) state.economy = true;
+      slow = fps < 11 ? slow + 1 : 0;
+      healthy = fps >= 14 ? healthy + 1 : 0;
+      if (slow >= 2) autoLow = true;
+      if (healthy >= 6 && autoLow) {
+        autoLow = false;
+        healthy = 0;
+      }
     }
   }
   visit = 'rug';
-  until = performance.now() + 4800;
+  until = previous || compact ? 0 : performance.now() + 3200;
   const original = actor.parentElement,
     marker = actor.nextSibling;
-  map.append(actor);
+  if (!compact) map.append(actor);
   view.append(canvas);
   view.classList.add('live-world');
   raf = requestAnimationFrame(draw);
@@ -420,14 +614,26 @@ export function createWorld(view, actor, fail) {
     update,
     interact,
     preset,
+    snapshot: () => ({
+      cafe,
+      x,
+      y,
+      camera: { yaw: dest.yaw, pitch: dest.pitch, zoom: dest.zoom, center: dest.center.toArray() }
+    }),
     metrics: () => ({ fps: fps.toFixed(1), width: canvas.width, calls: renderer.info.render.calls }),
     dispose() {
       cancelAnimationFrame(raf);
       canvas.removeEventListener('webglcontextlost', fail);
       canvas.remove();
       view.classList.remove('live-world');
-      original.insertBefore(actor, marker);
-      actor.removeAttribute('style');
+      if (!compact) {
+        original.insertBefore(actor, marker);
+        actor.removeAttribute('style');
+      }
+      tv.geometry.dispose();
+      tv.material.map?.dispose();
+      tv.material.dispose();
+      maps.forEach((m) => m.dispose());
       delete actor.dataset.movePose;
       for (const el of map.children) {
         el.style.visibility = '';
@@ -438,6 +644,8 @@ export function createWorld(view, actor, fail) {
         }
       }
       for (const { mesh } of instances) mesh.dispose();
+      for (const o of bases.keys())
+        if (o.isMesh && !Object.values(meshes).includes(o.geometry) && o !== shadow) o.geometry.dispose();
       for (const g of Object.values(meshes)) g.dispose();
       for (const m of materials.values()) m.dispose();
       weatherMat.dispose();

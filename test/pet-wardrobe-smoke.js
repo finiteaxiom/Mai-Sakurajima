@@ -22,7 +22,7 @@ if (!process.versions.electron) {
   const { createWindowManager } = require('../src/app/window-manager');
   const root = process.env.MAI_WARDROBE_SMOKE_ROOT;
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(root));
-  app.disableHardwareAcceleration();
+  if(!process.env.MAI_3D)app.disableHardwareAcceleration();
   app.whenReady().then(async () => {
     const repo = path.resolve(__dirname, '..'), savedFile = path.join(root, 'settings.json');
     const output = process.env.MAI_WARDROBE_OUTPUT || path.join(repo, 'logs', 'wardrobe-smoke'); fs.mkdirSync(output, { recursive: true });
@@ -59,6 +59,7 @@ if (!process.versions.electron) {
     miniature()[3].click();
     await waitFor(pet, "stage.dataset.mini === '3' && stage.style.backgroundImage.includes('rain.png')");
     await new Promise(resolve=>setTimeout(resolve,500));
+    if(process.env.MAI_3D)await waitFor(pet,"!!document.querySelector('#stage .world')");
     fs.writeFileSync(path.join(output,'mini.png'),(await pet.webContents.capturePage()).toPNG());
     await run(pet,`(()=>{
       const r=stage.getBoundingClientRect();
@@ -76,6 +77,17 @@ if (!process.versions.electron) {
         const wall=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('studio/wall.html'));
         await waitFor(wall,"document.querySelector('video').currentTime>0");
         console.log('Desktop layer attached and playing');
+        if(process.env.MAI_3D){
+          const {display}=await desktopScenes.wallpaper('screens');
+          assert.equal(await desktopScenes.wallpaper({name:'live',display,remember:true}),'live');
+          await desktopScenes.resume();
+          const live=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('wall.html?name=live'));
+          await waitFor(live,"document.querySelector('canvas.world')?.width>300");
+          await waitFor(live,"!!document.querySelector('.source').dataset.spriteFrame");
+          await new Promise(resolve=>setTimeout(resolve,500));
+          fs.writeFileSync(path.join(output,'live.png'),(await live.webContents.capturePage()).toPNG());
+          console.log('Live desktop restored');
+        }
       }finally{await desktopScenes.wallpaper('off')}
     }
     miniature()[0].click();

@@ -71,24 +71,29 @@ function keepsakeDetail(memory, kind, day) {
   return null;
 }
 
+function validateJournal(raw) {
+  if (
+    raw?.version !== 1 ||
+    !(raw.enabledFrom === '' || valid(raw.enabledFrom)) ||
+    !Array.isArray(raw.deleted) ||
+    !raw.deleted.every(valid) ||
+    !raw.entries ||
+    Array.isArray(raw.entries) ||
+    typeof raw.entries !== 'object' ||
+    !Object.entries(raw.entries).every(([d, v]) => valid(d) && typeof v === 'string' && v.length <= 3000) ||
+    (raw.automatic !== undefined &&
+      (!Array.isArray(raw.automatic) ||
+        !raw.automatic.every((d) => valid(d) && Object.hasOwn(raw.entries, d))))
+  )
+    throw Error('日记数据格式异常');
+  return raw;
+}
 function createRoomJournal(directory, memory, guard, now = () => new Date()) {
   const file = path.join(directory, 'mai-room-journal.json');
   let state = { version: 1, enabledFrom: '', entries: {}, deleted: [] },
     blocked = false;
   try {
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (
-      raw.version !== 1 ||
-      !(raw.enabledFrom === '' || valid(raw.enabledFrom)) ||
-      !Array.isArray(raw.deleted) ||
-      !raw.deleted.every(valid) ||
-      !raw.entries ||
-      Array.isArray(raw.entries) ||
-      typeof raw.entries !== 'object' ||
-      !Object.entries(raw.entries).every(([d, v]) => valid(d) && typeof v === 'string')
-    )
-      throw Error();
-    state = raw;
+    state = validateJournal(JSON.parse(fs.readFileSync(file, 'utf8')));
   } catch (e) {
     blocked = e.code !== 'ENOENT';
   }
@@ -109,9 +114,11 @@ function createRoomJournal(directory, memory, guard, now = () => new Date()) {
       const day = dateKey(end);
       if (day < state.enabledFrom) break;
       end.setDate(end.getDate() - 1);
-      if (next.entries[day] || next.deleted.includes(day)) continue;
+      if (next.deleted.includes(day) || (next.entries[day] && !next.automatic?.includes(day))) continue;
       const facts = dayFacts(memory(), day);
-      if (facts) {
+      if (facts && next.entries[day] !== facts) {
+        next.automatic ??= [];
+        if (!next.automatic.includes(day)) next.automatic.push(day);
         next.entries[day] = facts;
         changed = true;
       }
@@ -125,6 +132,7 @@ function createRoomJournal(directory, memory, guard, now = () => new Date()) {
       put({ ...state, enabledFrom: enabled ? state.enabledFrom || dateKey(now()) : '' });
     else if (action === 'save' || action === 'delete') {
       const next = structuredClone(state);
+      next.automatic = (next.automatic || []).filter((d) => d !== day);
       next.deleted = next.deleted.filter((d) => d !== day);
       if (action === 'delete') {
         delete next.entries[day];
@@ -143,6 +151,17 @@ function createRoomJournal(directory, memory, guard, now = () => new Date()) {
       facts: dayFacts(memory(), day)
     };
   }
-  return { run, tick };
+  return {
+    run,
+    tick,
+    file,
+    get blocked() {
+      return blocked;
+    },
+    snapshot: () => (blocked ? undefined : structuredClone(state)),
+    adopt(value) {
+      state = validateJournal(value);
+    }
+  };
 }
-module.exports = { createRoomJournal, keepsakeDetail, dayFacts };
+module.exports = { validateJournal, createRoomJournal, keepsakeDetail, dayFacts };

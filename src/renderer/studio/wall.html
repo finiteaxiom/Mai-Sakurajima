@@ -1,11 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta
+  <base href="../" /><meta charset="utf-8" /><meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self';script-src 'none'"
+    content="default-src 'self';script-src 'self';img-src 'self' data:"
   /><title>海边窗景</title
-  ><link rel="stylesheet" href="wall.css" />
+  ><link rel="stylesheet" href="studio/wall.css" />
   <body>
     <video loop muted playsinline></video>
+    <main hidden><canvas class="source" width="192" height="208"></canvas></main>
+    <script src="pet/pet-catalog.js"></script>
+    <script src="pet/pet-sprites.js"></script>
+    <script src="studio/room-data.js"></script>
+    <script src="studio/cafe-data.js"></script>
+    <script src="studio/satellite.js"></script>
+    <script src="studio/wall.js"></script>
   </body>
 </html>

@@ -17,10 +17,12 @@
     wardrobe: ['衣柜 · 桌宠与衣橱', '#sidebar-wardrobe'],
     focus: ['时钟 · 专注计时', '[data-focus]'],
     sound: ['收音机 · 环境音', '[data-sound]'],
-    reel: ['电视 · 回忆短片', '[data-reel-open]'],
+    reel: ['电视 · 放映室', '[data-reel-open]'],
     window: ['窗户 · 换个地方', '[data-switch]'],
     talk: ['电脑 · 回到聊天', '[data-talk]']
   };
+  let clickVersion = 0;
+  room.addEventListener('close', () => clickVersion++);
   for (const [id, [label, target]] of Object.entries(items)) {
     const [x, y] = window.MaiRoomData.pins[id];
     const button = document.createElement('button');
@@ -30,8 +32,12 @@
     button.style.left = x + '%';
     button.style.top = y + '%';
     button.onclick = async () => {
-      if (await window.maiStudio.interact(id)) {
-        if (!room.open || map.hidden) return;
+      const version = ++clickVersion;
+      await window.maiStudio.interact(id);
+      if (version !== clickVersion || !room.open || map.hidden) return;
+      if (id === 'reel') {
+        window.maiLifeRoom.cinema();
+        return;
       }
       if (target?.startsWith('[')) {
         room.querySelector(target).click();
@@ -44,7 +50,7 @@
         });
         view.style.transformOrigin = x + '% ' + y + '%';
         await motion.finished;
-        if (!room.open || map.hidden) return;
+        if (version !== clickVersion || !room.open || map.hidden) return;
       }
       room.close();
       window.maiPages?.close();
@@ -173,17 +179,28 @@
     room.classList.toggle('studying', !!timer.active);
     map.hidden = shelf.hidden = !visible;
     if (!visible) shelf.open = false;
-    home.textContent = house ? '跟随时间' : '海边小屋';
+    home.textContent = house ? '跟随时间' : window.maiLifeRoom.settings().cafe ? '湘南咖啡馆' : '海边小屋';
     home.setAttribute('aria-pressed', String(house));
     const light = window.seasideLight(policy.weather);
     const hour = new Date().getHours();
     room.dataset.sun = hour < 9 ? 'dawn' : hour < 14 ? 'morning' : 'afternoon';
     document.body.dataset.daylight = light;
     if (house) {
-      view.style.backgroundImage = 'url("media/living/house/' + light + '.png")';
+      const cafe = window.maiLifeRoom.settings().cafe;
+      view.style.backgroundImage = cafe
+        ? 'url("studio/cafe.png")'
+        : 'url("media/living/house/' + light + '.png")';
       room.dataset.light = light;
     }
     window.maiStudio.update(key, policy, timer, !!paused);
+    if (house && !view.classList.contains('live-world')) {
+      const { pins } = window.maiLifeRoom.settings().cafe ? window.MaiCafeData : window.MaiRoomData;
+      for (const el of map.querySelectorAll('[data-item]')) {
+        const [x, y] = pins[el.dataset.item];
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+      }
+    }
     weather.dataset.effect =
       key === 'rain'
         ? 'rain'

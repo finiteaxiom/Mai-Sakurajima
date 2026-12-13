@@ -68,16 +68,16 @@ function dailyThread(now) {
       '。不要把安排说成已完成的事。'
   };
 }
-function threadContext(state, now, query, enabled) {
+function threadContext(state, now, query, enabled, realActivity='') {
   if (!enabled) return '';
   const date = new Date(now);
-  const parts = [];
+  const parts = realActivity?[realActivity]:[];
   if (
     /你在|今天|刚才|最近|刚刚|朋友圈|动态|收工|看书|小说|第几章|接着读|上次那本|拍摄|读书|剧本|下午|上午|晚上|昨天/.test(
       query
     )
   ) {
-    parts.push(dailyThread(date).cue);
+    if(!realActivity) parts.push(dailyThread(date).cue);
     const recent = (state.moments || [])
       .filter(
         (p) => p.content && Date.parse(p.createdAt) <= +date && +date - Date.parse(p.createdAt) < 36 * 3600000

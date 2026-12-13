@@ -194,6 +194,7 @@ let scenePolicy = { paused: false, limited: false, generating: false };
 function updateScenePolicy(change) {
   scenePolicy = { ...scenePolicy, ...change };
   desktopScenes.sync();
+  if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('living:policy',scenePolicy);
   if (chatWindow && !chatWindow.isDestroyed()) chatWindow.webContents.send('living:policy', scenePolicy);
 }
 embeddedProvider.events.on('generating', () => updateScenePolicy({ generating: true }));
@@ -293,9 +294,18 @@ function knowledgePath() {
   return path.join(app.getPath('userData'), 'mai-knowledge-index.json');
 }
 
+let residence;
+function broadcastHome(){
+  const snapshot=residence.read();
+  for(const win of [chatWindow,mainWindow]){
+    if(win&&!win.isDestroyed())win.webContents.send('living:home-state',snapshot);
+  }
+  desktopScenes.sync();
+}
 function snapshotUserDataForBackup() {
   return {
     appVersion: app.getVersion(),
+    residence:residence?.snapshot(),
     memory: structuredClone(data.memory),
     settings: structuredClone(data.settings),
     knowledge: structuredClone(knowledgeService.state),
@@ -325,7 +335,7 @@ async function restoreUserBackup() {
       memory: memoryPath(), settings: settingsPath(), knowledge: knowledgePath(),
       work: workStore.filePath, wallpaper: customWallpaperPath(), avatars: customAvatarPaths()
     },
-    snapshotUserDataForBackup, normalizeAppearanceSettings,
+    residence, snapshotUserDataForBackup, normalizeAppearanceSettings,
     beforeCommit() {
       productDataGeneration += 1;
       chatAttachmentGateway.clear();
@@ -335,7 +345,7 @@ async function restoreUserBackup() {
     },
     setProtectionState: (state) => { productDataWriteProtection.state = state; },
     freezeAfterRollbackFailure: freezeProductDataWritesAfterRollbackFailure,
-    adoptState: adoptRestoredState,
+    adoptState: state=>{adoptRestoredState(state);broadcastHome()},
     refreshViews: refreshAfterRestore
   });
 }
@@ -413,7 +423,7 @@ function applyLoginSetting(enabled) {
 
 let windowManager;
 const desktopScenes=require('./desktop-scenes').createDesktopScenes({
-  app,BrowserWindow,screen,storage, getPet:()=>mainWindow, getPolicy:()=>({...scenePolicy, reduced:data.settings.appearance?.motion!=='full'}),
+  app,BrowserWindow,screen,storage, getPet:()=>mainWindow, getPolicy:()=>({...scenePolicy,home:residence?.read(),outfit:data.settings.petWardrobe?.outfitId, reduced:data.settings.appearance?.motion!=='full'}),
   guard:assertProductDataWritable
 });
 
@@ -492,7 +502,7 @@ function registerIpc() {
   });
 
   registerPetIpc({
-    ipcMain, publicLifeState, publicPetSettings, data, saveSettings, getMainWindow: () => mainWindow,
+    ipcMain, publicLifeState, publicPetSettings, residence,data, saveSettings, getMainWindow: () => mainWindow,
     WINDOW_WIDTH, WINDOW_HEIGHT, clampToDisplays, persistPosition, buildMenu, openChat,
     handlePetHover, setInvisibleMode, openTimerWindow, openAssistantWindow
   });
@@ -511,13 +521,28 @@ function registerIpc() {
     return workStore.archive(sessionId);
   });
 
-  const journal = require('../life/room-journal').createRoomJournal(storage.userDataDirectory,()=>data.memory,assertProductDataWritable);
+  const {journal}=residence;
+  function advanceHome(){
+    try{
+      const today=require('../life/living-space').dateKey();
+      const mail=data.memory.livingSpace?.letters?.some(l=>!l.opened&&l.day<=today);
+      residence.tick({paused:scenePolicy.paused,focus:publicReminderState()?.active,mail,
+        away:powerMonitor.getSystemIdleTime()>=600||!chatWindow||chatWindow.isDestroyed()||!chatWindow.isVisible()});
+      broadcastHome();
+    }catch{console.warn('小屋状态未刷新，原存档已保留。')}
+  }
+  if(!automatedSmokeMode){
+    advanceHome();
+    const clock=setInterval(advanceHome,60000);
+    app.on('browser-window-focus',advanceHome);
+    app.once('before-quit',()=>{clearInterval(clock);app.off('browser-window-focus',advanceHome)});
+  }
   const updateJournal = () => { try {journal.tick()} catch {console.warn('日记暂时无法更新，原有内容已保留。')} };
   updateJournal();
   const journalClock=setInterval(updateJournal,15*60000);
-  app.once('before-quit',()=>clearInterval(journalClock));
+  app.once('before-quit',()=>{clearInterval(journalClock);updateJournal()});
   require('../life/living-ipc').registerLivingIpc({
-    journal,wallpaper:key=>desktopScenes.wallpaper(key),
+    residence,broadcastHome,journal,wallpaper:key=>desktopScenes.wallpaper(key),
     metrics:()=>app.getAppMetrics().map(({type,cpu,memory})=>({type,cpu:cpu.percentCPUUsage,mb:Math.round(memory.workingSetSize/1024)})),
     ipcMain, isChatSender: isChatAttachmentSender, data, saveMemory, assertProductDataWritable,
     dialog, getChatWindow: () => chatWindow, publicLifeState, modelGateway, getPolicy: () => scenePolicy
@@ -628,6 +653,7 @@ function createLlmDiagnostic(requestPurpose, caller) {
 }
 
 const chatPromptContext = createChatPromptContext({
+  residenceContext:query=>residence?.context(query),
   getMemoryState: () => data.memory,
   getSettings: () => data.settings,
   isDataWritable: productDataWritesAllowed,
@@ -894,6 +920,7 @@ windowManager = createWindowManager({
   setChatWindow: (window) => {
     chatAttachmentGateway.clear();
     chatWindow = window;
+    if(!window){try{residence?.stopMovie()}catch{console.warn("小屋暂不可用")}}
     window?.webContents.on('did-start-navigation', (details) => {
       if (details.isMainFrame && !details.isSameDocument) chatAttachmentGateway.clear();
     });
@@ -1058,13 +1085,14 @@ if (!gotLock) {
     Menu.setApplicationMenu(null);
     // 必须先处理上次恢复留下的事务，再加载各存储，避免把半恢复状态当作当前数据保存。
     startupFileSetRecovery = recoverInterruptedFileSetTransaction(app.getPath('userData'), {
-      allowedTargets: [memoryPath(), settingsPath(), knowledgePath(), workStore.filePath, customWallpaperPath(), ...Object.values(customAvatarPaths())]
+      allowedTargets: [memoryPath(), settingsPath(), knowledgePath(), workStore.filePath, customWallpaperPath(), ...Object.values(customAvatarPaths()), ...['mai-residence.json','mai-room-journal.json'].map(name=>path.join(storage.userDataDirectory,name))]
     });
     markProductDataRecoveryComplete();
     loadSettings();
     migrateLegacyAgentWorkspace();
     loadMemory();
     loadKnowledge();
+    residence=require('../life/residence').createResidence(storage.userDataDirectory,()=>data.memory,assertProductDataWritable);
     dataStoresReadyForShutdown = true;
     try {
       ensureDailyAutomaticBackup();
@@ -1078,6 +1106,7 @@ if (!gotLock) {
     }
     if (!automatedSmokeMode) applyLoginSetting(data.settings.openAtLogin);
     registerIpc();
+    if(!automatedSmokeMode)void desktopScenes.resume();
     runtimeDiagnostics.record('app', 'startup', 'completed');
     smokeDiagnostics?.checkpoint('services_initialized');
     if (process.env.MAI_STORAGE_PERF_SMOKE === '1') {

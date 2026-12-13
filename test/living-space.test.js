@@ -60,7 +60,7 @@ test('reel counts local days, skips attachment turns, unpinned episodes and canc
     ],
     projects: [{ title: '读书', status: 'completed', updatedAt: stamp }]
   };
-  assert.equal(publicSpace(memory, tomorrow).days, 2);
+  assert.equal(publicSpace(memory, tomorrow).days, 1);
   assert.deepEqual(monthReel(memory, '2026-12'), {
     days: 1,
     minutes: 21,

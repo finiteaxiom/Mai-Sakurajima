@@ -36,7 +36,15 @@
       $('#studio-close').focus();
       api
         .setMovingWallpaper('status')
-        .then((k) => (wall.value = k))
+        .then(async (k) => {
+          wall.value = k;
+          const info = await api.setMovingWallpaper('screens');
+          if (!info?.screens) return;
+          const display = $('#wall-display');
+          display.replaceChildren(...info.screens.map((s) => new Option(s.label, s.id)));
+          display.value = String(info.display);
+          $('#wall-restore').checked = info.remember;
+        })
         .catch(() => {});
     }
   }
@@ -75,7 +83,9 @@
               ? '正在点亮小屋…'
               : '静态插画 · 实时画面暂停';
   }
+  let previous, place;
   function stop() {
+    if (world) previous = world.snapshot();
     world?.dispose();
     world = null;
   }
@@ -90,13 +100,16 @@
       setNote();
       return;
     }
+    if (world && place !== window.maiLifeRoom.settings().cafe) stop();
     if (!world && !loading) {
       loading = true;
       setNote();
       try {
         const { createWorld } = await import('./world.mjs');
-        if (active.key === 'house' && !active.paused && quality.value !== 'still')
-          world = createWorld(view, $('#room-actor'), fallback);
+        if (active.key === 'house' && !active.paused && quality.value !== 'still') {
+          place = window.maiLifeRoom.settings().cafe;
+          world = createWorld(view, $('#room-actor'), fallback, { previous, cafe: place });
+        }
       } catch (error) {
         console.warn('实时画面不可用', error.message);
         fallback();
@@ -105,6 +118,7 @@
       }
     }
     world?.update({
+      ...window.maiLifeRoom.settings(),
       snow: /雪/.test(active.policy.weather),
       rain: /雨|雷/.test(active.policy.weather),
       focus: active.timer.active,
@@ -116,16 +130,26 @@
     });
     setNote();
   }
+  const display = $('#wall-display'),
+    remember = $('#wall-restore');
+  display.onchange = remember.onchange = () => {
+    if (wall.value !== 'off') wall.onchange();
+  };
   wall.onchange = async () => {
-    wall.disabled = true;
+    display.disabled = remember.disabled = wall.disabled = true;
     try {
-      wall.value = await api.setMovingWallpaper(wall.value);
-      $('#wall-note').textContent = wall.value === 'off' ? '已关闭。' : '正在主屏桌面播放，退出 Mai 后关闭。';
+      wall.value = await api.setMovingWallpaper({
+        name: wall.value,
+        display: display.value ? Number(display.value) : undefined,
+        remember: remember.checked
+      });
+      if (wall.value === 'off') remember.checked = false;
+      $('#wall-note').textContent = wall.value === 'off' ? '已关闭。' : '正在所选屏幕播放，退出 Mai 后关闭。';
     } catch {
       wall.value = 'off';
       $('#wall-note').textContent = '无法连接桌面层，原壁纸已保留。';
     } finally {
-      wall.disabled = false;
+      display.disabled = remember.disabled = wall.disabled = false;
     }
   };
   async function measure() {
@@ -173,6 +197,7 @@
       auto.checked = data.enabled;
       if (action !== 'switch') {
         loaded = date.value = data.day;
+        $('#note-facts').textContent = '';
         notes.value = data.text;
         dirty = false;
         notes.placeholder = data.facts || '今天有什么想留下的？';
@@ -198,6 +223,25 @@
   auto.onchange = () => journal('switch');
   date.onchange = () => journal();
   dates.onchange = () => journal('read', dates.value || undefined);
+  $('#draft-note').onclick = async (e) => {
+    if (pending || !loaded || (dirty && !confirm('用新手记替换尚未保存的草稿？'))) return;
+    const target = loaded,
+      old = notes.value;
+    e.currentTarget.disabled = true;
+    result.textContent = '麻衣正在整理今天的足迹…';
+    try {
+      const draft = await api.draftNote(target);
+      if (loaded !== target || notes.value !== old) return;
+      notes.value = draft.text;
+      dirty = true;
+      $('#note-facts').textContent = '依据 · ' + draft.facts;
+      result.textContent = '草稿未保存，请核对内容。';
+    } catch {
+      result.textContent = '暂时写不出手记，请检查当天是否有记录。';
+    } finally {
+      $('#draft-note').disabled = false;
+    }
+  };
   $('#save-note').onclick = () => journal('save');
   $('#delete-note').onclick = () => journal('delete');
   let hint;
@@ -214,7 +258,21 @@
   const nook = $('#nook'),
     button = $('#immerse'),
     workspace = nook.parentNode;
-  const player = window.MaiPetSprites.createPlayer(nook.querySelector('canvas').getContext('2d'), true);
+  const actor = nook.querySelector('canvas'),
+    player = window.MaiPetSprites.createPlayer(actor.getContext('2d'), true);
+  const satellite = window.createMaiSatellite(nook, actor);
+  let outfit = 'original',
+    assetTicket = 0,
+    panoramic = false,
+    reacting = false;
+  function attire(value) {
+    const next = window.MaiPetCatalog.normalize(value?.outfitId);
+    if (outfit === next) return;
+    outfit = next;
+    assetTicket++;
+    loadedAsset = false;
+    layout();
+  }
   let frame,
     loadedAsset = false,
     enabled = localStorage.getItem('mai.nook') === 'true',
@@ -228,39 +286,87 @@
       document.hidden ||
       room.open ||
       $('dialog[open],.overlay:not(.overlay--hidden)')
-    )
+    ) {
+      satellite(null);
       return;
+    }
     const still =
       active?.policy.generating ||
       active?.policy.limited ||
       active?.policy.paused ||
       document.body.classList.contains('quiet-motion');
+    if (!reacting) player.setAction(actor.dataset.movePose || 'idle', performance.now());
     const delay = player.draw(performance.now(), !!still);
     if (!still) frame = setTimeout(draw, Math.max(60, delay));
   }
   function layout() {
-    const on = enabled && workspace.clientWidth > 0;
-    button.setAttribute('aria-pressed', String(enabled));
+    const on = (enabled || panoramic) && workspace.clientWidth > 0;
+    $('#panorama').setAttribute('aria-pressed', String(panoramic));
+    workspace.classList.toggle('panorama', panoramic);
+    button.setAttribute('aria-pressed', String(enabled && !panoramic));
     nook.hidden = !on;
     workspace.classList.toggle('immersed', on);
-    workspace.classList.toggle('slim-nook', on && workspace.clientWidth < 780);
+    workspace.classList.toggle('slim-nook', on && !panoramic && workspace.clientWidth < 780);
     if (on && !loadedAsset) {
       loadedAsset = 'loading';
-      window.MaiPetSprites.load('home')
+      const ticket = ++assetTicket;
+      window.MaiPetSprites.load(outfit)
         .then((asset) => {
+          if (assetTicket !== ticket) return;
           player.setAsset(asset);
           loadedAsset = true;
           player.setAction('idle', performance.now(), true);
-          draw();
+          layout();
         })
         .catch(() => {
           loadedAsset = false;
         });
     }
+    refreshNook();
     if (loadedAsset === true) draw();
   }
+  function refreshNook() {
+    const home = window.maiLifeRoom.state;
+    const still =
+      nook.hidden ||
+      loadedAsset !== true ||
+      room.open ||
+      document.hidden ||
+      quality.value === 'still' ||
+      workspace.classList.contains('slim-nook') ||
+      document.body.classList.contains('quiet-motion') ||
+      active?.policy.generating ||
+      active?.policy.paused ||
+      active?.policy.limited ||
+      $('dialog[open],.overlay:not(.overlay--hidden)');
+    satellite(
+      still
+        ? null
+        : {
+            ...window.maiLifeRoom.settings(),
+            ...home?.decor,
+            focus: active?.timer.active,
+            economy: !panoramic || quality.value === 'eco',
+            rain: /雨/.test(active?.policy.weather),
+            snow: /雪/.test(active?.policy.weather)
+          }
+    );
+  }
+  window.maiWardrobe?.onChanged?.(attire);
+  window.maiWardrobe
+    ?.get?.()
+    .then(attire)
+    .catch(() => {});
+  $('#panorama').onclick = () => {
+    panoramic = !panoramic;
+    layout();
+    $('#message-input').focus();
+  };
   button.onclick = () => {
-    enabled = !enabled;
+    if (panoramic) {
+      panoramic = false;
+      enabled = true;
+    } else enabled = !enabled;
     localStorage.setItem('mai.nook', enabled);
     layout();
   };
@@ -286,9 +392,16 @@
         show(false);
       }
       active = { key, policy, timer, paused };
-      $('#chapter').textContent = policy.activity || policy.label || '';
+      if (key !== 'house' || policy.paused) $('#watch').pause();
+      refreshNook();
+      const daily = window.maiLifeRoom.state;
+      $('#chapter').textContent = daily
+        ? daily.label + ' · ' + daily.schedule + '\n《' + daily.book + '》 第 ' + daily.page + ' 页'
+        : policy.activity || policy.label || '';
       nook.style.backgroundImage =
-        'url("media/living/house/' + window.seasideLight(policy.weather) + '.png")';
+        daily?.decor.place === 'cafe'
+          ? 'url("studio/cafe.png")'
+          : 'url("media/living/house/' + window.seasideLight(policy.weather) + '.png")';
       if (loadedAsset === true) draw();
       window.maiAir.paint(key, paused);
       reconcile();
@@ -301,7 +414,8 @@
       return true;
     },
     reply(emotion) {
-      if (!enabled || loadedAsset !== true) return;
+      if ((!enabled && !panoramic) || loadedAsset !== true) return;
+      reacting = true;
       clearTimeout(response);
       player.setAction(
         ['happy', 'warm', 'excited', 'shy'].includes(emotion)
@@ -314,6 +428,7 @@
       );
       draw();
       response = setTimeout(() => {
+        reacting = false;
         player.setAction('idle', performance.now(), true);
         draw();
       }, 2500);

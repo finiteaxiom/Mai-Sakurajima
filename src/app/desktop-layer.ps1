@@ -12,6 +12,9 @@ public static class MaiLayer {
   [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
   [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr child);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] struct Rect { public int left,top,right,bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
   public static bool Bind(long id,uint owner){
     IntPtr child=new IntPtr(id), zero=IntPtr.Zero, prog=FindWindow("Progman",null), result;
     uint pid;
@@ -23,9 +26,11 @@ public static class MaiLayer {
       IntPtr layer=FindWindowEx(zero,top,"WorkerW",null);
       if(layer==zero && top==prog)layer=FindWindowEx(prog,zero,"WorkerW",null);
       if(layer==zero||!IsWindowVisible(layer))return false;
+      Rect target,desktop;
+      if(!GetWindowRect(child,out target)||!GetWindowRect(layer,out desktop))return false;
       SetStyle(child,-16,(Style(child,-16)&~0x80000000u)|0x40000000u);
       SetParent(child,layer);
-      return GetParent(child)==layer;
+      return GetParent(child)==layer && SetWindowPos(child,zero,target.left-desktop.left,target.top-desktop.top,target.right-target.left,target.bottom-target.top,0x14);
     }
     return false;
   }

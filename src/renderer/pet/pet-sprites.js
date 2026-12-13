@@ -68,6 +68,7 @@
     function paintFrame(row, frame, mirror = false) {
       const key = row + ':' + frame + ':' + mirror;
       if (!cacheFrames || key !== lastFrame) paint(ctx, asset, row, frame, mirror);
+      if(ctx.canvas?.dataset)ctx.canvas.dataset.spriteFrame=asset.outfit.id+':'+key;
       lastFrame = key;
     }
     function setAction(next, time = performance.now(), immediate = false) {

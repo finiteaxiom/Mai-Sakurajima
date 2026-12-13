@@ -18,6 +18,7 @@ function checksum(value) {
 
 function createBackupBundle(input = {}) {
   const payload = {
+    ...(input.residence ? {residence:clone(input.residence)} : {}),
     memory: clone(input.memory || {}),
     settings: settingsWithoutSecrets(input.settings),
     knowledge: clone(input.knowledge || { version: 1, libraries: [], documents: [], lastIndexedAt: '', lastRefreshAt: '' }),

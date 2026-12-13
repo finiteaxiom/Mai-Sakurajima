@@ -4,7 +4,18 @@ const fs = require('node:fs'),
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { writeJsonAtomic } = require('../persistence/json-persistence');
-const clips = ['coast', 'tea', 'desk', 'rain', 'night', 'festival', 'train', 'aquarium', 'house-film'];
+const clips = [
+  'coast',
+  'tea',
+  'desk',
+  'rain',
+  'night',
+  'festival',
+  'train',
+  'aquarium',
+  'house-film',
+  'live'
+];
 
 async function attachDesktop(win) {
   const id = win.getNativeWindowHandle().readBigUInt64LE().toString();
@@ -49,7 +60,8 @@ function createDesktopScenes({
     protectedFile = error.code !== 'ENOENT';
   }
   let wall = null,
-    key = 'off';
+    key = 'off',
+    displayId;
   function apply() {
     const pet = getPet();
     if (!pet || pet.isDestroyed()) return;
@@ -77,18 +89,44 @@ function createDesktopScenes({
   function sync() {
     if (!wall || wall.isDestroyed()) return;
     const p = getPolicy();
+    if (key === 'live')
+      wall.webContents.send('wall:home', {
+        decor: p.home?.decor,
+        spot: p.home?.spot,
+        activity: p.home?.activity,
+        seed: p.home?.seed,
+        stage: p.home?.stage,
+        outfit: p.outfit,
+        delivery: !!p.home?.delivery
+      });
     wall.webContents.send('wall:pause', !!(p.paused || p.generating || p.limited || p.reduced));
   }
-  async function wallpaper(name) {
+  async function wallpaper(input) {
+    if (input === 'screens')
+      return {
+        screens: screen
+          .getAllDisplays()
+          .map(({ id, bounds }, i) => ({
+            id,
+            label: '屏幕 ' + (i + 1) + ' · ' + bounds.width + ' × ' + bounds.height
+          })),
+        display: displayId ?? state.wall?.display ?? screen.getPrimaryDisplay().id,
+        remember: !!state.wall
+      };
+    const { name, display, remember } = typeof input === 'string' ? { name: input } : input;
     if (name === 'status') return key;
     if (name === 'off') {
+      if (state.wall) configure({ wall: null });
       stop();
       return key;
     }
     if (!clips.includes(name) || process.platform !== 'win32') throw Error('壁纸不可用');
+    const monitor =
+      display == null ? screen.getPrimaryDisplay() : screen.getAllDisplays().find((d) => d.id === display);
+    if (!monitor) throw Error('屏幕已断开');
     stop();
     const win = (wall = new BrowserWindow({
-      ...screen.getPrimaryDisplay().bounds,
+      ...monitor.bounds,
       frame: false,
       show: false,
       focusable: false,
@@ -115,6 +153,9 @@ function createDesktopScenes({
       await attach(win);
       if (win !== wall) return key;
       key = name;
+      displayId = monitor.id;
+      if (remember === true || state.wall)
+        configure({ wall: remember === true ? { name, display: displayId } : null });
       win.showInactive();
       sync();
       return key;
@@ -124,7 +165,20 @@ function createDesktopScenes({
     }
   }
   app.once('before-quit', stop);
-  app.whenReady().then(() => screen.on('display-metrics-changed', stop));
+  async function resume() {
+    if (!clips.includes(state.wall?.name)) return;
+    try {
+      await wallpaper({ ...state.wall, remember: true });
+    } catch {
+      console.warn('动态壁纸暂时无法恢复');
+    }
+  }
+  app.whenReady().then(() => {
+    screen.on('display-metrics-changed', stop);
+    screen.on('display-removed', (_, d) => {
+      if (d.id === displayId) stop();
+    });
+  });
   return {
     get state() {
       return state;
@@ -132,6 +186,7 @@ function createDesktopScenes({
     configure,
     apply,
     wallpaper,
+    resume,
     sync
   };
 }

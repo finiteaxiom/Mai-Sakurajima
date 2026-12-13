@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('maiWardrobe', {
 contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
+  home:input=>ipcRenderer.invoke('living:home',input),
+  onHome:callback=>ipcRenderer.on('living:home-state',(_,value)=>callback(value)),
+  draftNote:day=>ipcRenderer.invoke('living:draft',day),
   getScene: () => ipcRenderer.invoke('living:scene'),
   journal: input=>ipcRenderer.invoke('living:journal',input),
   keepsake: (kind,day)=>ipcRenderer.invoke('living:keepsake',{kind,day}),

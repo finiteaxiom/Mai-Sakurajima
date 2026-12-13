@@ -69,19 +69,21 @@ function findUnavailableSources(documents) {
 
 // 所有候选数据准备好后再备份并提交。只有磁盘提交成功才发布新状态。
 function restoreBackupFile(filePath, {
-  userDataDirectory, paths, snapshotUserDataForBackup, normalizeAppearanceSettings,
+  userDataDirectory, paths, residence, snapshotUserDataForBackup, normalizeAppearanceSettings,
   beforeCommit, setProtectionState, freezeAfterRollbackFailure, adoptState, refreshViews
 }) {
   const loaded = readJsonFile(filePath);
   if (!loaded.exists) throw new Error('所选备份文件不存在。');
   const state = prepareRestoredState(loaded.value, snapshotUserDataForBackup(), normalizeAppearanceSettings);
   const entries = restoreFileEntries(paths, state.memory, state.settings, state.knowledge, state.work, state.resources);
+  const extra=loaded.value.payload.residence;
+  if(extra&&residence)entries.push(...residence.prepare(extra));
   beforeCommit();
   setProtectionState('restore-in-progress');
   let transaction;
   try {
     transaction = commitFileSetAtomically(userDataDirectory, entries, {
-      allowedTargets: [paths.memory, paths.settings, paths.knowledge, paths.work, paths.wallpaper, ...Object.values(paths.avatars)]
+      allowedTargets: [paths.memory, paths.settings, paths.knowledge, paths.work, paths.wallpaper, ...Object.values(paths.avatars), ...Object.values(residence?.paths||{})]
     });
   } catch (error) {
     if (error?.code === 'RESTORE_ROLLBACK_FAILED') return freezeAfterRollbackFailure(error);
@@ -89,6 +91,7 @@ function restoreBackupFile(filePath, {
     throw error;
   }
   setProtectionState('ready');
+  residence?.adopt(extra);
   adoptState(state);
   const unavailableKnowledgeSources = findUnavailableSources(state.knowledge.documents);
   return {

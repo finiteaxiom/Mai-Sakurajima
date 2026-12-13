@@ -88,7 +88,7 @@ function publicSpace(memory, now = Date.now()) {
   const days = new Set();
   for (const session of memory.sessions) {
     for (const message of session.messages) {
-      if (message.role !== 'user' || !message.createdAt) continue;
+      if (message.role !== 'user' || message.contextSource || !message.createdAt) continue;
       const day = dateKey(message.createdAt);
       if (day && day <= today) days.add(day);
     }

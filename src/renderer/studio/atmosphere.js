@@ -19,10 +19,50 @@
     playing = false,
     lastSound,
     tick;
+  const fades = new Map();
+  function stopFade(node) {
+    const item = fades.get(node);
+    if (item) {
+      clearInterval(item.timer);
+      node.volume = item.target;
+      item.tail.pause();
+      item.tail.removeAttribute('src');
+      item.tail.load();
+      fades.delete(node);
+    }
+  }
+  function setLevel(node, value) {
+    const item = fades.get(node);
+    if (item) item.target = value;
+    else node.volume = value;
+  }
+  function swap(node, name) {
+    stopFade(node);
+    if (!node.paused && node.readyState >= 2 && node.volume > 0) {
+      const start = performance.now(),
+        level = node.volume;
+      const tail = new Audio(node.src);
+      tail.loop = true;
+      tail.volume = level;
+      tail.currentTime = node.currentTime;
+      tail.play().catch(() => {});
+      const timer = setInterval(() => {
+        const mix = Math.min(1, (performance.now() - start) / 700);
+        tail.volume = level * (1 - mix);
+        node.volume = fades.get(node).target * mix;
+        if (mix === 1) stopFade(node);
+      }, 35);
+      fades.set(node, { timer, tail, target: level });
+      node.volume = 0;
+    }
+    node.src = 'media/living/' + name + '.ogg';
+  }
   function listen(scene, base, on) {
-    base.volume = Number($('#base-level').value) / 100;
+    setLevel(base, Number($('#base-level').value) / 100);
     playing = on;
     if (!on) {
+      stopFade(base);
+      stopFade(far);
       far?.pause();
       clearInterval(tick);
       tick = null;
@@ -42,10 +82,10 @@
     if (ac?.state === 'suspended') ac.resume().catch(() => {});
     const sound = tracks[scene] || 'waves';
     if (sound !== lastSound) {
-      far.src = 'media/living/' + sound + '.ogg';
+      swap(far, sound);
       lastSound = sound;
     }
-    far.volume = Number($('#far-level').value) / 100;
+    setLevel(far, Number($('#far-level').value) / 100);
     if (far.paused) far.play().catch(() => {});
     if (!tick)
       tick = setInterval(() => {
@@ -59,7 +99,11 @@
       vol = Number($('#near-level').value) / 100;
     const freq = { mail: 420, focus: 1030, memory: 186, sound: 660, wardrobe: 123, window: 750 }[id] || 510;
     const p = ac.createStereoPanner();
-    p.pan.value = ((window.MaiRoomData.pins[id]?.[0] || 50) - 50) / 50;
+    const x = parseFloat(document.querySelector('.house-map [data-item="' + id + '"]')?.style.left);
+    p.pan.value = Math.max(
+      -1,
+      Math.min(1, ((Number.isFinite(x) ? x : (window.MaiRoomData.pins[id]?.[0] ?? 50)) - 50) / 50)
+    );
     p.connect(ac.destination);
     for (const multiple of [1, 2.04]) {
       const osc = ac.createOscillator(),
@@ -164,5 +208,5 @@
     render();
     loop = setInterval(render, 60);
   }
-  window.maiAir = { listen, chime, paint };
+  window.maiAir = { listen, chime, paint, swap };
 })();

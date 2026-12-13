@@ -19,6 +19,10 @@ $arguments=@('--background','--factory-startup','--python-exit-code','1','-P',"$
 if(!$Render){$arguments+=@('--','--pins-only')}
 & $Blender @arguments
 if($LASTEXITCODE){throw 'Blender failed'}
+$cafeArgs=@('--background','--factory-startup','--python-exit-code','1','-P',"$PSScriptRoot/room.py",'--','--cafe')
+if(!$Render){$cafeArgs+='--pins-only'}
+& $Blender @cafeArgs
+if($LASTEXITCODE){throw 'Cafe failed'}
 node "$PSScriptRoot/rail.cjs"
 if($LASTEXITCODE){throw 'Audio synthesis failed'}
 & "$tools/ffmpeg.exe" -loglevel error -f s16le -ar 44100 -ac 2 -i "$job/train.raw" -c:a libopus -b:a 128k -f opus "$job/train.ogg"

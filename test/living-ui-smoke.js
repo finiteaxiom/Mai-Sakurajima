@@ -38,7 +38,7 @@ if (!process.versions.electron) {
           .replace(
             "exposeInMainWorld('maiPet', {",
             "exposeInMainWorld('maiPet', {\n" +
-              bridge.slice(bridge.indexOf('  getScene:'), bridge.indexOf('  onScenePolicy:')) +
+              bridge.slice(bridge.indexOf('  home:'), bridge.indexOf('  onScenePolicy:')) +
               bridge.match(/  onScenePolicy: .+/)[0] +
               '\n  startTimer: async () => ({active:true,endAt:Date.now()+1500000}),\n'
           )
@@ -85,6 +85,12 @@ if (!process.versions.electron) {
           }
         ];
       }
+      const residence = require('../src/life/residence').createResidence(
+        root,
+        () => memory,
+        () => {}
+      );
+      residence.tick();
       require('../src/life/living-ipc').registerLivingIpc({
         modelGateway,
         ipcMain,
@@ -98,20 +104,16 @@ if (!process.versions.electron) {
           showSaveDialog: async () => ({ filePath: target })
         },
         publicLifeState: () => ({ weatherEnabled: true, weather: { description: '小雨' } }),
-        journal: require('../src/life/room-journal').createRoomJournal(
-          root,
-          () => memory,
-          () => {}
-        ),
+        residence,
+        journal: residence.journal,
+        broadcastHome: () => window.webContents.send('living:home-state', residence.read()),
         wallpaper: () => 'off',
         metrics: () =>
-          app
-            .getAppMetrics()
-            .map(({ type, cpu, memory }) => ({
-              type,
-              cpu: cpu.percentCPUUsage,
-              mb: Math.round(memory.workingSetSize / 1024)
-            })),
+          app.getAppMetrics().map(({ type, cpu, memory }) => ({
+            type,
+            cpu: cpu.percentCPUUsage,
+            mb: Math.round(memory.workingSetSize / 1024)
+          })),
         getPolicy: () => ({})
       });
       const errors = [];
@@ -182,7 +184,15 @@ if (!process.versions.electron) {
       await wait(500);
       await shot('welcome');
       await click('#immerse');
+      if (process.env.MAI_LIFE) await wait(1100);
       await shot('nook');
+      if (process.env.MAI_LIFE) {
+        console.log('side', await run("document.querySelector('#nook').className"));
+        await click('#panorama');
+        await wait(500);
+        await shot('panorama');
+        await click('#panorama');
+      }
       await run("maiLiving.respond(null,'happy');document.querySelector('#message-input').focus()");
       assert.equal(await run('document.activeElement.id'), 'message-input');
       await click('#immerse');
@@ -245,6 +255,57 @@ if (!process.versions.electron) {
       if (process.env.MAI_3D) {
         await wait(2400);
         await shot('world');
+        if (process.env.MAI_LIFE) {
+          assert.ok(await run("!!document.querySelector('.world')"));
+          await click('#day-toggle');
+          await shot('parcel');
+          await click('#receive');
+          assert.match(await run("document.querySelector('#collection').textContent"), /收到的礼物/);
+          await click('#go-cafe');
+          await wait(1750);
+          await shot('cafe');
+          assert.equal(residence.read().decor.place, 'cafe');
+          await click('#day-toggle');
+          await click('[data-day=garden]');
+          await click('#plant');
+          await click('#water');
+          await shot('garden');
+          assert.ok(residence.read().watered);
+          await click('[data-day=letter]');
+          await click('#get-note');
+          await shot('note');
+          assert.ok(residence.read().note);
+          await click('[data-day=cinema]');
+          const sample = fs
+            .readFileSync(path.join(__dirname, '../src/renderer/media/living/tea.mp4'))
+            .toString('base64');
+          await run(
+            `(()=>{const el=document.querySelector('#film-file'),dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob('${sample}'),c=>c.charCodeAt(0))],'test.mp4',{type:'video/mp4'}));el.files=dt.files;el.dispatchEvent(new Event('change'));return true})()`
+          );
+          await wait(1000);
+          await shot('watch');
+          assert.ok(await run("document.querySelector('#watch').currentTime>0"));
+          await click('#theatre');
+          await shot('theatre');
+          await click('#shrink');
+          await click('#day-toggle');
+          await click('#clear-film');
+          await click('[data-day=home]');
+          await click('#go-house');
+          await wait(900);
+          assert.equal(residence.read().decor.place, 'house');
+          assert.deepEqual(errors, []);
+          await run(
+            "document.querySelector('[data-item=memory]').click();document.querySelector('[data-item=reel]').click()"
+          );
+          await wait(620);
+          assert.ok(
+            await run(
+              "document.querySelector('#quiet-room').open&&!document.querySelector('#day-panel').hidden"
+            )
+          );
+          await click('#day-close');
+        }
         const gpu = app.getAppMetrics().find((m) => m.type === 'GPU');
         if (gpu && process.platform === 'win32') {
           const result = require('node:child_process').spawnSync(
@@ -263,13 +324,19 @@ if (!process.versions.electron) {
         const initial = await run("document.querySelector('[data-item=focus]').style.left");
         await run("document.querySelector('.world').dispatchEvent(new WheelEvent('wheel',{deltaY:-250}))");
         await wait(650);
-        assert.notEqual(await run("document.querySelector('[data-item=focus]').style.left"), initial);
+        const zoomed = await run("parseFloat(document.querySelector('[data-item=focus]').style.left)");
+        assert.notEqual(zoomed, parseFloat(initial));
         window.webContents.send('living:policy', { generating: true });
         await wait(320);
         assert.ok(await run("!document.querySelector('.world')"));
         window.webContents.send('living:policy', { generating: false });
         await wait(600);
         assert.ok(await run("!!document.querySelector('.world')"));
+        assert.ok(
+          Math.abs(
+            zoomed - (await run("parseFloat(document.querySelector('[data-item=focus]').style.left)"))
+          ) < 0.3
+        );
         await click('#studio-toggle');
         await run(
           "const decorChoice=document.querySelector('#decor');decorChoice.value='sage';document.querySelector('#trinket').value='flowers';decorChoice.dispatchEvent(new Event('input'))"
@@ -279,6 +346,15 @@ if (!process.versions.electron) {
         await wait(2300);
         console.log('performance', await run("document.querySelector('#performance p').innerText"));
         await click('#journal summary');
+        if (process.env.MAI_LIFE) {
+          await click('#draft-note');
+          for (let i = 0; i < 130 && (await run("document.querySelector('#draft-note').disabled")); i++)
+            await wait(500);
+          console.log('journal draft', await run("document.querySelector('#note-result').textContent"));
+          assert.ok(await run("document.querySelector('#notes').value.length>0"));
+          assert.equal(residence.journal.run().text, '');
+          await shot('draft');
+        }
         await run("document.querySelector('#notes').value='一封给明天的信'");
         await click('#save-note');
         assert.equal(await run("document.querySelector('#note-result').textContent"), '已保存');
@@ -348,6 +424,16 @@ if (!process.versions.electron) {
           await click('[data-sound]');
           await wait(400);
           assert.ok(await run("document.querySelector('#quiet-room audio').currentTime > 0"));
+          if (process.env.MAI_LIFE) {
+            await run("maiLiving.go('aquarium')");
+            await wait(850);
+            assert.ok(
+              await run(
+                "document.querySelector('#quiet-room audio').volume>0 && !document.querySelector('#quiet-room audio').paused"
+              )
+            );
+            await run("maiLiving.go('train')");
+          }
           await click('[data-sound]');
         }
       }
@@ -398,6 +484,20 @@ if (!process.versions.electron) {
       if (!process.env.MAI_YEAR) await click('[data-year]');
       await click('[data-picture]');
       await wait(500);
+      if (process.env.MAI_LIFE) {
+        await click('[data-picture]');
+        await wait(450);
+        await click('#earlier');
+        await wait(350);
+        assert.equal(await run("document.querySelector('#shot-order').value"), '2');
+        await click('#later');
+        await wait(350);
+        await run(
+          "const len=document.querySelector('#film-length');len.value='15';len.dispatchEvent(new Event('change'))"
+        );
+        assert.equal(await run("document.querySelector('#mai-reel [type=range]').max"), '14.95');
+        await run("len.value='0';len.dispatchEvent(new Event('change'))");
+      }
       await shot('reel');
       for (const style of ['journal', 'road', 'sea']) {
         await run(
@@ -423,7 +523,37 @@ if (!process.versions.electron) {
         fs.existsSync(target) && fs.statSync(target).size > 10000,
         await run("document.querySelector('#mai-reel [role=status]').textContent")
       );
-      await click('#mai-reel form[method] button');
+      if (process.env.MAI_LIFE) {
+        await run("len.value='15';len.dispatchEvent(new Event('change'))");
+        await click('#project-reel');
+        for (let i = 0; i < 52 && (await run("document.querySelector('#mai-reel').open")); i++)
+          await wait(500);
+        await wait(1200);
+        assert.ok(await run("document.querySelector('#watch').currentTime>0"));
+        await shot('tv-reel');
+        await click('#shrink');
+      } else await click('#mai-reel form[method] button');
+      if (process.env.MAI_LIFE) {
+        await click('#day-toggle');
+        await click('[data-day=home]');
+        await click('#sleep-in');
+        await shot('night');
+        await click('#skip-night');
+        assert.equal(await run("document.querySelector('#quiet-room').open"), false);
+        assert.ok(residence.read().decor.curtain);
+        await run(
+          "window.RealDate=Date;window.Date=class extends RealDate{getHours(){return 7}};document.querySelector('#rituals').checked=true"
+        );
+        await click('#room-open');
+        await wait(300);
+        assert.equal(await run("document.querySelector('#ritual').dataset.phase"), 'morning');
+        assert.equal(residence.read().decor.curtain, false);
+        await shot('morning');
+        await click('#skip-night');
+        await click('[data-leave]');
+        await run("window.Date=RealDate;document.querySelector('#rituals').checked=false");
+        await click('#room-open');
+      }
       await click('[data-talk]');
       assert.equal(await run('document.activeElement.id'), 'message-input');
       assert.deepEqual(errors, []);

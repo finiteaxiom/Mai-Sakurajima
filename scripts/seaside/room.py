@@ -4,6 +4,7 @@ from bpy_extras.object_utils import world_to_camera_view
 r.seed(42)
 D=os.environ['MAI_ART_OUT']
 os.makedirs(D,exist_ok=True)
+cafe='--cafe' in sys.argv
 objects=[]
 group='wall'
 b.ops.wm.read_factory_settings(use_empty=True)
@@ -40,6 +41,7 @@ def shape(pos,size,c,bevel=.02,mode='cube',rot=(0,0,0)):
  if mode=='orb':b.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.5,location=pos)
  if mode=='tube':b.ops.mesh.primitive_cylinder_add(vertices=32,radius=.5,depth=1,location=pos)
  o=b.context.object;o.dimensions=size
+ o['section']=group
  b.ops.object.transform_apply(location=False,rotation=False,scale=True)
  o.rotation_euler=rot
  if bevel and mode!='orb':
@@ -177,9 +179,58 @@ for y,z in [(-1.54,2.68),(-.27,2.55)]:
  q((-3.82,y,z+.14),(.05,.8,.61),teal if y> -1 else rose)
  orb((-3.78,y,z+.2),(.04,.28,.28),gold)
  for i in range(5):q((-3.82,y-.32+i*.16,z-.32),(.02,.11,.11),dark)
+if cafe:
+ # Replace the lounge with a terrace, retaining the anchor points of shared objects.
+ for obj in list(b.context.scene.objects):
+  tag=obj.get('section')
+  if tag in ['sofa','rug','curtain','desk'] or (tag=='wall' and obj.location.z>1.6 and obj.location.x>-3.8):
+   b.data.objects.remove(obj,do_unlink=True)
+ objects[:]=[row for row in objects if row[0] not in ['sofa','rug','curtain','desk'] and not(row[0]=='wall' and row[2][2]>1.6 and row[2][0]>-3.8)]
+ group='terrace'
+ for sign in [-1,1]:
+  q((3.32*sign,2.79,2.5),(1.58,.03,2.75),air)
+  q((3.32*sign,2.75,1.72),(1.58,.04,1.2),sea)
+ for i in range(17):
+  x=(i-8)*.48
+  c=ivory if i%2 else '247477'
+  q((x,2.07,4.14),(.485,1.67,.09),c,rot=(.28,0,0))
+  q((x,1.27,3.8),(.48,.06,.32),c)
+  orb((x,1.27,3.65),(.48,.07,.22),c)
+ for x in [-3.95,3.95]:
+  tube((x,1.42,2),(.11,.11,4),dark)
+ for x in [-2.7,-1.1,.5,2.1,3.5]:
+  tube((x,1.65,3.45),(.026,.026,1.09),ink)
+  orb((x,1.65,2.91),(.27,.27,.33),bulb)
+  tube((x,1.65,3.04),(.39,.39,.1),gold)
+ group='desk'
+ q((-.31,1.57,.62),(3.25,1.1,1.17),'20585c',.06)
+ for i in range(22):q((-1.86+i*.148,1,.61),(.08,.04,1.06),'388180')
+ q((-.31,1.48,1.21),(3.46,1.35,.13),'fac58d',.06)
+ group='sofa'
+ q((-3.48,-.7,.45),(.86,2.05,.81),'994b39',.1)
+ q((-3.82,-.7,1.09),(.22,2.02,.89),'aa553c',.08)
+ for y in [-1.18,-.23]:q((-3.42,y,.89),(.8,.9,.18),'edaf61',.08)
+ group='terrace'
+ for x,y in [(-2.58,-.73),(.41,-2.05)]:
+  tube((x,y,.55),(.106,.106,1.09),ink)
+  tube((x,y,.09),(.65,.65,.09),dark)
+  tube((x,y,1.12),(1.35,1.35,.11),oak)
+  for dx in [-.29,.29]:
+   tube((x+dx,y,1.2),(.46,.46,.033),ivory)
+   tube((x+dx,y,1.32),(.28,.28,.22),ivory)
+   tube((x+dx,y,1.435),(.237,.237,.012),dark)
+   orb((x+dx,y,1.444),(.11,.064,.01),'e4ba85')
+ for i in range(4):
+  x=1.47+i*.206
+  tube((x,2.43,1.42),(.16,.16,.46),['83462f','3e7657','b04d30','56757a'][i])
+  tube((x,2.43,1.71),(.077,.077,.16),gold)
+ group='rug'
+ tube((-.52,-.77,.065),(2.38,1.48,.024),'ae7753')
 b.ops.object.camera_add(location=(7,-16,10.7));cam=b.context.object;s.camera=cam
 cam.rotation_euler=(Vector((0,0,1.84))-cam.location).to_track_quat('-Z','Y').to_euler()
-cam.data.type='ORTHO';cam.data.ortho_scale=14.2
+cam.data.type='ORTHO';cam.data.ortho_scale=15.8 if cafe else 14.2
+if cafe:
+ cam.location.z+=.22
 def light(name,pos,target,size):
  b.ops.object.light_add(type='AREA',location=pos)
  o=b.context.object;o.name=name;o.data.shape='DISK';o.data.size=size
@@ -196,6 +247,17 @@ for k,v in dict(memory=(-1.31,1.26,1.38),album=(-3.8,-.27,2.6),calendar=(-3.8,-1
  anchors[k]=v
  u=world_to_camera_view(s,cam,Vector(v));pins[k]=[round(u.x*100,2),round((1-u.y)*100,2)]
 objects.append(['lamp','shade',[-1.53,1.84,2.21],[.72,.72,.41],'ffbf65',[0,0,0],0])
+if cafe:
+ with open(D+'/cafe-data.js','w') as output:
+  output.write('window.MaiCafeData='+json.dumps(dict(objects=objects,anchors=anchors,pins=pins),separators=(',',':'))+';\n')
+ if '--pins-only' in sys.argv:sys.exit(0)
+ main.energy=880;front.energy=760;lamp.energy=35
+ sky.inputs[0].default_value=(.7,.84,1,1);sky.inputs[1].default_value=.4
+ b.ops.wm.save_as_mainfile(filepath=D+'/Shonan.blend')
+ b.ops.export_scene.gltf(filepath=D+'/Shonan.glb',export_format='GLB')
+ s.render.filepath=D+'/cafe.png'
+ b.ops.render.render(write_still=True)
+ sys.exit(0)
 with open(D+'/room-data.js','w') as output:
  output.write('window.MaiRoomData='+json.dumps(dict(objects=objects,anchors=anchors,pins=pins),separators=(',',':'))+';\n')
 print(pins)

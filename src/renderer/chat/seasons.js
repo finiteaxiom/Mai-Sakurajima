@@ -260,12 +260,12 @@
       }[key] || 'birds';
     if (name !== track) {
       track = name;
-      sound.src = 'media/living/' + name + '.ogg';
+      window.maiAir.swap(sound,name);
     }
     if (sound.paused)
       sound.play().catch((error) => {
         if (error.name !== 'AbortError')
-          room.querySelector('small').textContent = '环境音无法播放，请重新开启。';
+          room.querySelector('.room-caption small').textContent = '环境音无法播放，请重新开启。';
       });
   }
   window.maiSeasons = { art, scenic, backdrop, landscape, sync, listen };

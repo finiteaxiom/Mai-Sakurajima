@@ -11,6 +11,7 @@ npm.cmd run art:check
 
 默认构建导出房间几何、锚点、投影、列车音轨和九张首帧。加 `-Render` 会再渲染五张透明底图、保存 .blend 并生成九段 MP4。允许用 `-Blender` 指向独立程序，`-Studio` 指向 D 盘的 Remotion 工程，`-Output` 指定 D 盘输出目录。首帧使用与正片相同的画幅。
 
+- 同一脚本的 `--cafe` 分支生成湘南咖啡馆。`build.ps1` 额外导出 cafe-data.js，带 `-Render` 时还会在 D 盘构建目录生成 Shonan.blend、Shonan.glb 和 cafe.png。运行时只使用 studio 目录下的 cafe-data.js 和 cafe.png。
 - `room.py` 是建模和坐标来源，运行时读取 `src/renderer/studio/room-data.js`。修改视角后应同步替换导出的 room-data.js 及 media/living/house 下的五张图，并检查静态与实时两种模式的物件定位。
 - `hd.tsx` 与 public 中的三幅原图用于红茶、书桌、雨窗、夜景和夏祭。海岸、列车、水族馆和小屋短片分别由 coast、journeys 和 room-film 合成。列车环境音由 rail.cjs 合成，再转为 Opus。其余环境音和四季插画使用仓库现有成品，来源见第三方声明。
 - 审阅后成对替换 `src/renderer/media/living` 中相应的 JPG 和 MP4。若尺寸改变，在根目录运行 `node scripts/seaside/manifest.cjs --write` 更新尺寸清单。检查命令读取 PNG、JPEG 和 MP4 的尺寸，核对静态图、片源和音频容器，不替代实际播放测试。

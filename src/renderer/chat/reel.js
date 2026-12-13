@@ -18,10 +18,20 @@
   const year = find('[data-year]'),
     yearNumber = find('[data-year-number]');
   const period = () => (year.checked ? yearNumber.value : month.value);
-  const duration = () => (year.checked ? 60 : 30);
+  const lengthPick = find('#film-length'),
+    project = find('#project-reel'),
+    order = find('#shot-order'),
+    earlier = find('#earlier'),
+    later = find('#later');
+  const duration = () => Number(lengthPick.value) || (year.checked ? 60 : 30);
   const template = find('[data-template]');
   const controls = [
     template,
+    project,
+    order,
+    earlier,
+    later,
+    lengthPick,
     year,
     yearNumber,
     slider,
@@ -62,7 +72,8 @@
     video.play().catch(() => {});
   }
   let generation = 0,
-    photo,
+    photos = [],
+    serial = 0,
     frames = [],
     frameId,
     recorder,
@@ -70,7 +81,11 @@
   function setBusy(value) {
     busy = value;
     for (const node of controls)
-      node.disabled = busy || (!frames.length && [slider, preview, save, write].includes(node));
+      node.disabled = busy || (!frames.length && [slider, preview, save, write, project].includes(node));
+    picture.disabled = busy || photos.length >= 6;
+    picture.textContent = '添加照片 ' + photos.length + '/6';
+    earlier.disabled = busy || order.selectedIndex <= 0;
+    later.disabled = busy || order.selectedIndex >= photos.length - 1;
   }
   async function decode(src) {
     const image = new Image();
@@ -251,7 +266,7 @@
       to = 0;
     for (const weight of weights) {
       elapsed += weight;
-      to = beat * Math.round((duration() * elapsed) / total / beat);
+      to = beat * (index + 1 + Math.round(((duration() / beat - frames.length) * elapsed) / total));
       if (time < to || index === frames.length - 1) break;
       index++;
       from = to;
@@ -288,7 +303,7 @@
       const data = await api.getMonth(period());
       if (ticket !== generation) return;
       const { days, minutes, first, highlights, completed } = data;
-      if (!days && !minutes && !highlights.length && !completed.length && !photo) {
+      if (!days && !minutes && !highlights.length && !completed.length && !photos.length) {
         status.textContent = '所选时段还没有可用记录。换个时间，或选一张照片。';
         return;
       }
@@ -323,7 +338,12 @@
           minutes + ' 分钟',
           first ? '从「' + first + '」开始。' : '留给手边的事。'
         ]);
-      for (const item of highlights.slice(0, 2))
+      for (const item of [...new Map(highlights.map((item) => [item.day, item])).values()]
+        .sort((a, b) => a.day.localeCompare(b.day))
+        .filter(
+          (_, i, a) =>
+            a.length <= 5 || [0, 1, 2, 3, 4].some((k) => Math.round(((a.length - 1) * k) / 4) === i)
+        ))
         items.push(['coast', item.day, item.title || '星标回忆', item.text || '']);
       if (completed.length)
         items.push([
@@ -332,7 +352,7 @@
           completed[0],
           completed.slice(1).join(' · ')
         ]);
-      if (photo) items.push([null, label, '这一刻', '你选中的照片']);
+      for (const { image } of photos) items.push([null, label, '这一刻', '你选中的照片', image]);
       items.push([
         year.checked ? 'festival' : 'night',
         label,
@@ -340,7 +360,7 @@
         days ? '还有没讲完的事，就留到下一次吧。' : '今晚，早点休息。'
       ]);
       const ready = await Promise.all(
-        items.map(async ([key, label, title, text]) => ({
+        items.map(async ([key, label, title, text, photo]) => ({
           label,
           title,
           text,
@@ -374,7 +394,9 @@
     }
     frameId = requestAnimationFrame(tick);
   }
-  save.onclick = async () => {
+  project.onclick = () => encode(true);
+  save.onclick = () => encode(false);
+  async function encode(onTV) {
     stop();
     const ticket = generation;
     setBusy(true);
@@ -401,7 +423,13 @@
       play(0);
       await done;
       if (ticket !== generation) return;
-      const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+      const blob = new Blob(parts, { type: 'video/webm' });
+      if (onTV) {
+        modal.close();
+        window.maiLifeRoom.project(blob);
+        return;
+      }
+      const bytes = new Uint8Array(await blob.arrayBuffer());
       if (ticket !== generation) return;
       const saved = await api.saveReel(bytes);
       if (ticket === generation) status.textContent = saved ? '已保存到你选择的位置。' : '已取消保存。';
@@ -415,7 +443,7 @@
         setBusy(false);
       }
     }
-  };
+  }
   picture.onclick = async () => {
     stop();
     const ticket = generation;
@@ -425,19 +453,43 @@
       if (!url || ticket !== generation) return;
       const image = await decode(url);
       if (ticket !== generation) return;
-      photo = image;
-      forget.hidden = false;
-      load();
+      photos.push({ id: ++serial, image });
+      refreshOrder(photos.length - 1);
     } catch {
       if (ticket === generation) status.textContent = '请选择 8 MiB 以内的本地 PNG 或 JPEG。';
     } finally {
       if (ticket === generation) setBusy(false);
     }
   };
-  forget.onclick = () => {
-    photo = null;
-    forget.hidden = true;
+  function refreshOrder(index) {
+    order.replaceChildren(...photos.map(({ id }) => new Option('照片 ' + id, id)));
+    order.selectedIndex = Math.min(index, photos.length - 1);
+    find('#album-order').hidden = forget.hidden = !photos.length;
     load();
+  }
+  function move(delta) {
+    const i = order.selectedIndex;
+    if (!photos[i + delta]) return;
+    photos.splice(i + delta, 0, ...photos.splice(i, 1));
+    refreshOrder(i + delta);
+  }
+  earlier.onclick = () => move(-1);
+  later.onclick = () => move(1);
+  order.onchange = () => {
+    stop();
+    setBusy(false);
+    const target = frames.find((f) => f.image === photos[order.selectedIndex]?.image);
+    if (target) drawSlide(target, 0, 1);
+  };
+  forget.onclick = () => {
+    const i = order.selectedIndex;
+    photos.splice(i, 1);
+    refreshOrder(i);
+  };
+  lengthPick.onchange = () => {
+    stop();
+    slider.max = duration() - 0.05;
+    draw(0);
   };
   preview.onclick = () => (frameId ? stop() : play(+slider.value >= +slider.max ? 0 : +slider.value));
   slider.oninput = () => {
@@ -499,7 +551,11 @@
     writing = false;
     ending.value = '';
     stop();
-    recorder = photo = null;
+    recorder = null;
+    photos = [];
+    serial = 0;
+    order.replaceChildren();
+    find('#album-order').hidden = true;
     forget.hidden = true;
     frames = [];
     ctx.clearRect(0, 0, 1280, 720);

@@ -212,6 +212,7 @@ const AUTONOMOUS_ACTIONS = [
 
 let spriteSheet = new Image();
 let frameTimer;
+let miniHome, projection, suspendMini=false;
 let screenLocked = false;
 let focusMode = '';
 let scheduledAction = '';
@@ -236,16 +237,19 @@ let motionReceived = false;
 desktopApi.onReduceMotion?.(reduced => {
   motionReceived = true;
   userReducedOutfitMotion = reduced;
+  lightMiniature();
   refreshFrame();
 });
 let reducedOutfitMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
   reducedOutfitMotion = event.matches;
+  lightMiniature();
   refreshFrame();
 });
 document.addEventListener('visibilitychange', refreshFrame);
 desktopApi.onScreenLocked?.(locked => {
   screenLocked = locked;
+  lightMiniature();
   refreshFrame();
 });
 
@@ -563,7 +567,7 @@ function finishPointer(event) {
     desktopApi.endDrag();
     setState(outfitId === 'original' ? 'jump' : 'land', { duration: 1000 });
   } else if(finishedDrag.part && event.type==='pointerup'){
-    if(finishedDrag.part==='lamp')stage.classList.toggle('mini-lamp');
+    if(finishedDrag.part==='lamp'){stage.classList.toggle('mini-lamp');lightMiniature()}
     if(finishedDrag.part==='window'){
       stage.classList.toggle('mini-evening');
       lightMiniature();
@@ -662,6 +666,7 @@ async function syncDailyActivity() {
   if (document.hidden || !desktopApi.getPetActivity) return;
   try {
     const activity = await desktopApi.getPetActivity();
+    if(activity.home)miniHome=activity.home;
     const actions = {
       sleeping: 'sleep', waking: 'wave', reading: 'study', dinner: 'snack', lunch: 'snack',
       'wind-down': 'sleep', 'late-night': 'lazy', 'morning-work': 'study', 'afternoon-work': 'work',
@@ -670,7 +675,7 @@ async function syncDailyActivity() {
     stage.dataset.sky = activity.sky || '';
     stage.classList.toggle('mail-waiting',!!activity.mail);
     lightMiniature();
-    scheduledAction = actions[activity.key] || (activity.sky ? 'lazy' : '');
+    scheduledAction = homeAction()||actions[activity.key] || (activity.sky ? 'lazy' : '');
     clearTimeout(activityTimer);
     activityTimer = setTimeout(syncDailyActivity, Math.min(300000, Math.max(1000, Date.parse(activity.endsAt) - Date.now())));
   } catch { scheduledAction = ''; }
@@ -750,10 +755,24 @@ desktopApi.onReminder((payload) => showAiPayload(payload, false));
 desktopApi.onSyndromeVisible((payload) => showAiPayload(payload, false));
 setState('idle');
 
+function homeAction(){return ({read:'study',tea:'snack',music:'lazy',write:'work',rest:'sleep',movie:'lazy',water:'wave',cafe:'snack'})[miniHome?.activity]}
+desktopApi.onHome?.(home=>{miniHome=home;scheduledAction=homeAction()||'';lightMiniature()});
+desktopApi.onScenePolicy?.(policy=>{
+  suspendMini=policy.paused||policy.limited||policy.generating;
+  lightMiniature();
+});
+document.addEventListener('visibilitychange',lightMiniature);
 function lightMiniature() {
   if (!stage.dataset.mini) return;
   const light = stage.classList.contains('mini-evening')?'dusk':window.seasideLight(stage.dataset.sky);
-  stage.style.backgroundImage = 'url("media/living/house/' + light + '.png")';
+  const cafe=miniHome?.decor.place==='cafe';
+  stage.style.backgroundImage = cafe?'url("studio/cafe.png")':'url("media/living/house/' + light + '.png")';
+  projection??=window.createMaiSatellite?.(stage,document.querySelector('#sprite'),true);
+  projection?.(document.hidden||screenLocked||suspendMini||reducedOutfitMotion||userReducedOutfitMotion?null:{
+    ...miniHome?.decor,spot:miniHome?.spot,cafe,rain:light==='rain',snow:light==='snow',focus:!!focusMode&&focusMode!=='rest',
+    seed:miniHome?.seed,stage:miniHome?.stage,evening:stage.classList.contains('mini-evening'),
+    lamp:stage.classList.contains('mini-lamp')?miniHome?.decor.lamp===false:miniHome?.decor.lamp!==false,delivery:miniHome?.delivery
+  });
   stage.classList.toggle('mini-focus', Boolean(focusMode && focusMode !== 'rest'));
 }
 desktopApi.onMiniature?.(size => {
@@ -762,6 +781,7 @@ desktopApi.onMiniature?.(size => {
     lightMiniature();
   } else {
     delete stage.dataset.mini;
+    projection?.(null);
     stage.style.backgroundImage = '';
     stage.classList.remove('mini-focus','mini-lamp','mini-evening');
   }
