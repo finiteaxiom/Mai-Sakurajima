@@ -1,0 +1,412 @@
+/* A single frame drives both the camera projection and its pointer targets. */
+#quiet-room.in-house {
+  background: radial-gradient(ellipse at 50% 40%, #6e6472, #211f35 79%);
+}
+#quiet-room.in-house[data-light='day'] {
+  background: radial-gradient(ellipse at 50% 35%, #a8bdbc, #344357 76%);
+}
+#quiet-room.in-house[data-light='dusk'] {
+  background: radial-gradient(ellipse at 50% 35%, #a77765, #402b42 77%);
+}
+#quiet-room.in-house .room-view {
+  filter: drop-shadow(0 20px 18px #0907135e);
+}
+#quiet-room.in-house .room-view::after {
+  background: none;
+}
+#quiet-room.in-house .room-caption {
+  display: none;
+}
+#quiet-room.in-house #room-actor {
+  right: auto;
+  left: calc(50vw - var(--frame-width) * 0.115);
+  bottom: calc(100vh - var(--frame-top) - var(--frame-height) * 0.786);
+}
+#quiet-room.in-house #room-actor canvas {
+  height: calc(var(--frame-height) * 0.235);
+}
+#quiet-room.in-house footer {
+  padding-block: 10px 16px;
+}
+#quiet-room.in-house .room-actions {
+  background: #211d30bc;
+  border-radius: 40px;
+  padding: 5px;
+}
+#quiet-room.in-house .room-actions button {
+  background: #332d40e6;
+}
+#quiet-room.in-house .room-actions button:is(:hover, [aria-pressed='true'], [data-talk]) {
+  background: #fff4df;
+  color: #281f33;
+}
+#quiet-room.in-house.studying .room-caption {
+  display: block;
+  position: absolute;
+  left: 2vw;
+  top: 17%;
+  margin: 0;
+}
+#quiet-room.in-house.studying .room-caption time {
+  font-size: clamp(27px, 3.2vw, 48px);
+  border: none;
+  padding: 0;
+}
+#quiet-room.in-house.studying .room-caption :not(time) {
+  display: none;
+}
+.house-map {
+  position: absolute;
+  inset: var(--frame-top) 0 auto;
+  margin-inline: auto;
+  width: var(--frame-width);
+  height: var(--frame-height);
+  pointer-events: none;
+}
+#quiet-room .house-map button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(30px, 3.3vw, 56px);
+  aspect-ratio: 1;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  background: transparent;
+}
+#quiet-room .house-map button::before {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff8de;
+  box-shadow:
+    0 0 0 4px #27183070,
+    0 0 14px #fff6bf;
+}
+#quiet-room.resting .house-map button:not(:focus-visible)::before {
+  opacity: 0;
+}
+#quiet-room .house-map button:is(:hover, :focus-visible) {
+  background: #ffe69550;
+  z-index: 2;
+}
+.house-map button:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #211b30f5;
+  color: #fff3dc;
+  white-space: nowrap;
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+#quiet-room .keepsakes {
+  position: absolute;
+  left: 2vw;
+  bottom: 4vh;
+  color: #fff8e8;
+  z-index: 4;
+  font-size: 14px;
+}
+#quiet-room .keepsakes summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  padding: 10px 14px;
+}
+.keepsakes > summary {
+  background: #171527bb;
+  border-radius: 22px;
+  border: 1px solid #fff4;
+}
+.keepsakes > div {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  background: #201d30f7;
+  padding: 12px;
+  border-radius: 16px;
+  width: 295px;
+  max-height: 57vh;
+  overflow: auto;
+}
+.keepsakes details {
+  border-bottom: 1px solid #fff2;
+}
+.keepsakes time {
+  margin-inline: 14px;
+}
+#quiet-room .keepsakes button {
+  min-height: 32px;
+  padding: 4px 12px;
+  margin-block: 5px;
+}
+#quiet-room .keepsakes summary:hover {
+  color: #ffce92;
+}
+#quiet-room.in-house .room-view::before {
+  content: '';
+  position: absolute;
+  left: 38%;
+  top: 25%;
+  width: 15%;
+  height: 30%;
+  background: radial-gradient(#ffd5635c, transparent 68%);
+  opacity: 0;
+}
+#quiet-room.in-house.studying .room-view::before {
+  opacity: 1;
+}
+.sea-weather {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.in-house .sea-weather {
+  clip-path: polygon(41% 8%, 72% 18%, 72% 50%, 41% 39%);
+}
+.sea-weather i {
+  display: none;
+}
+#quiet-room:not(.quiet-art)
+  .sea-weather:is([data-effect='rain'], [data-effect='snow'], [data-effect='sun'])
+  i {
+  position: absolute;
+  display: block;
+  top: -6%;
+  width: 2px;
+  height: 5%;
+  background: linear-gradient(transparent, #effcff8c);
+  animation: sea-drop linear infinite;
+}
+#quiet-room:not(.quiet-art) .sea-weather:is([data-effect='snow'], [data-effect='sun']) i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff9;
+  animation-name: sea-flurry;
+}
+#quiet-room:not(.quiet-art) .sea-weather[data-effect='sun'] i {
+  opacity: 0.5;
+  animation-direction: reverse;
+}
+#quiet-room:not(.quiet-art) .sea-weather[data-effect='rain']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 39%, #ffd59335, transparent 60%);
+  animation: sea-car 15s linear infinite;
+}
+#quiet-room:not(.quiet-art) .sea-weather[data-effect='coast']::after {
+  content: '';
+  position: absolute;
+  left: 72%;
+  top: 57%;
+  width: 5px;
+  height: 5px;
+  background: #fa876a;
+  box-shadow: 0 0 8px 3px #ff8855;
+  border-radius: 50%;
+  animation: sea-signal 2s infinite;
+}
+@keyframes sea-signal {
+  50% {
+    opacity: 0.12;
+  }
+}
+@keyframes sea-drop {
+  to {
+    transform: translate(-2cqw, 110cqh);
+  }
+}
+@keyframes sea-flurry {
+  to {
+    transform: translate(6cqw, 110cqh);
+  }
+}
+@keyframes sea-car {
+  0%,
+  70% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-mai-motion='full']:not(.quiet-motion) #quiet-room[open] .room-view {
+    animation: sea-arrive 0.48s ease-out;
+  }
+  body[data-mai-motion='full']:not(.quiet-motion) .house-map button::before {
+    transition:
+      opacity 0.32s,
+      box-shadow 0.24s;
+  }
+  body[data-mai-motion='full']:not(.quiet-motion) .message--assistant:last-child .message-avatar {
+    transition: box-shadow 0.7s;
+  }
+}
+@keyframes sea-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+body[data-reply-tone='warm'] {
+  --sea-halo: #ffab7961;
+}
+body[data-reply-tone='calm'] {
+  --sea-halo: #bfa3fc40;
+}
+body[data-reply-tone='sleep'],
+body[data-daylight='sleep'] {
+  --sea-halo: #7e91d641;
+}
+body[data-daylight='rain'] {
+  --sea-halo: #70bce744;
+}
+body[data-reply-tone='still'] {
+  --sea-halo: transparent;
+}
+body .message--assistant:last-child .message-avatar {
+  box-shadow: 0 0 15px 3px var(--sea-halo, transparent);
+}
+body[data-reply-tone='still'] .message--pending .message-avatar {
+  animation: none !important;
+}
+#mai-reel [data-year-number] {
+  width: 92px;
+}
+#mai-reel [hidden] {
+  display: none;
+}
+#quiet-room #room-choices:not([hidden]) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: min(92vw, 850px);
+}
+
+#quiet-room .house-map [data-treasure]::before {
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(145deg, transparent 46%, #ae7357 47% 51%, transparent 52%), #ffeac6;
+  box-shadow: 0 2px 4px #0005;
+  transform: rotate(-8deg);
+}
+#quiet-room .house-map [data-treasure='bookmark']::before {
+  width: 10px;
+  height: 23px;
+  background: #ffb14d;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+#quiet-room .house-map [data-treasure='blossom']::before {
+  content: '✿';
+  background: none;
+  box-shadow: none;
+  color: #ffc2d4;
+  font-size: 27px;
+  line-height: 14px;
+  text-shadow: 1px 2px 3px #602642;
+}
+#quiet-room .house-map [data-treasure='photo']::before {
+  border: 3px solid white;
+  background: linear-gradient(#88b4e2, #d2996c);
+}
+#quiet-room .house-map [data-treasure='stamp']::before {
+  content: '✓';
+  background: #b94438;
+  border-radius: 50%;
+  line-height: 18px;
+  width: 18px;
+  height: 18px;
+}
+#quiet-room .house-map [data-treasure='book']::before {
+  background: #436f84;
+  border-left: 4px solid #cfad67;
+  height: 23px;
+}
+#quiet-room.resting .house-map [data-treasure]::before {
+  opacity: 1;
+}
+#quiet-room.in-house[data-sun='afternoon'][data-light='day'] .room-view {
+  filter: sepia(0.17) saturate(1.1) drop-shadow(0 20px 18px #0907135e);
+}
+#quiet-room.in-house[data-sun='dawn'] .room-view {
+  filter: brightness(1.09) saturate(0.84) drop-shadow(0 20px 18px #0907135e);
+}
+#quiet-room .house-map button:focus-visible {
+  outline: 2px solid #fff;
+}
+
+/* Reflections stay on the glass. Do not animate the plate or its hit targets. */
+.in-house:not(.quiet-art) .sea-weather::before {
+  content: '';
+  position: absolute;
+  inset: 12% 27% 52% 42%;
+  background: linear-gradient(110deg, transparent 27%, #fff7cf30 35%, transparent 42%);
+  animation: sea-glass 16s ease-in-out infinite alternate;
+}
+@keyframes sea-glass {
+  from {
+    transform: translateX(-38%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+#quiet-room.in-house:not(.quiet-art) .house-map::before {
+  content: '';
+  position: absolute;
+  left: 57.6%;
+  top: 40.8%;
+  width: 0.6%;
+  height: 6%;
+  border-radius: 50%;
+  filter: blur(3px);
+  background: #fff6e3b0;
+  animation: tea-steam 4s ease-in-out infinite;
+}
+@keyframes tea-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(20%);
+  }
+  40% {
+    opacity: 0.76;
+    transform: translate(-50%, -10%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(80%, -60%);
+  }
+}
+body[data-daylight='rain'] #messages {
+  background-image: linear-gradient(90deg, #638fc609, transparent 10%, transparent 90%, #638fc609);
+}
+body[data-daylight='sleep'] #messages {
+  background-image: linear-gradient(0deg, #60467c0d, transparent 50%);
+}
+body[data-reply-tone='warm'] #messages {
+  background-image: linear-gradient(0deg, #edab740e, transparent 40%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-mai-motion='full']:not(.quiet-motion) #quiet-room[open] .house-map {
+    animation: sea-arrive 0.48s ease-out;
+  }
+  body[data-mai-motion='full']:not(.quiet-motion) .message--pending.reading-photo .message-avatar {
+    animation: sea-look 2s ease-in-out infinite;
+  }
+}
+@keyframes sea-look {
+  50% {
+    box-shadow:
+      0 0 0 4px #9485c739,
+      0 0 0 8px #9485c70f;
+  }
+}

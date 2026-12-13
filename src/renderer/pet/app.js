@@ -473,6 +473,11 @@ function runAction(action) {
 
 function localStagePoint(event) {
   const bounds = stage.getBoundingClientRect();
+  if (stage.dataset.mini) {
+    const sprite = stage.querySelector('canvas').getBoundingClientRect();
+    return {x:10 + (event.clientX - sprite.left) * 240 / sprite.width,
+            y:3 + (event.clientY - sprite.top) * 260 / sprite.height};
+  }
   return {
     x: event.clientX - bounds.left,
     y: event.clientY - bounds.top
@@ -632,6 +637,7 @@ async function syncDailyActivity() {
       'slow-morning': 'snack', 'weekend-rest': 'lazy', movie: 'lazy'
     };
     stage.dataset.sky = activity.sky || '';
+    lightMiniature();
     scheduledAction = actions[activity.key] || (activity.sky ? 'lazy' : '');
     clearTimeout(activityTimer);
     activityTimer = setTimeout(syncDailyActivity, Math.min(300000, Math.max(1000, Date.parse(activity.endsAt) - Date.now())));
@@ -644,6 +650,7 @@ function syncFocus(state) {
   const mode = state?.active ? state.mode || 'study' : '';
   if (mode === focusMode) return;
   focusMode = mode;
+  lightMiniature();
   if (drag) return;
   setState('idle');
   scheduleAutonomy();
@@ -710,3 +717,20 @@ desktopApi.onProactiveGreeting((payload) => showAiPayload(payload, true));
 desktopApi.onReminder((payload) => showAiPayload(payload, false));
 desktopApi.onSyndromeVisible((payload) => showAiPayload(payload, false));
 setState('idle');
+
+function lightMiniature() {
+  if (!stage.dataset.mini) return;
+  const light = window.seasideLight(stage.dataset.sky);
+  stage.style.backgroundImage = 'url("media/living/house/' + light + '.png")';
+  stage.classList.toggle('mini-focus', Boolean(focusMode && focusMode !== 'rest'));
+}
+desktopApi.onMiniature?.(size => {
+  if ([1,2,3].includes(size)) {
+    stage.dataset.mini = size;
+    lightMiniature();
+  } else {
+    delete stage.dataset.mini;
+    stage.style.backgroundImage = '';
+    stage.classList.remove('mini-focus');
+  }
+});

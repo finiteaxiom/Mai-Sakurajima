@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="companion-scenes.css">
     <link rel="stylesheet" href="chat/living.css">
     <link rel="stylesheet" href="chat/seasons.css">
+    <link rel="stylesheet" href="chat/seaside.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -901,6 +902,7 @@
       <header>
         <button type="button" data-leave>←　返回</button>
         <div class="room-links">
+          <button type="button" data-home>海边小屋</button>
           <button type="button" data-reel-open>回忆短片</button>
           <button type="button" data-mail-open>未来信箱</button>
         </div>
@@ -942,9 +944,11 @@
     <dialog id="mai-reel" class="paper-dialog" aria-labelledby="reel-title">
       <form method="dialog"><button aria-label="关闭短片">×</button></form>
       <h2 id="reel-title">我们的时光</h2>
-      <p>从聊天天数、专注、已完成计划和星标回忆制作 30 秒短片。选入的照片只用于本次制作。</p>
+      <p>从聊天天数、专注、已完成计划和星标回忆制作月度或年度短片。选入的照片只用于本次制作。</p>
       <div class="reel-tools">
+        <label><input type="checkbox" data-year> 年度 · 60 秒</label>
         <input type="month" aria-label="短片月份">
+        <input type="number" min="1000" max="9999" aria-label="短片年份" data-year-number hidden>
         <button type="button" data-picture>选一张照片</button>
         <button type="button" data-forget hidden>移除照片</button>
       </div>
@@ -997,6 +1001,8 @@
     <script src="pet/pet-catalog.js"></script>
     <script src="pet/pet-sprites.js"></script>
     <script src="chat/seasons.js"></script>
+    <script src="seaside-light.js"></script>
+    <script src="chat/seaside.js"></script>
     <script src="chat/living.js"></script>
     <script src="chat/reel-score.js"></script>
     <script src="chat/reel.js"></script>

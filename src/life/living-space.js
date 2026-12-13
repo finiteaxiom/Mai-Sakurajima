@@ -45,7 +45,8 @@ function mutate(memory, input, now = Date.now()) {
   switch (input?.action) {
     case 'birthday':
       if (input.value === '') delete space.birthday;
-      else if (typeof input.value === 'string' && validDate('2000-' + input.value)) space.birthday = input.value;
+      else if (typeof input.value === 'string' && validDate('2000-' + input.value))
+        space.birthday = input.value;
       else throw new Error('请填写有效的月日。');
       break;
     case 'write': {
@@ -94,6 +95,7 @@ function publicSpace(memory, now = Date.now()) {
   }
   return {
     ...celebrations(days, today, memory.livingSpace?.birthday),
+    keepsakes: keepsakes(memory, days, today),
     birthday: memory.livingSpace?.birthday || '',
     days: days.size,
     hearts,
@@ -110,13 +112,40 @@ function publicSpace(memory, now = Date.now()) {
   };
 }
 
+// Only send dates and types to the shelf. Deleting a source removes its keepsake.
+function keepsakes(memory, days, today) {
+  const dates = [...days].sort();
+  const first = (rows, field) =>
+    (rows || [])
+      .filter((x) => x.status === 'completed' && x[field])
+      .map((x) => dateKey(x[field]))
+      .filter((day) => day && day <= today)
+      .sort()[0];
+  return {
+    letter: dates[0],
+    bookmark: first(memory.assistant?.focusSessions, 'startedAt'),
+    blossom: dates.find((day) => ['03', '04', '05'].includes(day.slice(5, 7))),
+    stamp: first(memory.projects, 'updatedAt'),
+    photo: (memory.episodes || [])
+      .filter((x) => x.pinned && (x.sourceCreatedAt || x.createdAt))
+      .map((x) => dateKey(x.sourceCreatedAt || x.createdAt))
+      .filter((day) => day && day <= today)
+      .sort()[0],
+    book: dates[0] && dates[0] <= Number(today.slice(0, 4)) - 1 + today.slice(4) ? dates[0] : undefined
+  };
+}
+
 function monthReel(memory, month) {
-  if (typeof month !== 'string' || !validDate(month + '-01')) throw new Error('请选择有效月份。');
+  const annual = typeof month === 'string' && /^\d{4}$/.test(month);
+  if (typeof month !== 'string' || !validDate(month + (annual ? '-01-01' : '-01')))
+    throw new Error('请选择有效月份。');
   const within = (stamp) => stamp && dateKey(stamp).startsWith(month);
   const focus = (memory.assistant?.focusSessions || []).filter(
     (x) => x.status === 'completed' && within(x.startedAt)
   );
-  const highlights = (memory.episodes || []).filter((x) => x.pinned && within(x.sourceCreatedAt || x.createdAt));
+  const highlights = (memory.episodes || []).filter(
+    (x) => x.pinned && within(x.sourceCreatedAt || x.createdAt)
+  );
   const projects = (memory.projects || []).filter((x) => x.status === 'completed' && within(x.updatedAt));
   const days = new Set();
   for (const session of memory.sessions)
@@ -124,6 +153,13 @@ function monthReel(memory, month) {
       if (m.role === 'user' && !m.contextSource && within(m.createdAt)) days.add(dateKey(m.createdAt));
     }
   return {
+    ...(annual
+      ? {
+          annual: true,
+          months: [...new Set([...days].map((d) => d.slice(5, 7)))].sort(),
+          firstDay: [...days].sort()[0]
+        }
+      : {}),
     days: days.size,
     minutes: focus.reduce((sum, x) => sum + x.actualMinutes, 0),
     first: focus.sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0]?.label || '',

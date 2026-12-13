@@ -100,3 +100,34 @@ test('living IPC rejects other frames, stale weather, invalid exports and overwr
   assert.equal(await handlers['living:export'](1, bytes), true);
   await assert.rejects(handlers['living:export'](1, bytes), { code: 'EEXIST' });
 });
+
+test('annual reel excludes attachments and keepsakes follow remaining records', () => {
+  const memory = {
+    sessions: [
+      {
+        messages: ['2024-04-01', '2025-03-03', '2025-06-01'].map((day) => ({
+          role: 'user',
+          createdAt: day + 'T12:00:00'
+        }))
+      }
+    ],
+    episodes: [],
+    projects: [],
+    assistant: {
+      focusSessions: [{ startedAt: '2025-02-11T12:00:00', actualMinutes: 25, status: 'completed' }]
+    }
+  };
+  memory.sessions[0].messages.push({
+    role: 'user',
+    contextSource: 'attachment',
+    createdAt: '2025-09-02T12:00:00'
+  });
+  const result = monthReel(memory, '2025');
+  assert.deepEqual(result.months, ['03', '06']);
+  assert.equal(result.days, 2);
+  assert.equal(result.minutes, 25);
+  assert.equal(publicSpace(memory, new Date('2026-02-01')).keepsakes.bookmark, '2025-02-11');
+  memory.assistant.focusSessions = [];
+  assert.equal(publicSpace(memory).keepsakes.bookmark, undefined);
+  assert.throws(() => monthReel(memory, '202'));
+});

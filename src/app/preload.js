@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   openAssistant: (tab) => ipcRenderer.send('pet:open-assistant', tab),
   setHovering: (hovered) => ipcRenderer.send('pet:hover-changed', hovered),
   setInvisibleMode: (enabled) => ipcRenderer.invoke('pet:set-invisible-mode', enabled),
+  onMiniature: callback => ipcRenderer.on('pet:miniature', (_, size) => callback(size)),
   onAction: (callback) => {
     ipcRenderer.on('pet:action', (_event, action) => callback(action));
   },

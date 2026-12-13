@@ -20,9 +20,15 @@
   const view = room.querySelector('.room-view');
   function fitRoom(key = view.dataset.landscape) {
     if (!room.open || !key) return;
-    const [w, h] = scenic(key) ? [1672, 941]
-      : key === 'coast' ? [2100, 600]
-      : ['tea', 'desk'].includes(key) ? [2184, 728] : [1980, 792];
+    const [w, h] = ['house', 'train', 'aquarium'].includes(key)
+      ? [1920, 1080]
+      : scenic(key)
+        ? [1672, 941]
+        : key === 'coast'
+          ? [2100, 600]
+          : ['tea', 'desk'].includes(key)
+            ? [2184, 728]
+            : [1980, 792];
     const scale = Math.min(innerWidth / w, innerHeight / h, 1.2 / devicePixelRatio);
     const spare = Math.max(0, innerHeight - h * scale);
     const top = Math.min(innerHeight * 0.13, spare / 2);
@@ -33,13 +39,21 @@
   }
   new ResizeObserver(() => fitRoom()).observe(room);
   function watchDensity() {
-    matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', () => {
-      fitRoom();
-      watchDensity();
-    }, { once: true });
+    matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener(
+      'change',
+      () => {
+        fitRoom();
+        watchDensity();
+      },
+      { once: true }
+    );
   }
   watchDensity();
   function backdrop(node, key) {
+    if (key === 'house') {
+      node.style.backgroundImage = 'url("media/living/house/' + window.seasideLight() + '.png")';
+      return;
+    }
     const index = Object.keys(art).indexOf(key);
     if (index < 0) {
       node.style.backgroundImage = 'url("media/living/' + key + '.jpg")';
@@ -48,7 +62,8 @@
     const sheet = index < 4 ? 'spring-summer' : 'fall-winter';
     node.style.backgroundImage = 'url("media/living/' + sheet + '.png")';
     node.style.backgroundSize = '202% 202%';
-    node.style.backgroundPosition = (index % 2 ? '99.5%' : '0.5%') + ' ' + (index % 4 >= 2 ? '99.5%' : '0.5%');
+    node.style.backgroundPosition =
+      (index % 2 ? '99.5%' : '0.5%') + ' ' + (index % 4 >= 2 ? '99.5%' : '0.5%');
   }
   function landscape(host, key) {
     if (host === view) fitRoom(key);
@@ -235,6 +250,9 @@
     const name =
       {
         rain: 'rain',
+        train: 'train',
+        aquarium: 'waves',
+        house: room.dataset.light === 'rain' ? 'rain' : 'fireplace',
         coast: 'waves',
         beach: 'waves',
         lanterns: 'summer-night',
@@ -251,7 +269,8 @@
     }
     if (sound.paused)
       sound.play().catch((error) => {
-        if (error.name !== 'AbortError') room.querySelector('small').textContent = '环境音无法播放，请重新开启。';
+        if (error.name !== 'AbortError')
+          room.querySelector('small').textContent = '环境音无法播放，请重新开启。';
       });
   }
   window.maiSeasons = { art, scenic, backdrop, landscape, sync, listen };

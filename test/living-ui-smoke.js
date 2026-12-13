@@ -9,9 +9,13 @@ if (!process.versions.electron) {
   delete env.ELECTRON_RUN_AS_NODE;
   const child = require('node:child_process').spawnSync(
     require('electron'),
-    [__filename, '--mute-audio', '--user-data-dir=' + root,
-      ...(process.env.MAI_SPACE_HD ? ['--force-device-scale-factor=1.5'] : [])],
-    { env, stdio: 'inherit', timeout: 145000 }
+    [
+      __filename,
+      '--mute-audio',
+      '--user-data-dir=' + root,
+      ...(process.env.MAI_SPACE_HD ? ['--force-device-scale-factor=1.5'] : [])
+    ],
+    { env, stdio: 'inherit', timeout: 225000 }
   );
   process.exitCode = child.status ?? 1;
 } else {
@@ -134,7 +138,7 @@ if (!process.versions.electron) {
         assert.equal(state.fit, 'contain', info);
         assert.ok(state.visible, info);
         assert.ok(state.native[0] >= 1600 && state.width * state.dpi <= state.native[0] * 1.2 + 1, info);
-        assert.ok(Math.abs(state.width * state.native[1] / state.native[0] - state.height) < 1, info);
+        assert.ok(Math.abs((state.width * state.native[1]) / state.native[0] - state.height) < 1, info);
         if (state.clip) assert.deepEqual(state.clip, state.native, info);
       }
       async function inspectScene(key) {
@@ -142,7 +146,11 @@ if (!process.versions.electron) {
         await shot(key);
         if (!process.env.MAI_SPACE_HD) return;
         const original = window.getContentSize();
-        for (const [w, h] of [[900, 640], [1280, 720], [1600, 650]]) {
+        for (const [w, h] of [
+          [900, 640],
+          [1280, 720],
+          [1600, 650]
+        ]) {
           window.setContentSize(w, h);
           await wait(180);
           await checkFrame(key);
@@ -208,7 +216,44 @@ if (!process.versions.electron) {
       window.webContents.send('living:policy', { limited: false });
       await run("for(let i=0;i<3;i++)document.querySelector('#room-actor').click()");
       assert.match(await run("document.querySelector('#room-actor span').textContent"), /第三次/);
-      for (const key of ['desk', 'night', 'festival', 'tea', 'coast', 'rain']) {
+      await click('[data-home]');
+      await wait(500);
+      assert.equal(await run("document.querySelectorAll('.house-map [data-item]').length"), 12);
+      assert.ok(await run("document.querySelector('#quiet-room').classList.contains('in-house')"));
+      await checkFrame('house');
+      assert.ok(
+        await run(
+          "getComputedStyle(document.querySelector('.room-view')).backgroundImage.endsWith('/house/rain.png\\\")')"
+        )
+      );
+      await shot('house');
+      await click('[data-treasure="letter"]');
+      assert.ok(await run("document.querySelector('.keepsakes details').open"));
+      await shot('keepsakes');
+      await click('.keepsakes > summary');
+      await click('[data-item="memory"]');
+      await wait(400);
+      assert.equal(await run("memoryOverlay.classList.contains('overlay--hidden')"), false);
+      await click('#close-memory');
+      await click('#room-open');
+      await click('[data-home]');
+      await click('[data-item="album"]');
+      await wait(450);
+      assert.equal(
+        await run(
+          "document.querySelector('#episodes-panel').classList.contains('shared-life-panel--hidden')"
+        ),
+        false
+      );
+      await click('#close-shared-life');
+      await click('#room-open');
+      await click('[data-home]');
+      await click('[data-item="mail"]');
+      assert.equal(await run("document.querySelector('#mai-mail').open"), true);
+      await click('#mai-mail form[method] button');
+      await click('[data-item="window"]');
+      await click('[data-key="house"]');
+      for (const key of ['train', 'aquarium', 'desk', 'night', 'festival', 'tea', 'coast', 'rain']) {
         await click('[data-switch]');
         await click('[data-key="' + key + '"]');
         await wait(450);
@@ -220,6 +265,12 @@ if (!process.versions.electron) {
           JSON.stringify(state)
         );
         await inspectScene(key);
+        if (key === 'train') {
+          await click('[data-sound]');
+          await wait(400);
+          assert.ok(await run("document.querySelector('#quiet-room audio').currentTime > 0"));
+          await click('[data-sound]');
+        }
       }
       window.webContents.send('living:policy', { limited: true });
       await wait(120);
@@ -261,6 +312,11 @@ if (!process.versions.electron) {
       await shot('mail');
       await click('#mai-mail form[method] button');
       await click('#quiet-room [data-reel-open]');
+      await click('[data-year]');
+      await wait(400);
+      assert.equal(await run("document.querySelector('#mai-reel [type=range]').max"), '59.95');
+      await shot('year');
+      if (!process.env.MAI_YEAR) await click('[data-year]');
       await click('[data-picture]');
       await wait(500);
       await shot('reel');
@@ -273,7 +329,7 @@ if (!process.versions.electron) {
       console.log('Ending', ending);
       await shot('ending');
       await click('[data-export]');
-      for (let i = 0; i < 80 && !fs.existsSync(target); i++) await wait(500);
+      for (let i = 0; i < 160 && !fs.existsSync(target); i++) await wait(500);
       await wait(300);
       assert.ok(
         fs.existsSync(target) && fs.statSync(target).size > 10000,

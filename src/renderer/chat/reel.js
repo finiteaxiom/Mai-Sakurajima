@@ -15,7 +15,11 @@
   const write = find('[data-write-end]'),
     ending = find('[data-end]'),
     music = find('[data-music]');
-  const controls = [slider, preview, save, month, picture, forget, write, ending, music];
+  const year = find('[data-year]'),
+    yearNumber = find('[data-year-number]');
+  const period = () => (year.checked ? yearNumber.value : month.value);
+  const duration = () => (year.checked ? 60 : 30);
+  const controls = [year, yearNumber, slider, preview, save, month, picture, forget, write, ending, music];
   let score,
     writing = false,
     movie,
@@ -31,7 +35,7 @@
   function motion(slide, time) {
     if (slide.key === activeKey) return;
     releaseMovie();
-    if (!slide.key) return;
+    if (!slide.key || slide.key.startsWith('seasons/')) return;
     const video = document.createElement('video');
     movie = video;
     activeKey = slide.key;
@@ -94,6 +98,27 @@
     ctx.fillStyle = '#18172a';
     ctx.fillRect(0, 0, 1280, 720);
     ctx.drawImage(image, (1280 - width) / 2, (440 - height) / 2, width, height);
+    if (year.checked && slide.key === 'train') {
+      // A tear-off calendar marks the first recorded chat of the year.
+      const turn = Math.min(1, progress * 5);
+      ctx.save();
+      ctx.translate(115, 95);
+      ctx.rotate(-0.07 + 0.07 * turn);
+      ctx.fillStyle = '#fff6df';
+      ctx.fillRect(0, 0, 180, 178);
+      ctx.fillStyle = '#a95449';
+      ctx.fillRect(0, 0, 180, 49);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff6df';
+      ctx.font = '24px "Microsoft YaHei",sans-serif';
+      ctx.fillText(label.slice(0, 7), 90, 33);
+      ctx.fillStyle = '#392937';
+      ctx.font = 'bold 76px sans-serif';
+      ctx.fillText(label.slice(-2), 90, 139);
+      ctx.fillStyle = '#eadfc9';
+      ctx.fillRect(0, 49, 180, 129 * (1 - turn));
+      ctx.restore();
+    }
     const shade = ctx.createLinearGradient(0, 310, 0, 720);
     shade.addColorStop(0, '#0c122400');
     shade.addColorStop(0.32, '#14122cce');
@@ -123,7 +148,7 @@
   }
   function draw(time) {
     if (!frames.length) return;
-    const cursor = (time * frames.length) / 30;
+    const cursor = (time * frames.length) / duration();
     const index = Math.min(frames.length - 1, Math.floor(cursor));
     const t = cursor - index;
     if (
@@ -131,7 +156,7 @@
       (recorder ||
         (!document.body.classList.contains('quiet-motion') && !document.querySelector('.message--pending')))
     )
-      motion(frames[index], (t * 30) / frames.length);
+      motion(frames[index], (t * duration()) / frames.length);
     else releaseMovie();
     drawSlide(frames[index], t, 1);
     if (t > 0.85 && frames[index + 1]) drawSlide(frames[index + 1], 0, (t - 0.85) / 0.15);
@@ -152,24 +177,39 @@
     ctx.clearRect(0, 0, 1280, 720);
     const ticket = ++generation;
     setBusy(true);
-    status.textContent = '正在整理这个月的记录…';
+    status.textContent = '正在整理所选时段的记录…';
     try {
-      const data = await api.getMonth(month.value);
+      const data = await api.getMonth(period());
       if (ticket !== generation) return;
       const { days, minutes, first, highlights, completed } = data;
       if (!days && !minutes && !highlights.length && !completed.length && !photo) {
-        status.textContent = '这个月还没有可用记录。换个月份，或选一张照片。';
+        status.textContent = '所选时段还没有可用记录。换个时间，或选一张照片。';
         return;
       }
-      const label = month.value.replace('-', ' 年 ') + ' 月';
+      const label = year.checked ? period() + ' 年' : month.value.replace('-', ' 年 ') + ' 月';
       const items = [
         [
-          'tea',
+          year.checked ? 'house-film' : 'tea',
           label,
-          '我们的时光',
-          days ? '这个月有 ' + days + ' 天，我们在这里聊过天。' : '把这一页，留给这个月。'
+          year.checked ? '和麻衣度过的这一年' : '我们的时光',
+          days
+            ? (year.checked ? '这一年有 ' : '这个月有 ') + days + ' 天，我们在这里聊过天。'
+            : '把这一页，留给我们。'
         ]
       ];
+      if (data.annual) {
+        if (data.firstDay) items.push(['train', data.firstDay, '这一年的第一段聊天', '从这一天开始。']);
+        for (const [index, key] of ['station', 'beach', 'ginkgo', 'snow'].entries()) {
+          const months = data.months.filter((m) => Math.floor(((Number(m) + 9) % 12) / 3) === index);
+          if (months.length)
+            items.push([
+              'seasons/' + key,
+              label,
+              ['春日', '夏天', '秋日', '冬天'][index] + '的记忆',
+              '聊过天的月份 · ' + months.join(' / ')
+            ]);
+        }
+      }
       if (minutes)
         items.push([
           'desk',
@@ -180,9 +220,19 @@
       for (const item of highlights.slice(0, 2))
         items.push(['coast', item.day, item.title || '星标回忆', item.text || '']);
       if (completed.length)
-        items.push(['festival', '这个月更新的已完成计划', completed[0], completed.slice(1).join(' · ')]);
+        items.push([
+          'festival',
+          year.checked ? '这一年更新的已完成计划' : '这个月更新的已完成计划',
+          completed[0],
+          completed.slice(1).join(' · ')
+        ]);
       if (photo) items.push([null, label, '这一刻', '你选中的照片']);
-      items.push(['night', label, '下个月见。', days ? '还有没讲完的事，就留到下一次吧。' : '今晚，早点休息。']);
+      items.push([
+        year.checked ? 'festival' : 'night',
+        label,
+        year.checked ? '明年见。' : '下个月见。',
+        days ? '还有没讲完的事，就留到下一次吧。' : '今晚，早点休息。'
+      ]);
       const ready = await Promise.all(
         items.map(async ([key, label, title, text]) => ({
           label,
@@ -190,7 +240,9 @@
           text,
           key,
           personal: !key,
-          image: key ? await decode('media/living/' + key + '.jpg') : photo
+          image: key
+            ? await decode('media/living/' + key + (key.startsWith('seasons/') ? '.png' : '.jpg'))
+            : photo
         }))
       );
       if (ticket !== generation) return;
@@ -198,20 +250,20 @@
       draw(0);
       status.textContent = '仅在本机预览。导出前请确认画面中的私人内容。';
     } catch {
-      if (ticket === generation) status.textContent = '无法制作短片，请检查月份和本地资料。';
+      if (ticket === generation) status.textContent = '无法制作短片，请检查日期和本地资料。';
     } finally {
       if (ticket === generation) setBusy(false);
     }
   }
   function play(start) {
-    if (music.checked && !recorder) score = window.startReelScore(start, false);
+    if (music.checked && !recorder) score = window.startReelScore(start, false, duration());
     const base = performance.now() - start * 1000;
     preview.textContent = '暂停';
     function tick(now) {
-      const time = Math.min(30, Math.max(0, (now - base) / 1000));
+      const time = Math.min(duration(), Math.max(0, (now - base) / 1000));
       draw(time);
-      if (recorder) status.textContent = '正在生成视频　' + Math.floor(time) + ' / 30 秒';
-      if (time >= 30) stop();
+      if (recorder) status.textContent = '正在生成视频　' + Math.floor(time) + ' / ' + duration() + ' 秒';
+      if (time >= duration()) stop();
       else frameId = requestAnimationFrame(tick);
     }
     frameId = requestAnimationFrame(tick);
@@ -225,7 +277,7 @@
       draw(0);
       stream = canvas.captureStream(24);
       if (music.checked) {
-        score = window.startReelScore(0, true);
+        score = window.startReelScore(0, true, duration());
         stream.addTrack(score.track);
       }
       const encoder = new MediaRecorder(stream, {
@@ -281,7 +333,7 @@
     forget.hidden = true;
     load();
   };
-  preview.onclick = () => (frameId ? stop() : play(+slider.value >= 29.95 ? 0 : +slider.value));
+  preview.onclick = () => (frameId ? stop() : play(+slider.value >= +slider.max ? 0 : +slider.value));
   slider.oninput = () => {
     stop();
     draw(+slider.value);
@@ -289,7 +341,7 @@
   music.onchange = stop;
   ending.oninput = () => {
     stop();
-    draw(29.95);
+    draw(+slider.max);
   };
   write.onclick = async () => {
     stop();
@@ -298,13 +350,14 @@
     writing = true;
     status.textContent = '麻衣正在本机写片尾…';
     try {
-      const text = await api.narrateMonth(month.value);
+      const text = await api.narrateMonth(period());
       if (ticket !== generation) return;
       ending.value = text;
-      draw(29.95);
+      draw(+slider.max);
       status.textContent = '片尾已写好。请核对内容，也可以直接修改。';
     } catch {
-      if (ticket === generation) status.textContent = '这次没写成。请确认有当月记录，稍后重试或自己填写。';
+      if (ticket === generation)
+        status.textContent = '这次没写成。请确认所选时段有记录，稍后重试或自己填写。';
     } finally {
       if (ticket === generation) {
         writing = false;
@@ -312,13 +365,20 @@
       }
     }
   };
-  month.onchange = () => {
-    ending.value = '';
-    load();
-  };
+  year.onchange =
+    yearNumber.onchange =
+    month.onchange =
+      () => {
+        yearNumber.hidden = !year.checked;
+        month.hidden = year.checked;
+        slider.max = duration() - 0.05;
+        ending.value = '';
+        load();
+      };
   for (const button of document.querySelectorAll('[data-reel-open]'))
     button.onclick = () => {
       const now = new Date();
+      yearNumber.value = now.getFullYear();
       month.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
       modal.showModal();
       load();

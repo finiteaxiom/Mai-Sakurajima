@@ -40,6 +40,7 @@ function createWindowManager({
 }) {
   const assetPath = (...parts) => path.join(rootDirectory, ...parts);
   let wardrobeWindow = null;
+  let miniature = 0;
   const createWebPreferences = () => ({
     preload: assetPath('src/app/preload.js'),
     contextIsolation: true,
@@ -78,6 +79,7 @@ function createWindowManager({
     mainWindow.loadFile(assetPath('src/renderer', 'index.html'));
     mainWindow.once('ready-to-show', () => {
       mainWindow.showInactive();
+      if (miniature) mainWindow.webContents.send('pet:miniature', miniature);
       applyInvisibleOpacity();
       mainWindow.webContents.send('pet:action', process.argv.includes('--startup') ? 'wake' : 'hello');
     });
@@ -251,6 +253,18 @@ function createWindowManager({
       {
         label: '状态与陪伴',
         submenu: [
+          {
+            label: '海边小屋',
+            submenu: ['仅桌宠','小','中','大'].map((label,size) => ({
+              label, type:'radio', checked: miniature === size,
+              click: () => {
+                miniature = size;
+                const pet = getMainWindow();
+                if (pet && !pet.isDestroyed()) pet.webContents.send('pet:miniature', size);
+                refreshTrayMenu();
+              }
+            }))
+          },
           {
             label: '始终置顶', type: 'checkbox', checked: settings.alwaysOnTop,
             click: (item) => {

@@ -230,3 +230,24 @@ body {
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50% { transform: translateX(-50%) translateY(-3px); }
 }
+
+#stage[data-mini] {
+  --mini: 266px;
+  width: var(--mini);
+  height: calc(var(--mini) * .78);
+  background: center / 138% auto no-repeat;
+  filter: drop-shadow(0 5px 4px #21162852);
+}
+#stage[data-mini="1"] { --mini: 214px; }
+#stage[data-mini="3"] { --mini: 306px; }
+#stage[data-mini] #sprite {
+  width: 24%;
+  height: auto;
+  left: 30%;
+  top: 40%;
+}
+#stage[data-mini] :is(#prop,#head-glow,#effect-layer) { display:none; }
+#stage[data-mini].mini-focus::before {
+  content: ''; position:absolute; inset:12% 44% 45% 31%;
+  background:radial-gradient(#ffbf598c,transparent 70%);
+}

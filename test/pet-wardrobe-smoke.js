@@ -49,6 +49,13 @@ if (!process.versions.electron) {
     manager.createWindow();
     await new Promise(resolve => pet.webContents.once('did-finish-load', resolve));
     await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study' && stage.dataset.sky === 'rain'");
+    const miniature = () => manager.buildMenu().items.find(x=>x.label==='状态与陪伴').submenu.items.find(x=>x.label==='海边小屋').submenu.items;
+    miniature()[3].click();
+    await waitFor(pet, "stage.dataset.mini === '3' && stage.style.backgroundImage.includes('rain.png')");
+    await new Promise(resolve=>setTimeout(resolve,500));
+    fs.writeFileSync(path.join(output,'mini.png'),(await pet.webContents.capturePage()).toPNG());
+    miniature()[0].click();
+    await waitFor(pet, "!stage.dataset.mini");
     pet.webContents.send('timer:state', { active: true, mode: 'reading' });
     await waitFor(pet, "currentState === 'study'");
     pet.webContents.send('timer:state', { active: false });

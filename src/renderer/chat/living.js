@@ -5,6 +5,9 @@
   const choices = $('#room-choices');
   const scenes = {
     ...window.maiSeasons.art,
+    house: ['海边小屋', '点一点屋里的物件。'],
+    train: ['深夜列车', '等过了隧道，就能看到灯了。'],
+    aquarium: ['蓝色水族馆', '那条鲸鲨好像又绕回来了。'],
     tea: ['清晨的红茶', '茶还热着，慢慢来。'],
     desk: ['午后书桌', '你忙你的，我在旁边看会儿书。'],
     coast: ['湘南海边的晚班电车', '等下一班电车经过，我们再走吧。'],
@@ -90,7 +93,11 @@
     const next = target();
     const key =
       (room.open && manual) ||
-      (next?.id === 'study-desk' ? 'desk' : next?.classList.contains('scene-coast') ? 'coast' : automatic(now));
+      (next?.id === 'study-desk'
+        ? 'desk'
+        : next?.classList.contains('scene-coast')
+          ? 'coast'
+          : automatic(now));
     const quiet =
       document.hidden ||
       policy.paused ||
@@ -117,9 +124,9 @@
       ]
         .filter(Boolean)
         .join('　·　');
-      for (const button of choices.children) button.setAttribute('aria-pressed', button.dataset.key === manual);
+      for (const button of choices.children)
+        button.setAttribute('aria-pressed', button.dataset.key === manual);
     }
-    ambience(key);
     if (next !== host || current !== key) {
       clearClip();
       host?.classList.remove('scene-playing');
@@ -131,8 +138,15 @@
         host.dataset.landscape = key;
       }
     }
+    window.maiSeaside.update(
+      room.open ? key : '',
+      policy,
+      timer,
+      quiet || policy.generating || next !== $('.room-view') || !choices.hidden
+    );
+    ambience(key);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (!host || quiet || policy.generating || seasons.scenic(key)) {
+    if (key === 'house' || !host || quiet || policy.generating || seasons.scenic(key)) {
       clearClip();
       return;
     }
@@ -173,7 +187,10 @@
       policy.limited = true;
     }
     sync();
-    refresh = setTimeout(reload, Math.max(1000, Math.min(60000, Date.parse(policy.endsAt) - Date.now() || 60000)));
+    refresh = setTimeout(
+      reload,
+      Math.max(1000, Math.min(60000, Date.parse(policy.endsAt) - Date.now() || 60000))
+    );
   }
   let sounding = false;
   function ambience(key) {
@@ -250,6 +267,10 @@
     room.close();
     window.maiPages.open('promises');
   };
+  $('[data-home]').onclick = () => {
+    manual = manual === 'house' ? '' : 'house';
+    expand(false);
+  };
   $('#room-open').onclick = () => open();
   $('[data-switch]').onclick = () => expand(choices.hidden);
   $('[data-leave]').onclick = () => room.close();
@@ -302,6 +323,7 @@
     try {
       const data = input ? await api.changeMailbox(input) : await api.getMailbox?.();
       if (!data || ticket !== mailVersion) return;
+      window.maiSeaside.collect(data.keepsakes);
       days = data.days;
       special = data.special || '';
       const birthday = $('#birthday-form input');
@@ -440,6 +462,13 @@
     postcard,
     sync,
     respond(row, emotion) {
+      document.body.dataset.replyTone = ['happy', 'shy', 'excited', 'warm'].includes(emotion)
+        ? 'warm'
+        : ['sleepy', 'tired'].includes(emotion)
+          ? 'sleep'
+          : emotion === 'serious'
+            ? 'still'
+            : 'calm';
       if (['happy', 'shy', 'excited', 'warm'].includes(emotion)) row?.classList.add('warm-reply');
     }
   };
