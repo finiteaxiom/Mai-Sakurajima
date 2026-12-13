@@ -20,15 +20,7 @@
   const view = room.querySelector('.room-view');
   function fitRoom(key = view.dataset.landscape) {
     if (!room.open || !key) return;
-    const [w, h] = ['house', 'train', 'aquarium'].includes(key)
-      ? [1920, 1080]
-      : scenic(key)
-        ? [1672, 941]
-        : key === 'coast'
-          ? [2100, 600]
-          : ['tea', 'desk'].includes(key)
-            ? [2184, 728]
-            : [1980, 792];
+    const [w, h] = window.MaiSceneSizes[key];
     const scale = Math.min(innerWidth / w, innerHeight / h, 1.2 / devicePixelRatio);
     const spare = Math.max(0, innerHeight - h * scale);
     const top = Math.min(innerHeight * 0.13, spare / 2);
@@ -126,7 +118,9 @@
     const time = performance.now();
     if (!greeting) {
       const phase = (time - poseStarted) % 24000;
-      const pose = focused || phase < 4200 || action === 'sleep' ? action : 'idle';
+      const pose =
+        (scene === 'house' && actor.dataset.movePose) ||
+        (focused || phase < 4200 || action === 'sleep' ? action : 'idle');
       if (lastPose !== pose) {
         player.setAction(pose, time);
         lastPose = pose;
@@ -243,6 +237,7 @@
   sound.volume = 0.23;
   let track = '';
   function listen(key, play) {
+    window.maiAir.listen(key, sound, play);
     if (!play) {
       sound.pause();
       return;

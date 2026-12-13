@@ -9,7 +9,8 @@ function celebrations(dates, today, birthday) {
   const cards = [];
   const add = (title, body, day = today) => cards.push({ title, body, day });
   if (birthday === md) add('生日快乐', '今天的蛋糕，你先挑。愿望倒是不用告诉我，等它实现了再说。');
-  if (md === '12-31' || md === '01-01') add('跨年的钟声', '明年的事不用今天就想明白。先陪我倒数吧，三，二，一。');
+  if (md === '12-31' || md === '01-01')
+    add('跨年的钟声', '明年的事不用今天就想明白。先陪我倒数吧，三，二，一。');
   if (md === '12-24' || md === '12-25')
     add('冬夜的灯', '我选了靠窗的位置。看得见整条街的灯，正好还空着一个座位。');
   if (first && first < today && first.slice(5) === md)
@@ -40,12 +41,24 @@ function celebrations(dates, today, birthday) {
 // 固定日程只描述角色自己的安排，已发表的动态才是可回顾的经历。
 function dailyThread(now) {
   const entry = currentScheduleEntry(now);
-  const plans = ['一本折了页的小说', '一段尚未读完的剧本', '一张海边书店的书签', '一本封面是蓝色的散文集'];
-  const detail = plans[(now.getFullYear() + now.getMonth() * 31 + now.getDate()) % plans.length];
+  const plans = ['一本折了页的小说', '一段尚未读完的剧本', '一本海边书店的短篇集', '一本封面是蓝色的散文集'];
+  // A book spans a week of local calendar days, independent of DST and restarts.
+  const serial = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) + 3;
+  const chapter = (((serial % 7) + 7) % 7) + 1;
+  const detail = plans[((Math.floor(serial / 7) % plans.length) + plans.length) % plans.length];
+  const activity =
+    '本周在读' +
+    detail +
+    '，今天的安排是第' +
+    chapter +
+    '章（共七章）' +
+    (chapter === 7 ? '，准备收尾。' : '。');
   return {
     ...entry,
     detail,
+    activity,
     cue:
+      activity +
       '麻衣的今日随身物品是' +
       detail +
       '。当前安排是' +
@@ -59,7 +72,11 @@ function threadContext(state, now, query, enabled) {
   if (!enabled) return '';
   const date = new Date(now);
   const parts = [];
-  if (/你在|今天|刚才|最近|刚刚|朋友圈|动态|收工|看书|拍摄|读书|剧本|下午|上午|晚上|昨天/.test(query)) {
+  if (
+    /你在|今天|刚才|最近|刚刚|朋友圈|动态|收工|看书|小说|第几章|接着读|上次那本|拍摄|读书|剧本|下午|上午|晚上|昨天/.test(
+      query
+    )
+  ) {
     parts.push(dailyThread(date).cue);
     const recent = (state.moments || [])
       .filter(
@@ -90,7 +107,10 @@ function duePromise(state, now) {
   return (state.assistant?.promises || [])
     .filter(
       (p) =>
-        p.status === 'open' && p.title && Date.parse(p.dueAt) <= now && now - Date.parse(p.dueAt) < 7 * 86400000
+        p.status === 'open' &&
+        p.title &&
+        Date.parse(p.dueAt) <= now &&
+        now - Date.parse(p.dueAt) < 7 * 86400000
     )
     .sort((a, b) => Date.parse(b.dueAt) - Date.parse(a.dueAt))[0];
 }

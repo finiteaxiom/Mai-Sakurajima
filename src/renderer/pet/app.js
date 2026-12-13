@@ -503,6 +503,7 @@ stage.addEventListener('pointermove', (event) => {
   }
 
   if (drag.moved) {
+    if(stage.dataset.mini&&lockedMini)return;
     const direction = outfitId === 'original' ? (dx >= drag.lastDx ? 'runRight' : 'runLeft') : 'lifted';
     if (currentState !== direction) {
       setState(direction);
@@ -512,6 +513,17 @@ stage.addEventListener('pointermove', (event) => {
   }
 });
 
+let lockedMini=false;
+desktopApi.onMiniOptions?.(state=>{lockedMini=state.locked});
+function miniPart(event){
+  if(!stage.dataset.mini)return '';
+  const r=stage.getBoundingClientRect();
+  const x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;
+  if(y>.13&&y<.31&&x>.37&&x<.78)return 'window';
+  if(y>.31&&y<.49&&x>.32&&x<.48)return 'lamp';
+  if(y>.31&&y<.56&&x>.48&&x<.76)return 'desk';
+  return '';
+}
 stage.addEventListener('pointerdown', async (event) => {
   if (event.button !== 0) {
     return;
@@ -523,6 +535,7 @@ stage.addEventListener('pointerdown', async (event) => {
     startScreenX: event.screenX,
     startScreenY: event.screenY,
     startPoint: localStagePoint(event),
+    part: miniPart(event),
     origin: null,
     lastDx: 0,
     moved: false
@@ -543,8 +556,18 @@ function finishPointer(event) {
   stage.classList.remove('head-hover');
 
   if (finishedDrag.moved) {
+    if(stage.dataset.mini&&lockedMini){
+      if(pendingOutfit)changeOutfit(pendingOutfit);
+      return;
+    }
     desktopApi.endDrag();
     setState(outfitId === 'original' ? 'jump' : 'land', { duration: 1000 });
+  } else if(finishedDrag.part && event.type==='pointerup'){
+    if(finishedDrag.part==='lamp')stage.classList.toggle('mini-lamp');
+    if(finishedDrag.part==='window'){
+      stage.classList.toggle('mini-evening');
+      lightMiniature();
+    }
   } else if (isHeadPoint(finishedDrag.startPoint)) {
     petHead();
   } else {
@@ -557,8 +580,16 @@ stage.addEventListener('pointerup', finishPointer);
 stage.addEventListener('pointercancel', finishPointer);
 stage.addEventListener('pointerenter', () => desktopApi.setHovering(true));
 stage.addEventListener('pointerleave', () => desktopApi.setHovering(false));
-stage.addEventListener('dblclick', () => {
+stage.addEventListener('dblclick', async event => {
   registerInteraction();
+  const part=miniPart(event);
+  if(part==='desk'&&!focusMode){
+    try{
+      if((await desktopApi.getTimerState?.())?.active)return;
+      await desktopApi.startTimer({minutes:25,mode:'study',label:'一起专注'})}
+    catch{desktopApi.openChat()}
+  }
+  if(part)return;
   desktopApi.openChat();
 });
 
@@ -637,6 +668,7 @@ async function syncDailyActivity() {
       'slow-morning': 'snack', 'weekend-rest': 'lazy', movie: 'lazy'
     };
     stage.dataset.sky = activity.sky || '';
+    stage.classList.toggle('mail-waiting',!!activity.mail);
     lightMiniature();
     scheduledAction = actions[activity.key] || (activity.sky ? 'lazy' : '');
     clearTimeout(activityTimer);
@@ -720,7 +752,7 @@ setState('idle');
 
 function lightMiniature() {
   if (!stage.dataset.mini) return;
-  const light = window.seasideLight(stage.dataset.sky);
+  const light = stage.classList.contains('mini-evening')?'dusk':window.seasideLight(stage.dataset.sky);
   stage.style.backgroundImage = 'url("media/living/house/' + light + '.png")';
   stage.classList.toggle('mini-focus', Boolean(focusMode && focusMode !== 'rest'));
 }
@@ -731,6 +763,6 @@ desktopApi.onMiniature?.(size => {
   } else {
     delete stage.dataset.mini;
     stage.style.backgroundImage = '';
-    stage.classList.remove('mini-focus');
+    stage.classList.remove('mini-focus','mini-lamp','mini-evening');
   }
 });

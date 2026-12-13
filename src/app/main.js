@@ -193,6 +193,7 @@ let petPower;
 let scenePolicy = { paused: false, limited: false, generating: false };
 function updateScenePolicy(change) {
   scenePolicy = { ...scenePolicy, ...change };
+  desktopScenes.sync();
   if (chatWindow && !chatWindow.isDestroyed()) chatWindow.webContents.send('living:policy', scenePolicy);
 }
 embeddedProvider.events.on('generating', () => updateScenePolicy({ generating: true }));
@@ -411,6 +412,10 @@ function applyLoginSetting(enabled) {
 }
 
 let windowManager;
+const desktopScenes=require('./desktop-scenes').createDesktopScenes({
+  app,BrowserWindow,screen,storage, getPet:()=>mainWindow, getPolicy:()=>({...scenePolicy, reduced:data.settings.appearance?.motion!=='full'}),
+  guard:assertProductDataWritable
+});
 
 function createAutomaticBackup(reason = 'automatic') {
   assertProductDataWritable();
@@ -506,7 +511,14 @@ function registerIpc() {
     return workStore.archive(sessionId);
   });
 
+  const journal = require('../life/room-journal').createRoomJournal(storage.userDataDirectory,()=>data.memory,assertProductDataWritable);
+  const updateJournal = () => { try {journal.tick()} catch {console.warn('日记暂时无法更新，原有内容已保留。')} };
+  updateJournal();
+  const journalClock=setInterval(updateJournal,15*60000);
+  app.once('before-quit',()=>clearInterval(journalClock));
   require('../life/living-ipc').registerLivingIpc({
+    journal,wallpaper:key=>desktopScenes.wallpaper(key),
+    metrics:()=>app.getAppMetrics().map(({type,cpu,memory})=>({type,cpu:cpu.percentCPUUsage,mb:Math.round(memory.workingSetSize/1024)})),
     ipcMain, isChatSender: isChatAttachmentSender, data, saveMemory, assertProductDataWritable,
     dialog, getChatWindow: () => chatWindow, publicLifeState, modelGateway, getPolicy: () => scenePolicy
   });
@@ -865,6 +877,7 @@ const chatTurnStateWriter = createChatTurnStateWriter({
 });
 
 windowManager = createWindowManager({
+  desktopScenes,
   app,
   screen,
   BrowserWindow,

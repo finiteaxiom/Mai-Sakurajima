@@ -15,6 +15,9 @@ function registerLivingIpc({
   getChatWindow,
   publicLifeState,
   modelGateway,
+  journal,
+  wallpaper,
+  metrics,
   getPolicy
 }) {
   const handle = (name, action) =>
@@ -22,12 +25,20 @@ function registerLivingIpc({
       if (!isChatSender(event)) throw new Error('请在聊天窗口操作。');
       return action(input);
     });
+  handle('journal', (input) => journal.run(input));
+  handle('keepsake', ({ kind, day }) => {
+    if (publicSpace(data.memory).keepsakes[kind] !== day) return null;
+    return require('./room-journal').keepsakeDetail(data.memory, kind, day);
+  });
+  handle('wallpaper', (key) => wallpaper(key));
+  handle('metrics', () => metrics());
   handle('scene', () => {
     const { weatherEnabled, weather } = publicLifeState();
-    const { key, label, endsAt, detail } = dailyThread(new Date());
+    const { key, label, endsAt, detail, activity } = dailyThread(new Date());
     return {
       key,
       detail,
+      activity,
       due: duePromise(data?.memory || {}, Date.now())?.title || '',
       label,
       endsAt,
@@ -53,7 +64,11 @@ function registerLivingIpc({
     const cancel = () => ticket.abort();
     sender.once('destroyed', cancel);
     try {
-      return await narrate(modelGateway, records, AbortSignal.any([ticket.signal, AbortSignal.timeout(60000)]));
+      return await narrate(
+        modelGateway,
+        records,
+        AbortSignal.any([ticket.signal, AbortSignal.timeout(60000)])
+      );
     } finally {
       sender.removeListener('destroyed', cancel);
       writing = null;

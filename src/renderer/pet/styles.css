@@ -247,6 +247,10 @@ body {
   top: 40%;
 }
 #stage[data-mini] :is(#prop,#head-glow,#effect-layer) { display:none; }
+#stage[data-mini].mail-waiting::after{
+  content:'✉';position:absolute;left:57%;top:54%;color:#fff2c9;text-shadow:0 1px 4px #562410;font-size:19px
+}
+#stage[data-mini].mini-lamp::before,
 #stage[data-mini].mini-focus::before {
   content: ''; position:absolute; inset:12% 44% 45% 31%;
   background:radial-gradient(#ffbf598c,transparent 70%);

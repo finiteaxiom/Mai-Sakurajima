@@ -19,7 +19,21 @@
     yearNumber = find('[data-year-number]');
   const period = () => (year.checked ? yearNumber.value : month.value);
   const duration = () => (year.checked ? 60 : 30);
-  const controls = [year, yearNumber, slider, preview, save, month, picture, forget, write, ending, music];
+  const template = find('[data-template]');
+  const controls = [
+    template,
+    year,
+    yearNumber,
+    slider,
+    preview,
+    save,
+    month,
+    picture,
+    forget,
+    write,
+    ending,
+    music
+  ];
   let score,
     writing = false,
     movie,
@@ -64,10 +78,87 @@
     await image.decode();
     return image;
   }
+  function drawAlbum(slide, image, text, t, opacity) {
+    const paper = template.value === 'journal';
+    const drift = Math.min(1, t * 4),
+      ease = 1 - (1 - drift) ** 3;
+    const w = image.videoWidth || image.width,
+      h = image.videoHeight || image.height;
+    const s = Math.min(540 / w, 405 / h);
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = paper ? '#f6ebd6' : '#1b2232';
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillStyle = paper ? '#a0644327' : '#9fc4cc33';
+    if (paper) {
+      for (let y = 92; y < 680; y += 54) ctx.fillRect(64, y, 1152, 1);
+      ctx.fillRect(640, 0, 2, 720);
+    } else {
+      for (let x = -60; x < 1340; x += 56) {
+        for (const y of [24, 676]) ctx.fillRect(x - t * 56, y, 32, 18);
+      }
+      ctx.fillRect(90, 559, 1100, 2);
+      ctx.fillStyle = '#fbd398';
+      ctx.beginPath();
+      ctx.arc(90 + (1100 * (frames.indexOf(slide) + t)) / frames.length, 560, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(335, paper ? 340 : 295 - (1 - ease) * 32);
+    ctx.rotate(paper ? -0.046 : 0.045 + (1 - ease) * 0.045);
+    ctx.shadowColor = '#281f2133';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#fffcf4';
+    ctx.fillRect(-286, (-h * s) / 2 - 16, 572, h * s + 62);
+    ctx.shadowColor = 'transparent';
+    ctx.drawImage(image, (-w * s) / 2, (-h * s) / 2, w * s, h * s);
+    ctx.fillStyle = '#574938';
+    ctx.font = '22px "Microsoft YaHei"';
+    ctx.fillText(slide.label, -260, (h * s) / 2 + 32, 520);
+    ctx.restore();
+    ctx.translate(700, 192 + (1 - ease) * 20);
+    ctx.fillStyle = paper ? '#9a5c49' : '#ffcb87';
+    ctx.font = '24px "Microsoft YaHei"';
+    ctx.fillText(
+      (paper ? '日记  /  ' : '沿途  /  ') + String(frames.indexOf(slide) + 1).padStart(2, '0'),
+      0,
+      0
+    );
+    ctx.fillStyle = paper ? '#44342f' : '#fffcf6';
+    function lines(value, y, max, lineHeight) {
+      let line = '',
+        n = 0;
+      for (const ch of Array.from(value)) {
+        if (ctx.measureText(line + ch).width > 464) {
+          ctx.fillText(line + (n === max - 1 ? '…' : ''), 0, y + n * lineHeight);
+          if (++n === max) return;
+          line = '';
+        }
+        line += ch;
+      }
+      ctx.fillText(line, 0, y + n * lineHeight);
+    }
+    ctx.font = '600 39px "Microsoft YaHei"';
+    lines(slide.title, 74, 2, 51);
+    ctx.font = '27px "Microsoft YaHei"';
+    lines(text.replace(/\s+/g, ' '), 190, 4, 42);
+    ctx.restore();
+    if (paper && t < 0.18 && t > 0) {
+      ctx.save();
+      ctx.fillStyle = '#ecdac0';
+      ctx.globalAlpha = 0.65 * (1 - t / 0.18);
+      ctx.translate(640, 0);
+      ctx.transform(Math.cos((t / 0.18) * Math.PI), -0.06, 0, 1, 0, 0);
+      ctx.fillRect(0, 0, 640, 770);
+      ctx.restore();
+    }
+  }
   function drawSlide(slide, progress, opacity) {
     const { title, label } = slide;
     const text = slide === frames.at(-1) && ending.value.trim() ? ending.value.trim() : slide.text;
     const image = movie && slide.key === activeKey && movie.readyState >= 2 ? movie : slide.image;
+    if (template.value !== 'sea') return drawAlbum(slide, image, text, progress, opacity);
     if (slide.personal) {
       // 保留照片的完整边缘，竖图和截图也不裁切。
       ctx.save();
@@ -148,15 +239,30 @@
   }
   function draw(time) {
     if (!frames.length) return;
-    const cursor = (time * frames.length) / duration();
-    const index = Math.min(frames.length - 1, Math.floor(cursor));
-    const t = cursor - index;
+    // 96 BPM. Long captions and personal photographs get a longer hold.
+    const weights = frames.map((f) =>
+      f.personal ? 1.55 : 1 + Math.min(0.8, Array.from(f.text).length / 65)
+    );
+    const total = weights.reduce((a, b) => a + b, 0);
+    const beat = 0.625;
+    let index = 0,
+      elapsed = 0,
+      from = 0,
+      to = 0;
+    for (const weight of weights) {
+      elapsed += weight;
+      to = beat * Math.round((duration() * elapsed) / total / beat);
+      if (time < to || index === frames.length - 1) break;
+      index++;
+      from = to;
+    }
+    const t = Math.min(1, (time - from) / (to - from));
     if (
       frameId &&
       (recorder ||
         (!document.body.classList.contains('quiet-motion') && !document.querySelector('.message--pending')))
     )
-      motion(frames[index], (t * duration()) / frames.length);
+      motion(frames[index], time - from);
     else releaseMovie();
     drawSlide(frames[index], t, 1);
     if (t > 0.85 && frames[index + 1]) drawSlide(frames[index + 1], 0, (t - 0.85) / 0.15);
@@ -256,7 +362,7 @@
     }
   }
   function play(start) {
-    if (music.checked && !recorder) score = window.startReelScore(start, false, duration());
+    if (music.checked && !recorder) score = window.startReelScore(start, false, duration(), template.value);
     const base = performance.now() - start * 1000;
     preview.textContent = '暂停';
     function tick(now) {
@@ -277,7 +383,7 @@
       draw(0);
       stream = canvas.captureStream(24);
       if (music.checked) {
-        score = window.startReelScore(0, true, duration());
+        score = window.startReelScore(0, true, duration(), template.value);
         stream.addTrack(score.track);
       }
       const encoder = new MediaRecorder(stream, {
@@ -335,6 +441,10 @@
   };
   preview.onclick = () => (frameId ? stop() : play(+slider.value >= +slider.max ? 0 : +slider.value));
   slider.oninput = () => {
+    stop();
+    draw(+slider.value);
+  };
+  template.onchange = () => {
     stop();
     draw(+slider.value);
   };

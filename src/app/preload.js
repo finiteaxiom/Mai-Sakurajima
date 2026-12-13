@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
   getScene: () => ipcRenderer.invoke('living:scene'),
+  journal: input=>ipcRenderer.invoke('living:journal',input),
+  keepsake: (kind,day)=>ipcRenderer.invoke('living:keepsake',{kind,day}),
+  setMovingWallpaper:key=>ipcRenderer.invoke('living:wallpaper',key),
+  sceneMetrics:()=>ipcRenderer.invoke('living:metrics'),
   getMailbox: () => ipcRenderer.invoke('living:mail'),
   changeMailbox: input => ipcRenderer.invoke('living:change', input),
   narrateMonth: month => ipcRenderer.invoke('living:narrate',month),
@@ -38,6 +42,7 @@ contextBridge.exposeInMainWorld('maiPet', {
   openAssistant: (tab) => ipcRenderer.send('pet:open-assistant', tab),
   setHovering: (hovered) => ipcRenderer.send('pet:hover-changed', hovered),
   setInvisibleMode: (enabled) => ipcRenderer.invoke('pet:set-invisible-mode', enabled),
+  onMiniOptions: callback=>ipcRenderer.on('pet:mini-options',(_,state)=>callback(state)),
   onMiniature: callback => ipcRenderer.on('pet:miniature', (_, size) => callback(size)),
   onAction: (callback) => {
     ipcRenderer.on('pet:action', (_event, action) => callback(action));

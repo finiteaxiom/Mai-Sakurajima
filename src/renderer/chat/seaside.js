@@ -8,20 +8,21 @@
   map.hidden = true;
   room.append(map);
   const items = {
-    calendar: [21.14, 40.43, '日历 · 日程与待办', '#life-button'],
-    album: [24.72, 34.29, '照片 · 回忆相册'],
-    memory: [45.1, 45.62, '日记 · 长期记忆', '#memory-button'],
-    knowledge: [76.13, 47.21, '书架 · 知识库', '#knowledge-button'],
-    moments: [58.19, 51.09, '手机 · 私人朋友圈', '#moments-button'],
-    mail: [57.4, 64.4, '信箱 · 未来信箱', '[data-mail-open]'],
-    wardrobe: [35.76, 39.24, '衣柜 · 桌宠与衣橱', '#sidebar-wardrobe'],
-    focus: [61.19, 45.56, '时钟 · 专注计时', '[data-focus]'],
-    sound: [60.98, 83.37, '收音机 · 环境音', '[data-sound]'],
-    reel: [67.69, 63.45, '电视 · 回忆短片', '[data-reel-open]'],
-    window: [59.22, 23.22, '窗户 · 换个地方', '[data-switch]'],
-    talk: [53.08, 42.19, '电脑 · 回到聊天', '[data-talk]']
+    calendar: ['日历 · 日程与待办', '#life-button'],
+    album: ['照片 · 回忆相册'],
+    memory: ['日记 · 长期记忆', '#memory-button'],
+    knowledge: ['书架 · 知识库', '#knowledge-button'],
+    moments: ['手机 · 私人朋友圈', '#moments-button'],
+    mail: ['信箱 · 未来信箱', '[data-mail-open]'],
+    wardrobe: ['衣柜 · 桌宠与衣橱', '#sidebar-wardrobe'],
+    focus: ['时钟 · 专注计时', '[data-focus]'],
+    sound: ['收音机 · 环境音', '[data-sound]'],
+    reel: ['电视 · 回忆短片', '[data-reel-open]'],
+    window: ['窗户 · 换个地方', '[data-switch]'],
+    talk: ['电脑 · 回到聊天', '[data-talk]']
   };
-  for (const [id, [x, y, label, target]] of Object.entries(items)) {
+  for (const [id, [label, target]] of Object.entries(items)) {
+    const [x, y] = window.MaiRoomData.pins[id];
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.item = id;
@@ -29,11 +30,14 @@
     button.style.left = x + '%';
     button.style.top = y + '%';
     button.onclick = async () => {
+      if (await window.maiStudio.interact(id)) {
+        if (!room.open || map.hidden) return;
+      }
       if (target?.startsWith('[')) {
         room.querySelector(target).click();
         return;
       }
-      if (!room.classList.contains('quiet-art')) {
+      if (!view.classList.contains('live-world') && !room.classList.contains('quiet-art')) {
         const motion = view.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }], {
           duration: 220,
           easing: 'ease-out'
@@ -65,6 +69,8 @@
     blossom: '樱花 · 春天的对话',
     stamp: '印章 · 已完成计划的最早更新',
     photo: '相片 · 最早的星标回忆',
+    birthday: '生日 · 那天的聊天',
+    holiday: '冬夜 · 节日来信',
     book: '年册 · 相识满一年，始于'
   };
   const hiddenKey = 'mai.hiddenKeepsakes';
@@ -82,6 +88,8 @@
       blossom: [22, 54],
       stamp: [19, 45],
       photo: [28, 30],
+      birthday: [32, 64],
+      holiday: [69, 36],
       book: [77, 55]
     };
     for (const [key, label] of Object.entries(names)) {
@@ -95,6 +103,27 @@
       hide.textContent = '隐藏';
       const artifact = document.createElement('button');
       artifact.dataset.treasure = key;
+      artifact.dataset.origin = places[key].join(',');
+      row.ontoggle = async () => {
+        if (!row.open || row.querySelector('p')) return;
+        const p = document.createElement('p');
+        row.append(p);
+        try {
+          const info = await window.maiPet.keepsake(key, records[key]);
+          p.textContent = info ? [info.title, info.text].filter(Boolean).join(' · ') : '原记录已不在这里。';
+          if (info?.messageId) {
+            const link = document.createElement('button');
+            link.textContent = '查看原话';
+            link.onclick = () => {
+              room.close();
+              locateOriginalSource(info);
+            };
+            row.append(link);
+          }
+        } catch {
+          p.textContent = '暂时无法读取记录。';
+        }
+      };
       artifact.setAttribute('aria-label', label + ' · ' + records[key]);
       artifact.style.left = places[key][0] + '%';
       artifact.style.top = places[key][1] + '%';
@@ -154,6 +183,7 @@
       view.style.backgroundImage = 'url("media/living/house/' + light + '.png")';
       room.dataset.light = light;
     }
+    window.maiStudio.update(key, policy, timer, !!paused);
     weather.dataset.effect =
       key === 'rain'
         ? 'rain'

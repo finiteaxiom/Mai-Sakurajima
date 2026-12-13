@@ -22,7 +22,8 @@ if (!process.versions.electron) {
   const { app, BrowserWindow, ipcMain } = require('electron');
   const root = process.env.MAI_SPACE_ROOT;
   assert.equal(app.getPath('userData'), root);
-  app.disableHardwareAcceleration();
+  if (!process.env.MAI_3D) app.disableHardwareAcceleration();
+  console.log('Studio', root);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   app
     .whenReady()
@@ -97,10 +98,25 @@ if (!process.versions.electron) {
           showSaveDialog: async () => ({ filePath: target })
         },
         publicLifeState: () => ({ weatherEnabled: true, weather: { description: '小雨' } }),
+        journal: require('../src/life/room-journal').createRoomJournal(
+          root,
+          () => memory,
+          () => {}
+        ),
+        wallpaper: () => 'off',
+        metrics: () =>
+          app
+            .getAppMetrics()
+            .map(({ type, cpu, memory }) => ({
+              type,
+              cpu: cpu.percentCPUUsage,
+              mb: Math.round(memory.workingSetSize / 1024)
+            })),
         getPolicy: () => ({})
       });
       const errors = [];
       window.webContents.on('console-message', (_e, level, message) => {
+        if (level === 2) console.log(message);
         if (level >= 3) {
           errors.push(message);
           console.error(message);
@@ -165,6 +181,12 @@ if (!process.versions.electron) {
       await run("document.body.dataset.maiMotion='full';showWelcomeMessage()");
       await wait(500);
       await shot('welcome');
+      await click('#immerse');
+      await shot('nook');
+      await run("maiLiving.respond(null,'happy');document.querySelector('#message-input').focus()");
+      assert.equal(await run('document.activeElement.id'), 'message-input');
+      await click('#immerse');
+      if (!process.env.MAI_3D) await run("document.querySelector('#quality').value='still'");
       await click('#moments-button');
       await click('.moment-heart');
       assert.deepEqual(memory.livingSpace.hearts, ['preview-moment']);
@@ -220,6 +242,57 @@ if (!process.versions.electron) {
       await wait(500);
       assert.equal(await run("document.querySelectorAll('.house-map [data-item]').length"), 12);
       assert.ok(await run("document.querySelector('#quiet-room').classList.contains('in-house')"));
+      if (process.env.MAI_3D) {
+        await wait(2400);
+        await shot('world');
+        const gpu = app.getAppMetrics().find((m) => m.type === 'GPU');
+        if (gpu && process.platform === 'win32') {
+          const result = require('node:child_process').spawnSync(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name like 'pid_${gpu.pid}_%engtype_3D'" | Select-Object -ExpandProperty UtilizationPercentage`
+            ],
+            { encoding: 'utf8', windowsHide: true, timeout: 10000 }
+          );
+          console.log('GPU 3D engine samples (%)', result.stdout.trim() || 'unavailable');
+        }
+        assert.ok(await run("!!document.querySelector('.world')"));
+        const initial = await run("document.querySelector('[data-item=focus]').style.left");
+        await run("document.querySelector('.world').dispatchEvent(new WheelEvent('wheel',{deltaY:-250}))");
+        await wait(650);
+        assert.notEqual(await run("document.querySelector('[data-item=focus]').style.left"), initial);
+        window.webContents.send('living:policy', { generating: true });
+        await wait(320);
+        assert.ok(await run("!document.querySelector('.world')"));
+        window.webContents.send('living:policy', { generating: false });
+        await wait(600);
+        assert.ok(await run("!!document.querySelector('.world')"));
+        await click('#studio-toggle');
+        await run(
+          "const decorChoice=document.querySelector('#decor');decorChoice.value='sage';document.querySelector('#trinket').value='flowers';decorChoice.dispatchEvent(new Event('input'))"
+        );
+        await click('#performance summary');
+        await shot('studio');
+        await wait(2300);
+        console.log('performance', await run("document.querySelector('#performance p').innerText"));
+        await click('#journal summary');
+        await run("document.querySelector('#notes').value='一封给明天的信'");
+        await click('#save-note');
+        assert.equal(await run("document.querySelector('#note-result').textContent"), '已保存');
+        await click('[data-lens=desk]');
+        await wait(1300);
+        await shot('desk-view');
+        await click('#studio-toggle');
+        await click('[data-lens=window]');
+        await wait(1300);
+        await shot('window-view');
+        await run("document.querySelector('#quality').value='still';maiLiving.sync()");
+        await wait(250);
+        assert.ok(await run("!document.querySelector('.world')"));
+      }
       await checkFrame('house');
       assert.ok(
         await run(
@@ -248,10 +321,16 @@ if (!process.versions.electron) {
       await click('#close-shared-life');
       await click('#room-open');
       await click('[data-home]');
+      if (process.env.MAI_3D) {
+        await run("document.querySelector('#quality').value='eco';maiLiving.sync()");
+        await wait(600);
+      }
       await click('[data-item="mail"]');
+      await wait(450);
       assert.equal(await run("document.querySelector('#mai-mail').open"), true);
       await click('#mai-mail form[method] button');
       await click('[data-item="window"]');
+      await wait(420);
       await click('[data-key="house"]');
       for (const key of ['train', 'aquarium', 'desk', 'night', 'festival', 'tea', 'coast', 'rain']) {
         await click('[data-switch]');
@@ -320,6 +399,15 @@ if (!process.versions.electron) {
       await click('[data-picture]');
       await wait(500);
       await shot('reel');
+      for (const style of ['journal', 'road', 'sea']) {
+        await run(
+          `(()=>{const t=document.querySelector('[data-template]');t.value='${style}';t.dispatchEvent(new Event('change'))})()`
+        );
+        await wait(180);
+        await shot('reel-' + style);
+      }
+      if (process.env.MAI_YEAR) await run("document.querySelector('[data-template]').value='journal'");
+      else if (process.env.MAI_ROAD) await run("document.querySelector('[data-template]').value='road'");
       assert.equal(await run("document.querySelector('[data-forget]').hidden"), false);
       await click('[data-write-end]');
       for (let i = 0; i < 110 && (await run("document.querySelector('[data-write-end]').disabled")); i++)

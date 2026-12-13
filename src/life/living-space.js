@@ -131,6 +131,8 @@ function keepsakes(memory, days, today) {
       .map((x) => dateKey(x.sourceCreatedAt || x.createdAt))
       .filter((day) => day && day <= today)
       .sort()[0],
+    birthday: dates.find((day) => day.slice(5) === memory.livingSpace?.birthday),
+    holiday: dates.find((day) => ['12-24', '12-25', '12-31', '01-01'].includes(day.slice(5))),
     book: dates[0] && dates[0] <= Number(today.slice(0, 4)) - 1 + today.slice(4) ? dates[0] : undefined
   };
 }

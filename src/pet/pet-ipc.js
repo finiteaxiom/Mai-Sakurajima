@@ -18,7 +18,9 @@ function registerPetIpc({
     const { key, endsAt } = currentScheduleEntry();
     const { weatherEnabled, weather } = publicLifeState();
     const sky = weatherEnabled && !weather?.stale ? weather?.description : '';
-    return { key, endsAt, sky: /雨|雷/.test(sky) ? 'rain' : /雪/.test(sky) ? 'snow' : '' };
+    const day=require('../life/living-space').dateKey(Date.now());
+    const mail=data.memory?.livingSpace?.letters?.some(l=>!l.opened&&l.day<=day)||false;
+    return { key, endsAt, mail, sky: /雨|雷/.test(sky) ? 'rain' : /雪/.test(sky) ? 'snow' : '' };
   });
 
   ipcMain.handle('pet:get-context', () => ({

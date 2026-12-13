@@ -110,7 +110,7 @@
       $('[data-promise]').hidden = !policy.due || timer.active;
       $('[data-promise]').textContent = '有个约定到期了 · 查看';
       room.querySelector('h2').textContent = scenes[key][0];
-      room.querySelector('p').textContent =
+      room.querySelector('.room-caption p').textContent =
         !manual && special ? '今天给你留了封信。要拆开看看吗？' : scenes[key][1];
       room.dataset.occasion = !manual && special ? special : '';
       if (!manual && special) room.querySelector('h2').textContent = special;
@@ -323,6 +323,7 @@
     try {
       const data = input ? await api.changeMailbox(input) : await api.getMailbox?.();
       if (!data || ticket !== mailVersion) return;
+      window.maiStudio.mail(data.letters.some(letter=>letter.due&&!letter.opened));
       window.maiSeaside.collect(data.keepsakes);
       days = data.days;
       special = data.special || '';
@@ -462,6 +463,7 @@
     postcard,
     sync,
     respond(row, emotion) {
+      window.maiStudio.reply(emotion);
       document.body.dataset.replyTone = ['happy', 'shy', 'excited', 'warm'].includes(emotion)
         ? 'warm'
         : ['sleepy', 'tired'].includes(emotion)

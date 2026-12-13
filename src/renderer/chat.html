@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="chat/living.css">
     <link rel="stylesheet" href="chat/seasons.css">
     <link rel="stylesheet" href="chat/seaside.css">
+    <link rel="stylesheet" href="studio/style.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -30,6 +31,7 @@
         <h2 class="session-heading" id="page-heading" hidden></h2>
         <h2 id="active-session-title" class="session-heading">新对话</h2>
         <div class="workspace-topbar__actions">
+          <button id="immerse" class="workspace-chrome-button" type="button" title="沉浸聊天" aria-label="沉浸聊天" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg></button>
           <button id="room-open" class="workspace-chrome-button" type="button" title="陪我一会儿" aria-label="陪我一会儿">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 1 1 16 0v9zM2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="10" r="1.4"/></svg>
             <span>陪我一会儿</span>
@@ -87,6 +89,7 @@
       </header>
 
       <section class="conversation-workspace">
+        <aside id="nook" hidden aria-hidden="true"><canvas width="192" height="208"></canvas></aside>
         <button id="scroll-latest" class="scroll-latest" type="button" hidden>↓ 回到底部</button>
         <section id="messages" class="messages" aria-live="polite">
           <article class="message message--assistant"><div class="bubble">我在。今天发生了什么，想先从哪件事说起？</div></article>
@@ -902,11 +905,38 @@
       <header>
         <button type="button" data-leave>←　返回</button>
         <div class="room-links">
+          <button type="button" id="studio-toggle" aria-controls="studio" aria-expanded="false">布置</button>
           <button type="button" data-home>海边小屋</button>
           <button type="button" data-reel-open>回忆短片</button>
           <button type="button" data-mail-open>未来信箱</button>
         </div>
       </header>
+      <section id="studio" hidden aria-label="布置与日记">
+        <header><strong>小屋手记</strong><button id="studio-close" aria-label="关闭布置">×</button></header>
+        <p id="chapter"></p>
+        <div id="lenses"><button data-lens="wide">全景</button><button data-lens="desk">书桌</button><button data-lens="window">窗边</button></div>
+        <p id="quality-note"></p>
+        <label>画面<select id="quality"><option value="auto">实时 · 自适应</option><option value="eco">实时 · 节能</option><option value="still">静态插画</option></select></label>
+        <label>软装<select id="decor"><option value="oak">蜂蜜橡木</option><option value="sage">薄荷海盐</option><option value="lilac">暮色藤萝</option></select></label>
+        <label>窗边摆件<select id="trinket"><option value="none">留白</option><option value="flowers">一束小花</option><option value="boat">木帆船</option></select></label>
+        <label>台灯<input id="lamplight" type="checkbox" checked></label>
+        <details><summary>声音与桌面</summary>
+          <label>主环境音<input id="base-level" type="range" min="0" max="100" value="23"></label>
+          <label>远处的声音<input id="far-level" type="range" min="0" max="100" value="11"></label>
+          <label>物件轻响<input id="near-level" type="range" min="0" max="100" value="15"></label>
+          <p>在底部开启环境音后生效。</p>
+          <label>动态壁纸<select id="wall"><option value="off">关闭</option><option value="house-film">海边小屋</option><option value="coast">海岸</option><option value="rain">雨窗</option><option value="tea">清晨</option><option value="night">夜色</option><option value="train">电车</option><option value="aquarium">水族馆</option><option value="festival">夏祭</option><option value="desk">书桌</option></select></label>
+          <p id="wall-note" role="status">仅本次运行，在主屏桌面播放。</p>
+        </details>
+        <details id="journal"><summary>我们的日记</summary>
+          <label>每晚自动记录<input type="checkbox" id="auto-note"></label>
+          <p>开启后，晚上九点整理当天的聊天、专注、计划和星标足迹。日记仅存在本机，不参与聊天，也不随备份导出。</p>
+          <label>日期<input id="note-date" type="date"></label><select id="saved-days" aria-label="已写日期"></select>
+          <textarea id="notes" maxlength="3000" rows="5" aria-label="日记正文"></textarea>
+          <div><button id="save-note">保存</button><button id="delete-note">删除</button></div><output id="note-result" role="status"></output>
+        </details>
+        <details id="performance"><summary>运行情况</summary><p></p></details>
+      </section>
       <button type="button" id="room-actor" aria-label="和麻衣打个招呼"><canvas width="192" height="208"></canvas><span role="status"></span></button>
       <section class="room-caption">
         <time></time>
@@ -946,6 +976,7 @@
       <h2 id="reel-title">我们的时光</h2>
       <p>从聊天天数、专注、已完成计划和星标回忆制作月度或年度短片。选入的照片只用于本次制作。</p>
       <div class="reel-tools">
+        <select data-template aria-label="回忆短片风格"><option value="sea">海边的四季</option><option value="journal">我们的日记</option><option value="road">那些一起走过的日子</option></select>
         <label><input type="checkbox" data-year> 年度 · 60 秒</label>
         <input type="month" aria-label="短片月份">
         <input type="number" min="1000" max="9999" aria-label="短片年份" data-year-number hidden>
@@ -1000,8 +1031,12 @@
     <script src="chat/chat.js"></script>
     <script src="pet/pet-catalog.js"></script>
     <script src="pet/pet-sprites.js"></script>
+    <script src="studio/sizes.js"></script>
     <script src="chat/seasons.js"></script>
     <script src="seaside-light.js"></script>
+    <script src="studio/room-data.js"></script>
+    <script src="studio/atmosphere.js"></script>
+    <script src="studio/control.js"></script>
     <script src="chat/seaside.js"></script>
     <script src="chat/living.js"></script>
     <script src="chat/reel-score.js"></script>
