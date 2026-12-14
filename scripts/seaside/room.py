@@ -1,4 +1,5 @@
 import bpy as b, math as m, random as r, os, sys, json
+from pathlib import Path
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 r.seed(42)
@@ -220,12 +221,15 @@ if cafe:
    tube((x+dx,y,1.32),(.28,.28,.22),ivory)
    tube((x+dx,y,1.435),(.237,.237,.012),dark)
    orb((x+dx,y,1.444),(.11,.064,.01),'e4ba85')
+ q((1.78,2.49,1.145),(1.1,.55,.09),wood)
  for i in range(4):
   x=1.47+i*.206
   tube((x,2.43,1.42),(.16,.16,.46),['83462f','3e7657','b04d30','56757a'][i])
   tube((x,2.43,1.71),(.077,.077,.16),gold)
  group='rug'
  tube((-.52,-.77,.065),(2.38,1.48,.024),'ae7753')
+details=Path(__file__).with_name('interior.py')
+exec(compile(details.read_text(encoding='utf8'),str(details),'exec'))
 b.ops.object.camera_add(location=(7,-16,10.7));cam=b.context.object;s.camera=cam
 cam.rotation_euler=(Vector((0,0,1.84))-cam.location).to_track_quat('-Z','Y').to_euler()
 cam.data.type='ORTHO';cam.data.ortho_scale=15.8 if cafe else 14.2
@@ -269,6 +273,7 @@ for k,c,f,a,l,water,horizon in [
  ('night',(.26,.39,1),78,.08,65,'17377e','192a5b'),
  ('rain',(.32,.52,.83),121,.14,58,'335479','5876a2'),
  ('sleep',(.23,.35,1),36,.032,7,'1d2871','101a47')]:
+ emit.inputs[1].default_value={'night':.09,'rain':.38,'sleep':.03,'day':1.25,'dusk':.67}[k]
  main.color=c;main.energy=f*1.3;front.energy=f;front.color=(.68,.78,1)
  lamp.energy=l;sky.inputs[0].default_value=(.61,.7,1,1);sky.inputs[1].default_value=a
  for mat,h in [(sea,water),(air,horizon)]:

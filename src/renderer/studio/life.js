@@ -287,13 +287,14 @@
     const stage = $('#ritual');
     stage.hidden = false;
     stage.dataset.phase = night ? 'evening' : 'morning';
+    const cafe = state?.decor.place === 'cafe';
     stage.querySelector('p').textContent = night
       ? '书签已经夹好了。晚安，明天见。'
-      : '早。今天也把窗帘拉开吧。';
+      : cafe ? '早。今天坐窗边吧。' : '早。今天也把窗帘拉开吧。';
     room.classList.toggle('nightfall', night);
-    const curtain = $('#curtain');
-    curtain.checked = night;
-    act('decor', { key: 'curtain', value: night });
+    const key = cafe ? 'lamp' : 'curtain';
+    $(cafe ? '#lamplight' : '#curtain').checked = night;
+    act('decor', { key, value: night });
     window.maiLiving.sync();
     ritualDone = (finish = true) => {
       clearTimeout(ritualTimer);

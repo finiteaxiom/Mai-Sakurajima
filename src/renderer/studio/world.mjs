@@ -92,8 +92,8 @@ export function createWorld(
     const key = name + color;
     if (!materials.has(key)) {
       const mat = new T.MeshStandardMaterial({ color: '#' + color, roughness: 0.86 });
-      if (['sky', 'lamp', 'talk', 'reel'].includes(name)) mat.emissive.copy(mat.color);
-      if (['wall', 'desk', 'wardrobe', 'knowledge'].includes(name)) mat.map = grain;
+      if (['sky', 'lamp', 'fairy', 'talk', 'reel'].includes(name)) mat.emissive.copy(mat.color);
+      if (['joinery', 'wall', 'desk', 'wardrobe', 'knowledge'].includes(name)) mat.map = grain;
       if (['sofa', 'curtain', 'rug'].includes(name)) mat.map = linen;
       materials.set(key, mat);
     }
@@ -278,7 +278,12 @@ export function createWorld(
   const bases = new Map(
     root.children.map((m) => [
       m,
-      { p: m.position.clone(), r: m.rotation.clone(), color: m.material?.color.clone() }
+      {
+        size: m.scale.clone(),
+        p: m.position.clone(),
+        r: m.rotation.clone(),
+        color: m.material?.color.clone()
+      }
     ])
   );
   function resetHit() {
@@ -313,9 +318,27 @@ export function createWorld(
     instances.push({
       list,
       mesh,
-      staticGroup: list.every((o) => groups.wall.includes(o) || groups.terrace?.includes(o))
+      staticGroup: list.every(
+        (o) =>
+          groups.wall.includes(o) ||
+          groups.terrace?.includes(o) ||
+          groups.joinery?.includes(o) ||
+          groups.fairy?.includes(o)
+      )
     });
   }
+  const pane = new T.Mesh(new T.PlaneGeometry(cafe ? 8.2 : 5.32, 2.748), new T.MeshBasicMaterial());
+  pane.rotation.x = Math.PI / 2;
+  pane.position.set(0, 2.716, 2.536);
+  root.add(pane);
+  pane.visible = false;
+  const bay = new T.TextureLoader().load(new URL('./bay.png', import.meta.url).href, () => {
+    pane.visible = true;
+    wake();
+  });
+  bay.colorSpace = T.SRGBColorSpace;
+  pane.material.map = bay;
+  maps.push(bay);
   const themes = {
     spring: ['e8a7ac', 'ffe8ef', 'bf708a'],
     winter: ['852b39', 'fff7ed', 'a73e33'],
@@ -398,11 +421,16 @@ export function createWorld(
                 (row) => row[2][0] === o.position.x && row[2][2] === o.position.z && row[0] === 'rug'
               )?.[3][0] || 2.8;
     });
+    for (const o of groups.inlay || [])
+      o.scale.copy(bases.get(o).size).multiplyScalar(['plain', 'off'].includes(next.rug) ? 0 : 1);
+    for (const o of groups.upholstery || [])
+      o.scale.copy(bases.get(o).size).multiplyScalar(['chair', 'bench'].includes(next.seat) ? 0 : 1);
     groups.sofa.forEach((o, i) => {
       const base = bases.get(o);
-      o.scale.y = next.seat === 'chair' ? 0.55 : 1;
-      o.position.y = -0.63 + (base.p.y + 0.63) * o.scale.y;
-      o.scale.z = next.seat === 'bench' && i > 0 ? 0.04 : 1;
+      const ratio = next.seat === 'chair' ? 0.55 : 1;
+      o.scale.y = base.size.y * ratio;
+      o.position.y = -0.63 + (base.p.y + 0.63) * ratio;
+      o.scale.z = next.seat === 'bench' && i > 0 ? 0.04 : base.size.z;
       o.position.z = next.seat === 'bench' && i > 0 ? 0.43 : base.p.z;
     });
     flowers.visible = next.ornament === 'flowers';
@@ -503,6 +531,11 @@ export function createWorld(
       h = state.evening ? 18.2 : now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
     const light = T.MathUtils.smoothstep(Math.sin(((h - 6) * Math.PI) / 12), -0.19, 0.34);
     const day = light * (state.rain ? 0.62 : 1);
+    pane.material.color
+      .set(0x414576)
+      .lerp(new T.Color(0xffb586), 4 * light * (1 - light))
+      .lerp(new T.Color(0xffffff), day);
+    for (const o of groups.fairy || []) o.material.emissiveIntensity = 0.23 + (1 - day) * 1.3;
     sun.position.set((h - 12) * 1.2, 5 + day * 4, 3);
     sun.intensity = day * 1.92;
     ambient.intensity = 0.68 + day * 1.12;
@@ -630,6 +663,7 @@ export function createWorld(
         original.insertBefore(actor, marker);
         actor.removeAttribute('style');
       }
+      pane.material.dispose();
       tv.geometry.dispose();
       tv.material.map?.dispose();
       tv.material.dispose();

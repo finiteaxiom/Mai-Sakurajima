@@ -27,7 +27,9 @@ node "$PSScriptRoot/rail.cjs"
 if($LASTEXITCODE){throw 'Audio synthesis failed'}
 & "$tools/ffmpeg.exe" -loglevel error -f s16le -ar 44100 -ac 2 -i "$job/train.raw" -c:a libopus -b:a 128k -f opus "$job/train.ogg"
 if($LASTEXITCODE){throw 'Audio encoding failed'}
-if($Render){ Copy-Item "$job/*.png" "$public/house" }
+if($Render){
+  foreach($plate in 'day','night','dusk','sleep','rain'){ Copy-Item "$job/$plate.png" "$public/house" }
+}
 else{ Copy-Item "$PSScriptRoot/../../src/renderer/media/living/house/*.png" "$public/house" }
 Push-Location $Studio
 try{

@@ -32,6 +32,8 @@ for (const name of fs.readdirSync(dir).sort()) {
 for (const name of fs.readdirSync(path.join(dir, 'seasons')).sort())
   sizes[path.parse(name).name] = dimensions('seasons/' + name);
 sizes.house = dimensions('house/day.png');
+assert.deepEqual(dimensions('../../studio/cafe.png'), sizes.house);
+assert.ok(dimensions('../../studio/bay.png')[0] >= 1920);
 for (const light of ['night', 'dusk', 'sleep', 'rain'])
   assert.deepEqual(dimensions('house/' + light + '.png'), sizes.house);
 for (const [id, [w, h]] of Object.entries(sizes)) assert.ok(w >= 1600 && h > 0, id);
@@ -43,5 +45,5 @@ else assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), js, '请使�
 console.log(
   'Verified',
   Object.keys(sizes).length,
-  'frames, matched videos, 5 room plates and 7 sound layers'
+  'frames, matched videos, 5 room plates, cafe, panorama and 7 sound layers'
 );
