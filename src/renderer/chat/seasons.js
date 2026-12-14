@@ -46,29 +46,20 @@
       node.style.backgroundImage = 'url("media/living/house/' + window.seasideLight() + '.png")';
       return;
     }
-    const index = Object.keys(art).indexOf(key);
-    if (index < 0) {
-      node.style.backgroundImage = 'url("media/living/' + key + '.jpg")';
-      return;
-    }
-    const sheet = index < 4 ? 'spring-summer' : 'fall-winter';
-    node.style.backgroundImage = 'url("media/living/' + sheet + '.png")';
-    node.style.backgroundSize = '202% 202%';
-    node.style.backgroundPosition =
-      (index % 2 ? '99.5%' : '0.5%') + ' ' + (index % 4 >= 2 ? '99.5%' : '0.5%');
+    node.style.backgroundImage = 'url("media/living/seasons/' + key + '.png")';
   }
   function landscape(host, key) {
     if (host === view) fitRoom(key);
     host.querySelector('.season-art')?.remove();
     if (!scenic(key)) {
-      backdrop(host, key);
+      if (host === view || key === 'house') backdrop(host, key);
+      else host.style.backgroundImage = 'url("media/living/' + key + '.jpg")';
       return;
     }
     host.style.backgroundImage = 'none';
     const layer = host.ownerDocument.createElement('div');
     layer.className = 'season-art';
-    if (host === view) layer.style.backgroundImage = 'url("media/living/seasons/' + key + '.png")';
-    else backdrop(layer, key);
+    backdrop(layer, key);
     host.prepend(layer);
     const effect = ['station', 'campus', 'ginkgo', 'lights', 'snow'].includes(key) ? 'drift' : 'shine';
     for (let i = 0; i < (effect === 'drift' ? 25 : 16); i++) {
@@ -153,8 +144,10 @@
   }
   actor.onclick = react;
   function sync(key, quiet, timer, policy, special) {
-    const next = room.open && !document.querySelector('#mai-mail[open],#mai-reel[open]') ? key : '';
+    const next = key === 'house' && room.open && !document.querySelector('#mai-mail[open],#mai-reel[open]') ? key : '';
     if (!next) {
+      actor.hidden = true;
+      requested = '';
       clearTimeout(frame);
       clearTimeout(greeting);
       greeting = 0;
@@ -162,16 +155,7 @@
       caption.textContent = '';
       return;
     }
-    const target =
-      timer.active && timer.mode !== 'rest'
-        ? 'school'
-        : ['snow', 'lights'].includes(key)
-          ? 'winter'
-          : ['library', 'campus', 'desk'].includes(key)
-            ? 'school'
-            : ['tea', 'rain', 'night'].includes(key)
-              ? 'home'
-              : outfit;
+    const target = timer.active && timer.mode !== 'rest' ? 'school' : outfit;
     actor.dataset.detail = special
       ? special + '，信箱里有东西给你。'
       : timer.active
@@ -179,16 +163,7 @@
         : policy.detail
           ? '今天带了' + policy.detail + '。'
           : '嗯，我在听。';
-    const pose =
-      timer.active && timer.mode === 'rest'
-        ? 'sleep'
-        : timer.active
-          ? 'outfitPrimary'
-          : ['desk', 'library', 'tea', 'snow'].includes(key)
-            ? 'outfitPrimary'
-            : ['rain', 'night', 'lights'].includes(key)
-              ? 'outfitSecondary'
-              : 'idle';
+    const pose = !timer.active ? 'idle' : timer.mode === 'rest' ? 'sleep' : 'outfitPrimary';
     if (
       scene === next &&
       focused === Boolean(timer.active) &&

@@ -146,7 +146,7 @@
     );
     ambience(key);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (key === 'house' || !host || quiet || policy.generating || seasons.scenic(key)) {
+    if (room.open || key === 'house' || !host || quiet || policy.generating || seasons.scenic(key)) {
       clearClip();
       return;
     }

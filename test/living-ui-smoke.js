@@ -141,14 +141,16 @@ if (!process.versions.electron) {
           await image.decode();
           const video = view.querySelector('video');
           const frame = view.getBoundingClientRect();
-          const actor = document.querySelector('#room-actor').getBoundingClientRect();
+          const actor = document.querySelector('#room-actor');
+          const bounds = actor.getBoundingClientRect();
           return {
+            actorInside: bounds.left >= frame.left && bounds.right <= frame.right &&
+              bounds.top >= frame.top && bounds.bottom <= frame.bottom + 1,
             native: [image.naturalWidth, image.naturalHeight],
-            clip: video && [video.videoWidth, video.videoHeight],
-            fit: video ? getComputedStyle(video).objectFit : getComputedStyle(art).backgroundSize,
+            url: image.src, actorHidden: actor.hidden && !actor.getClientRects().length, clip: !!video,
+            fit: getComputedStyle(art).backgroundSize,
             visible: frame.left >= -1 && frame.top >= -1 && frame.right <= innerWidth + 1 &&
-              frame.bottom <= innerHeight + 1 && actor.left >= frame.left && actor.right <= frame.right &&
-              actor.top >= frame.top && actor.bottom <= frame.bottom + 1,
+              frame.bottom <= innerHeight + 1,
             width: frame.width, height: frame.height, dpi: devicePixelRatio
           };
         })()`);
@@ -157,7 +159,13 @@ if (!process.versions.electron) {
         assert.ok(state.visible, info);
         assert.ok(state.native[0] >= 1600 && state.width * state.dpi <= state.native[0] * 1.2 + 1, info);
         assert.ok(Math.abs((state.width * state.native[1]) / state.native[0] - state.height) < 1, info);
-        if (state.clip) assert.deepEqual(state.clip, state.native, info);
+        assert.equal(state.clip, false, info);
+        if (key === 'house') {
+          assert.ok(!state.actorHidden && state.actorInside, info);
+          return;
+        }
+        assert.ok(state.actorHidden, info);
+        assert.ok(state.url.endsWith('/media/living/seasons/' + key + '.png'), info);
       }
       async function inspectScene(key) {
         await checkFrame(key);
@@ -251,7 +259,7 @@ if (!process.versions.electron) {
         await wait(350);
         assert.ok(
           await run(
-            "document.querySelector('.room-view .season-art i').getAnimations().length>0 && !document.querySelector('#room-actor').hidden"
+            "document.querySelector('.room-view .season-art i').getAnimations().length>0"
           )
         );
         await inspectScene(key);
@@ -260,12 +268,13 @@ if (!process.versions.electron) {
       await wait(200);
       assert.equal(await run("document.querySelector('.season-art i').getAnimations().length"), 0);
       window.webContents.send('living:policy', { limited: false });
-      await run("for(let i=0;i<3;i++)document.querySelector('#room-actor').click()");
-      assert.match(await run("document.querySelector('#room-actor span').textContent"), /第三次/);
       await click('[data-home]');
       await wait(500);
       assert.equal(await run("document.querySelectorAll('.house-map [data-item]').length"), 12);
       assert.ok(await run("document.querySelector('#quiet-room').classList.contains('in-house')"));
+      assert.ok(await run("!document.querySelector('#room-actor').hidden"));
+      await run("for(let i=0;i<3;i++)document.querySelector('#room-actor').click()");
+      assert.match(await run("document.querySelector('#room-actor span').textContent"), /第三次/);
       if (process.env.MAI_3D) {
         await wait(2400);
         await shot('world');
@@ -432,13 +441,6 @@ if (!process.versions.electron) {
         await click('[data-switch]');
         await click('[data-key="' + key + '"]');
         await wait(450);
-        const state = await run(
-          "Array.from(document.querySelectorAll('video.living-clip'),v=>[v.currentTime,v.error?.code,v.currentSrc])"
-        );
-        assert.ok(
-          state.length === 1 && state[0][0] > 0 && state[0][2].endsWith(key + '.mp4'),
-          JSON.stringify(state)
-        );
         await inspectScene(key);
         if (key === 'train') {
           await click('[data-sound]');
@@ -557,7 +559,7 @@ if (!process.versions.electron) {
         await click('#day-toggle');
         await click('[data-day=home]');
         await click('#sleep-in');
-        await shot('night');
+        await shot('night-ritual');
         await click('#skip-night');
         assert.equal(await run("document.querySelector('#quiet-room').open"), false);
         assert.ok(residence.read().decor.curtain);

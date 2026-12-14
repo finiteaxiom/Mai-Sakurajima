@@ -83,10 +83,6 @@
     opacity: 0.84;
   }
 }
-/* 祭典场景把铺位一侧留给人物，避免双脚落在河面。 */
-.room-view[data-landscape='lanterns'] .season-art {
-  transform: translate(-50%, -50%) scaleX(-1);
-}
 #quiet-room #room-actor {
   position: absolute;
   --inset: 0.08;
@@ -97,13 +93,6 @@
   padding: 0;
   cursor: pointer;
   border-radius: 12px;
-}
-#quiet-room:has(.room-view:is([data-landscape='night'], [data-landscape='rain'], [data-landscape='festival']))
-  #room-actor {
-  --inset: 0.23;
-}
-#quiet-room:has(.room-view[data-landscape='tea']) #room-actor {
-  --inset: 0.025;
 }
 #room-actor::before {
   position: absolute;
