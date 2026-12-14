@@ -164,9 +164,12 @@ export function createWorld(
   texture.magFilter = T.NearestFilter;
   texture.generateMipmaps = false;
   texture.minFilter = T.LinearFilter;
-  const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, alphaTest: 0.1 }));
-  sprite.center.set(0.5, 0);
-  sprite.scale.set(1.66, 1.8, 1);
+  // A camera-facing Sprite tilts back through the desk when viewed from above.
+  // Keep the feet anchored and the plane upright so furniture can still occlude it.
+  const sprite = new T.Mesh(
+    new T.PlaneGeometry(1.66, 1.8).translate(0, 0.9, 0),
+    new T.MeshBasicMaterial({ map: texture, alphaTest: 0.1, transparent: true })
+  );
   scene.add(sprite);
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 32),
@@ -177,9 +180,10 @@ export function createWorld(
   const spots = {
     rug: [-0.49, -1.15],
     desk: [-0.42, 0.39],
-    sofa: [-2.16, -1.26],
+    // The sofa edge is x = -2.19. Allow for the width of the animated frames.
+    sofa: [-1.72, -1.26],
     window: [-0.98, 0.43],
-    wardrobe: [-2.05, 0.55],
+    wardrobe: [-1.72, 0.38],
     mail: [0.57, -0.95]
   };
   // Leave a clear walking lane between the cafe counter and the round tables.
@@ -188,7 +192,7 @@ export function createWorld(
       window: [-1.36, -0.62],
       desk: [-0.54, -0.44],
       sofa: [-1.49, -1.68],
-      wardrobe: [-1.69, -0.23],
+      wardrobe: [-1.48, -0.23],
       mail: [0.49, -0.78]
     });
   let x = -0.49,
@@ -486,6 +490,8 @@ export function createWorld(
                       : 'idle';
     sprite.visible = shadow.visible = !actor.hidden;
     sprite.position.set(x, 0.115, -y);
+    sprite.rotation.y = yaw;
+    sprite.scale.y = 1 / Math.cos(pitch);
     shadow.position.set(x, y, 0.111);
     const frame = source.dataset.spriteFrame;
     if (frame ? frame !== lastFrame : t - lastTexture > 90) {
@@ -685,6 +691,7 @@ export function createWorld(
       weatherMat.dispose();
       sun.shadow.dispose();
       texture.dispose();
+      sprite.geometry.dispose();
       sprite.material.dispose();
       shadow.geometry.dispose();
       shadow.material.dispose();

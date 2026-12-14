@@ -189,8 +189,15 @@ if (!process.versions.electron) {
       if (process.env.MAI_LIFE) {
         console.log('side', await run("document.querySelector('#nook').className"));
         await click('#panorama');
-        await wait(500);
+        // Reproduce the desk overlap regardless of the current daily schedule.
+        window.webContents.send('living:home-state', { ...residence.read(), spot: 'desk', activity: 'write' });
+        await wait(2600);
+        if (process.env.MAI_3D) {
+          assert.ok(await run("!!document.querySelector('#nook .world')"));
+          assert.equal(await run("document.querySelector('#nook canvas:not(.world)').dataset.movePose"), 'outfitPrimary');
+        }
         await shot('panorama');
+        window.webContents.send('living:home-state', residence.read());
         await click('#panorama');
       }
       await run("maiLiving.respond(null,'happy');document.querySelector('#message-input').focus()");
