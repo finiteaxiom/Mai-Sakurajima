@@ -25,6 +25,10 @@
 #quiet-room.in-house #room-actor canvas {
   height: calc(var(--frame-height) * 0.235);
 }
+#quiet-room.in-house.in-cafe:not(:has(.live-world)) #room-actor {
+  left: calc(50vw - var(--frame-width) * 0.14);
+  bottom: calc(100vh - var(--frame-top) - var(--frame-height) * 0.725);
+}
 #quiet-room.in-house footer {
   padding-block: 10px 16px;
 }

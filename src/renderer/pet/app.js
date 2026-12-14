@@ -766,6 +766,7 @@ function lightMiniature() {
   if (!stage.dataset.mini) return;
   const light = stage.classList.contains('mini-evening')?'dusk':window.seasideLight(stage.dataset.sky);
   const cafe=miniHome?.decor.place==='cafe';
+  stage.classList.toggle('mini-cafe', cafe);
   stage.style.backgroundImage = cafe?'url("studio/cafe.png")':'url("media/living/house/' + light + '.png")';
   projection??=window.createMaiSatellite?.(stage,document.querySelector('#sprite'),true);
   projection?.(document.hidden||screenLocked||suspendMini||reducedOutfitMotion||userReducedOutfitMotion?null:{
@@ -783,6 +784,6 @@ desktopApi.onMiniature?.(size => {
     delete stage.dataset.mini;
     projection?.(null);
     stage.style.backgroundImage = '';
-    stage.classList.remove('mini-focus','mini-lamp','mini-evening');
+    stage.classList.remove('mini-focus','mini-lamp','mini-evening','mini-cafe');
   }
 });

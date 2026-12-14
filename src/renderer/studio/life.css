@@ -302,8 +302,7 @@
   top: 45%;
 }
 .panorama #nook canvas:not(.world) {
-  width: 13%;
-  left: 39%;
+  --scene-width: min(100cqw, 100cqh * 16 / 9);
 }
 .ui-chat .panorama #messages {
   margin-top: auto;

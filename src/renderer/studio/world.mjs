@@ -1,3 +1,4 @@
+import { positions, parcel, cameraYaw, ornamentPlacement } from './layout.mjs';
 import * as T from '../../../node_modules/three/build/three.module.js';
 
 // Room coordinates remain in Blender space. Only the outer group changes basis.
@@ -122,7 +123,6 @@ export function createWorld(
   scene.add(sun, ambient);
   const decorations = { flowers: new T.Group(), boat: new T.Group() };
   for (const group of Object.values(decorations)) {
-    group.position.set(1.89, 2.42, 1.18);
     root.add(group);
   }
   function prop(group, shape, pos, size, color, tilt = 0) {
@@ -134,7 +134,7 @@ export function createWorld(
     group.add(item);
   }
   const { flowers, boat } = decorations;
-  prop(flowers, 'orb', [0, 0, 0.17], [0.32, 0.32, 0.39], 0xe1b985);
+  prop(flowers, 'orb', [0, 0, 0.195], [0.32, 0.32, 0.39], 0xe1b985);
   for (let i = -1; i <= 1; i++) {
     prop(flowers, 'tube', [i * 0.09, 0, 0.43], [0.019, 0.019, 0.45], 0x205847, i * 0.42);
     for (let j = 0; j < 5; j++)
@@ -146,7 +146,7 @@ export function createWorld(
         i === 0 ? 0xfff4eb : 0xf38288
       );
   }
-  prop(boat, 'orb', [0, 0, 0.083], [0.72, 0.25, 0.21], 0x943e21);
+  prop(boat, 'orb', [0, 0, 0.105], [0.72, 0.25, 0.21], 0x943e21);
   prop(boat, 'tube', [0, 0, 0.41], [0.024, 0.024, 0.55], 0xfed796);
   for (let i = 0; i < 13; i++)
     prop(boat, 'cube', [0.105 - i * 0.007, 0, 0.22 + i * 0.034], [0.38 - 0.027 * i, 0.04, 0.035], 0xfff0da);
@@ -177,27 +177,9 @@ export function createWorld(
   );
   shadow.scale.set(0.46, 0.29, 1);
   root.add(shadow);
-  const spots = {
-    rug: [-0.49, -1.15],
-    desk: [-0.42, 0.39],
-    // The sofa edge is x = -2.19. Allow for the width of the animated frames.
-    sofa: [-1.72, -1.26],
-    window: [-0.98, 0.43],
-    wardrobe: [-1.72, 0.38],
-    mail: [0.57, -0.95]
-  };
-  // Leave a clear walking lane between the cafe counter and the round tables.
-  if (cafe)
-    Object.assign(spots, {
-      window: [-1.36, -0.62],
-      desk: [-0.54, -0.44],
-      sofa: [-1.49, -1.68],
-      wardrobe: [-1.48, -0.23],
-      mail: [0.49, -0.78]
-    });
-  let x = -0.49,
-    y = -1.15,
-    route = [],
+  const spots = positions(cafe);
+  let [x, y] = spots.rug;
+  let route = [],
     goal = '',
     state = {},
     drag,
@@ -207,7 +189,8 @@ export function createWorld(
     count = 0,
     start = performance.now(),
     shadowTime = -Infinity;
-  let yaw = 0.412,
+  const wideYaw = cafe ? 0.285 : 0.412;
+  let yaw = wideYaw,
     pitch = 0.47,
     zoom = 1,
     center = new T.Vector3(0, 1.84, 0);
@@ -221,8 +204,8 @@ export function createWorld(
   }
   const dest = { yaw, pitch, zoom, center: center.clone() };
   const presets = {
-    wide: [0.412, 0.47, 1, 0, 1.84, 0],
-    desk: [0.25, 0.33, 1.65, -0.2, 1.59, -0.85],
+    wide: [wideYaw, 0.47, 1, 0, 1.84, 0],
+    desk: [cafe ? 0.24 : 0.25, 0.33, 1.65, -0.2, 1.59, -0.85],
     window: [0.095, 0.18, 1.64, 0.18, 2.15, -1.38]
   };
   function preset(key) {
@@ -240,8 +223,8 @@ export function createWorld(
   canvas.onpointermove = (e) => {
     if (drag) {
       wake();
-      dest.yaw = T.MathUtils.clamp(drag[2] + (drag[0] - e.clientX) / 460, -0.24, 0.98);
       dest.pitch = T.MathUtils.clamp(drag[3] + (e.clientY - drag[1]) / 460, 0.14, 0.74);
+      dest.yaw = cameraYaw(cafe, drag[2] + (drag[0] - e.clientX) / 460, dest.pitch);
     }
   };
   canvas.onwheel = (e) => {
@@ -360,7 +343,9 @@ export function createWorld(
   root.add(planter);
   planter.add(sprout);
   sprout.add(bloom);
-  planter.position.set(-1.55, 2.34, 1.17);
+  // The cafe has a bottle shelf on the right, but no continuous window sill.
+  if (cafe) prop(root, 'cube', [-0.57, 2.45, 1.135], [3.48, 0.46, 0.09], 0x9c6038);
+  planter.position.set(-0.47, 2.39, 1.18);
   prop(planter, 'tube', [0, 0, 0.12], [0.31, 0.31, 0.24], 0xbb6450);
   sprout.position.z = 0.22;
   prop(sprout, 'tube', [0, 0, 0.25], [0.021, 0.021, 0.52], 0x337744);
@@ -402,19 +387,20 @@ export function createWorld(
       if (screen) tv.material.map.colorSpace = T.SRGBColorSpace;
       tv.material.needsUpdate = true;
     }
-    const position =
-      next.position === 'table'
-        ? [0.27, 1.07, 1.285]
-        : next.position === 'left'
-          ? [-1.89, 2.44, 1.18]
-          : [1.89, 2.42, 1.18];
-    for (const item of [gift, flowers, boat]) item.position.set(...position);
+    const { point, scale } = ornamentPlacement(next.position, cafe);
+    for (const item of [gift, flowers, boat]) {
+      item.position.set(...point);
+      item.scale.setScalar(scale);
+    }
     planter.visible = !!next.seed;
     sprout.scale.setScalar((next.stage || 0) / 4);
     bloom.visible = next.stage === 4 && next.seed !== 'mint';
     bloom.children[0].material.color.set(next.seed === 'lavender' ? 0xab91e9 : 0xf2a0c8);
     gift.visible = next.ornament === 'gift' || !!next.delivery;
-    if (next.delivery) gift.position.set(0.18, -0.74, 0.13);
+    if (next.delivery) {
+      gift.position.set(...parcel);
+      gift.scale.setScalar(1);
+    }
     groups.rug.forEach((o, i) => {
       o.scale.x =
         next.rug === 'off'
@@ -434,8 +420,8 @@ export function createWorld(
       const ratio = next.seat === 'chair' ? 0.55 : 1;
       o.scale.y = base.size.y * ratio;
       o.position.y = -0.63 + (base.p.y + 0.63) * ratio;
-      o.scale.z = next.seat === 'bench' && i > 0 ? 0.04 : base.size.z;
-      o.position.z = next.seat === 'bench' && i > 0 ? 0.43 : base.p.z;
+      // A bench has no back or cushions. Do not flatten them inside the seat.
+      o.scale.z = next.seat === 'bench' && i > 0 ? 0 : base.size.z;
     });
     flowers.visible = next.ornament === 'flowers';
     boat.visible = next.ornament === 'boat';
@@ -570,8 +556,11 @@ export function createWorld(
     for (let i = 3; i < 75; i++) sky[i].scale.x = 0.12 + 0.09 * Math.sin(i + t / 800);
     closure += ((state.curtain ? 1 : 0) - closure) * (1 - Math.exp(-2.6 * dt));
     (groups.curtain || []).forEach((o, i) => {
-      o.rotation.x = 0.045 * Math.sin(t / 1300 + i * 0.38);
-      o.position.y = 2.29 + o.rotation.x * 1.2;
+      // Keep the moving fabric behind the sill objects and above the sill.
+      o.rotation.x = 0.009 * Math.sin(t / 1300 + i * 0.38);
+      o.position.y = 2.59;
+      o.scale.z = 2.74;
+      o.position.z = 2.57;
       const base = bases.get(o).p.x;
       o.position.x = T.MathUtils.lerp(base, Math.sign(base) * (0.19 + (i % 6) * 0.39), closure);
       o.scale.x = T.MathUtils.lerp(0.127, 0.5, closure);
@@ -579,7 +568,7 @@ export function createWorld(
     groups.plant.forEach((o, i) => {
       if (o.geometry === meshes.orb) o.rotation.y = bases.get(o).r.y + 0.05 * Math.sin(t / 720 + i);
     });
-    boat.rotation.y = Math.sin(t / 1050) * 0.08;
+    boat.rotation.z = Math.sin(t / 1050) * 0.08;
     if (t - shadowTime > 700) {
       shadowTime = t;
       renderer.shadowMap.needsUpdate = true;
@@ -591,11 +580,14 @@ export function createWorld(
         b = Math.sin(a * Math.PI);
       (groups[hit] || []).forEach((o, i) => {
         const base = bases.get(o);
-        if (hit === 'wardrobe' && i >= 1 && i <= 3) {
-          o.position.y = base.p.y + 0.78 * b;
-          o.position.x = base.p.x + 0.14 * b;
-        } else if (hit === 'mail' && i) o.position.z = base.p.z + 0.28 * b;
-        else if (hit === 'sound') o.position.x = base.p.x + 0.04 * Math.sin(8 * Math.PI * a) * b;
+        if (hit === 'wardrobe') {
+          if (i < 1 || i > 3) return;
+          // Lift clear of the other handle before sliding the front panel.
+          o.position.x = base.p.x + 0.24 * Math.min(1, b * 3);
+          o.position.y = base.p.y + 0.78 * Math.max(0, (b * 3 - 1) / 2);
+        } else if (hit === 'mail') {
+          if (i) o.position.z = base.p.z + 0.28 * b;
+        } else if (hit === 'sound') o.position.x = base.p.x + 0.04 * Math.sin(8 * Math.PI * a) * b;
         else if (hit === 'reel' || hit === 'talk' || hit === 'moments') o.material.emissiveIntensity = 1 + b;
         else if (hit === 'focus') o.position.x = base.p.x + 0.04 * Math.sin(12 * Math.PI * a) * b;
         else if (hit === 'memory' || hit === 'album') o.rotation.x = base.r.x + b * 0.65;

@@ -398,6 +398,7 @@
       $('#chapter').textContent = daily
         ? daily.label + ' · ' + daily.schedule + '\n《' + daily.book + '》 第 ' + daily.page + ' 页'
         : policy.activity || policy.label || '';
+      nook.classList.toggle('cafe', daily?.decor.place === 'cafe');
       nook.style.backgroundImage =
         daily?.decor.place === 'cafe'
           ? 'url("studio/cafe.png")'

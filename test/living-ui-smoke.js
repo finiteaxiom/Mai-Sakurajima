@@ -197,6 +197,13 @@ if (!process.versions.electron) {
           assert.equal(await run("document.querySelector('#nook canvas:not(.world)').dataset.movePose"), 'outfitPrimary');
         }
         await shot('panorama');
+        if (process.env.MAI_3D) {
+          await run("document.querySelector('#quality').value='still';maiLiving.sync()");
+          await wait(350);
+          assert.ok(await run("!document.querySelector('#nook .world')"));
+          await shot('panorama-still');
+          await run("document.querySelector('#quality').selectedIndex=0;maiLiving.sync()");
+        }
         window.webContents.send('living:home-state', residence.read());
         await click('#panorama');
       }
@@ -271,6 +278,12 @@ if (!process.versions.electron) {
           await click('#go-cafe');
           await wait(1750);
           await shot('cafe');
+          await run("document.querySelector('#quality').value='still';maiLiving.sync()");
+          await wait(350);
+          assert.ok(await run("document.querySelector('#quiet-room.in-cafe:not(:has(.world))') !== null"));
+          await shot('cafe-still');
+          await run("document.querySelector('#quality').selectedIndex=0;maiLiving.sync()");
+          await wait(500);
           assert.equal(residence.read().decor.place, 'cafe');
           await click('#day-toggle');
           await click('[data-day=garden]');

@@ -187,6 +187,7 @@
     document.body.dataset.daylight = light;
     if (house) {
       const cafe = window.maiLifeRoom.settings().cafe;
+      room.classList.toggle('in-cafe', cafe);
       view.style.backgroundImage = cafe
         ? 'url("studio/cafe.png")'
         : 'url("media/living/house/' + light + '.png")';
