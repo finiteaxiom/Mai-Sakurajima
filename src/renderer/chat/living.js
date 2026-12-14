@@ -72,15 +72,21 @@
     }
     return $('.runtime-welcome .scene-tea');
   }
-  const visible = new IntersectionObserver(([entry]) => {
-    if (entry.target !== host || !clip) return;
-    if (entry.isIntersecting && !restart) clip.play().catch(() => {});
-    else clip.pause();
+  const visible = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
+    const video = clip;
+    if (!video || entry.target !== host) return;
+    if (entry.isIntersecting && !restart) {
+      video.play().catch((error) => {
+        if (video === clip && error.name !== 'AbortError') clearClip();
+      });
+    } else video.pause();
   });
   function clearClip() {
     clearTimeout(restart);
     restart = null;
     visible.disconnect();
+    host?.classList.remove('scene-playing');
     if (!clip) return;
     clip.pause();
     clip.removeAttribute('src');
@@ -129,7 +135,6 @@
     }
     if (next !== host || current !== key) {
       clearClip();
-      host?.classList.remove('scene-playing');
       host?.classList.add('still-season');
       host = next;
       current = key;
@@ -146,18 +151,22 @@
     );
     ambience(key);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (room.open || key === 'house' || !host || quiet || policy.generating || seasons.scenic(key)) {
+    if (!host || key === 'house' || quiet || policy.generating || (!room.open && seasons.scenic(key))) {
       clearClip();
       return;
     }
     if (clip) return;
-    host.classList.add('scene-playing');
-    clip = host.ownerDocument.createElement('video');
-    clip.className = 'living-clip';
-    clip.muted = true;
-    clip.loop = !['coast', 'festival'].includes(key);
-    clip.src = 'media/living/' + key + '.mp4';
-    clip.addEventListener('ended', () => {
+    const video = host.ownerDocument.createElement('video');
+    clip = video;
+    video.className = 'living-clip';
+    video.muted = true;
+    video.loop = room.open || !['coast', 'festival'].includes(key);
+    video.setAttribute('aria-hidden', 'true');
+    video.addEventListener('playing', () => {
+      if (video === clip) host.classList.add('scene-playing');
+    }, { once: true });
+    video.addEventListener('ended', () => {
+      if (video !== clip || video.loop) return;
       restart = setTimeout(
         () => {
           restart = null;
@@ -169,11 +178,13 @@
         key === 'coast' ? 45000 : 18000
       );
     });
-    clip.addEventListener('error', () => {
-      if (clip?.error) clearClip();
+    video.addEventListener('error', () => {
+      if (video === clip) clearClip();
     });
-    host.prepend(clip);
-    visible.observe(clip.parentElement);
+    // Keep the poster underneath and seasonal particles above the character.
+    video.src = 'media/living/' + (room.open ? 'motion/' : '') + key + '.mp4';
+    (host.querySelector('.season-art') || host).prepend(video);
+    visible.observe(host);
   }
   async function reload() {
     const ticket = ++version;

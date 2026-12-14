@@ -60,7 +60,15 @@
   background-repeat: no-repeat;
 }
 .room-view .living-clip {
-  object-fit: contain;
+  /* The frame fits the original PNG. H.264 pads odd edges by at most one pixel. */
+  object-fit: fill;
+}
+.room-view:not(.scene-playing) .living-clip {
+  opacity: 0;
+}
+/* The station film already includes its own petals. */
+.room-view.scene-playing[data-landscape='station'] .season-art .drift {
+  display: none;
 }
 #quiet-room:has(.room-view:is([data-landscape='tea'], [data-landscape='desk'], [data-landscape='ginkgo'])) {
   --room-tone: #553e40;

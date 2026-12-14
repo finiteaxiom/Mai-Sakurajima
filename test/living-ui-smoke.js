@@ -139,7 +139,9 @@ if (!process.versions.electron) {
           const image = new Image();
           image.src = getComputedStyle(art).backgroundImage.slice(5, -2);
           await image.decode();
-          const video = view.querySelector('video');
+          const video = view.querySelector('.living-clip');
+          for (let i = 0; video && i < 60 && (!video.currentTime || video.paused); i++)
+            await new Promise(resolve => setTimeout(resolve, 50));
           const frame = view.getBoundingClientRect();
           const actor = document.querySelector('#room-actor');
           const bounds = actor.getBoundingClientRect();
@@ -147,7 +149,15 @@ if (!process.versions.electron) {
             actorInside: bounds.left >= frame.left && bounds.right <= frame.right &&
               bounds.top >= frame.top && bounds.bottom <= frame.bottom + 1,
             native: [image.naturalWidth, image.naturalHeight],
-            url: image.src, actorHidden: actor.hidden && !actor.getClientRects().length, clip: !!video,
+            url: image.src, actorHidden: actor.hidden && !actor.getClientRects().length,
+            clip: video && {
+              src: video.currentSrc, playing: video.currentTime > 0 && !video.paused && !video.error,
+              visible: video.checkVisibility({ opacityProperty: true }) &&
+                Math.abs(video.getBoundingClientRect().width - frame.width) < 1 &&
+                Math.abs(video.getBoundingClientRect().height - frame.height) < 1,
+              loop: video.loop, muted: video.muted, duration: video.duration,
+              count: document.querySelectorAll('video.living-clip').length
+            },
             fit: getComputedStyle(art).backgroundSize,
             visible: frame.left >= -1 && frame.top >= -1 && frame.right <= innerWidth + 1 &&
               frame.bottom <= innerHeight + 1,
@@ -159,12 +169,16 @@ if (!process.versions.electron) {
         assert.ok(state.visible, info);
         assert.ok(state.native[0] >= 1600 && state.width * state.dpi <= state.native[0] * 1.2 + 1, info);
         assert.ok(Math.abs((state.width * state.native[1]) / state.native[0] - state.height) < 1, info);
-        assert.equal(state.clip, false, info);
         if (key === 'house') {
+          assert.equal(state.clip, null, info);
           assert.ok(!state.actorHidden && state.actorInside, info);
           return;
         }
         assert.ok(state.actorHidden, info);
+        assert.ok(state.clip?.playing && state.clip.visible && state.clip.loop && state.clip.muted, info);
+        assert.equal(state.clip.count, 1, info);
+        assert.ok(Math.abs(state.clip.duration - 8) < 0.05, info);
+        assert.ok(state.clip.src.endsWith('/media/living/motion/' + key + '.mp4'), info);
         assert.ok(state.url.endsWith('/media/living/seasons/' + key + '.png'), info);
       }
       async function inspectScene(key) {
@@ -257,13 +271,14 @@ if (!process.versions.electron) {
         await click('[data-switch]');
         await click('[data-key="' + key + '"]');
         await wait(350);
-        assert.ok(
-          await run(
-            "document.querySelector('.room-view .season-art i').getAnimations().length>0"
-          )
-        );
         await inspectScene(key);
+        const animated = await run("document.querySelector('.room-view .season-art i').getAnimations().length > 0");
+        assert.equal(animated, key !== 'station');
       }
+      await run("document.querySelector('.room-view video').dispatchEvent(new Event('error'))");
+      assert.ok(await run("!document.querySelector('.room-view video') && getComputedStyle(document.querySelector('.room-view .season-art')).backgroundImage.includes('lights.png')"));
+      await run("maiLiving.sync()");
+      await checkFrame('lights');
       window.webContents.send('living:policy', { limited: true });
       await wait(200);
       assert.equal(await run("document.querySelector('.season-art i').getAnimations().length"), 0);

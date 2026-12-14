@@ -29,8 +29,14 @@ for (const name of fs.readdirSync(dir).sort()) {
     assert.deepEqual(dimensions(name), sizes[id], id);
   }
 }
-for (const name of fs.readdirSync(path.join(dir, 'seasons')).sort())
-  sizes[path.parse(name).name] = dimensions('seasons/' + name);
+const illustrations = fs.readdirSync(path.join(dir, 'seasons')).filter(name => name.endsWith('.png')).sort();
+assert.equal(illustrations.length, 16);
+for (const name of illustrations) {
+  const id = path.parse(name).name;
+  const frame = dimensions('seasons/' + name);
+  sizes[id] = frame;
+  assert.deepEqual(dimensions('motion/' + id + '.mp4'), frame.map(n => n + n % 2), id);
+}
 sizes.house = dimensions('house/day.png');
 assert.deepEqual(dimensions('../../studio/cafe.png'), sizes.house);
 assert.ok(dimensions('../../studio/bay.png')[0] >= 1920);
