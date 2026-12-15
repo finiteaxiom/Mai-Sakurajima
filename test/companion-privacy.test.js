@@ -50,6 +50,46 @@ test('delete stores a digest rather than the original memory and blocks exact au
   assert.ok(memoryCandidateIsBlocked({text:'我喜欢薄荷茶。'},restored.memoryCorrections));
   assert.ok(!memoryCandidateIsBlocked({text:'我喜欢奶茶'},restored.memoryCorrections));
 });
+test('custom quiet deadline persists and expires without disabling normal replies', () => {
+  const { state, correctMemory } = fixture();
+  const until = Date.now() + 7200000;
+  for (const quietUntil of [0, -1, 'tomorrow', Date.now() - 1, Number.MAX_SAFE_INTEGER])
+    assert.throws(() => correctMemory('a', 'visibility', { quietUntil }), /将来/);
+  correctMemory('a', 'visibility', { quietUntil: until });
+  const saved = normalizeMemoryState(JSON.parse(JSON.stringify(state)));
+  assert.equal(forPrompt(saved, true, until - 1).facts.length, 0);
+  assert.equal(forPrompt(saved, true, until).facts.length, 1);
+  assert.equal(forPrompt(saved, false, until - 1).facts.length, 1);
+});
+
+test('undo restores the deleted record and its previous correction policy once', () => {
+  const { state, correctMemory } = fixture();
+  const original = structuredClone(state.facts);
+  correctMemory('a', 'delete');
+  const rules = normalizeMemoryState(JSON.parse(JSON.stringify(state))).memoryCorrections;
+  for (const text of ['我爱喝薄荷茶','用户偏爱薄荷茶', '我很喜欢喝薄荷茶。', '本人喜爱薄荷茶'])
+    assert.ok(memoryCandidateIsBlocked({ text }, rules), text);
+  for (const text of ['我不喜欢薄荷茶', '朋友喜欢薄荷茶', '我喜欢薄荷茶和牛奶', '我喜欢绿茶'])
+    assert.ok(!memoryCandidateIsBlocked({ text }, rules), text);
+  assert.ok(!JSON.stringify(rules).includes('薄荷茶'));
+  correctMemory('a', 'undo');
+  assert.deepEqual(state.facts, original);
+  assert.equal(state.memoryCorrections.length, 0);
+  assert.throws(() => correctMemory('a', 'undo'), /撤销/);
+});
+
+test('undo cannot overwrite a later change or survive expiry', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1700000000000 });
+  const { state, correctMemory } = fixture();
+  correctMemory('a', 'visibility', { excludeReply: true });
+  state.facts[0].pinned = !state.facts[0].pinned;
+  assert.throws(() => correctMemory('a', 'undo'), /撤销/);
+  correctMemory('a', 'delete');
+  t.mock.timers.tick(30001);
+  assert.throws(() => correctMemory('a', 'undo'), /撤销/);
+  assert.equal(state.facts.length, 0);
+});
+
 test('temporary requests enforce sender, reject attachments and use independent cancellation',async()=>{
   const handlers = {};
   const event = {sender:{id:23}};

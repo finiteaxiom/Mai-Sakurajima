@@ -325,11 +325,22 @@ function correctionDigest(value) {
   return require('node:crypto').createHash('sha256').update(textKey(value)).digest('hex');
 }
 
+// Only normalize explicit first-person preferences. Keep negation, subject and object distinct.
+function preferenceKey(value) {
+  const match = /^(?:用户|本人|我)(?:很|非常|特别|比较)?(?:喜欢|喜爱|爱好|偏爱|爱(?=喝))(.{2,80})$/u.exec(textKey(value));
+  if (!match) return '';
+  return 'preference:' + match[1].replace(/^喝(?=.{2})/u, '');
+}
+
 function normalizeMemoryCorrection(value) {
+  const preference = value?.deletedText && preferenceKey(value.deletedText);
+
   return {
     id: String(value?.id || makeId('memory-correction')).slice(0, 120),
     ...(value?.deletedText ? { targetDigest: correctionDigest(value.deletedText) }
       : /^[a-f0-9]{64}$/.test(value?.targetDigest) ? { targetDigest: value.targetDigest } : {}),
+    ...(preference ? { preferenceDigest: correctionDigest(preference) }
+      : /^[a-f0-9]{64}$/.test(value?.preferenceDigest) ? { preferenceDigest: value.preferenceDigest } : {}),
     targetKey: canonicalizeMemoryKey(value?.targetKey),
     targetTextKey: textKey(value?.targetTextKey || value?.targetText),
     evidence: cleanText(value?.evidence, 300),
@@ -341,12 +352,17 @@ function normalizeMemoryCorrection(value) {
 function memoryCandidateIsBlocked(candidate, corrections) {
   const key = canonicalizeMemoryKey(candidate?.key);
   const candidateTextKey = textKey(candidate?.text);
-  let digest;
+  const equivalent = preferenceKey(candidateTextKey);
+  let digest, preferenceDigest;
   return (Array.isArray(corrections) ? corrections : []).some((raw) => {
     const item = normalizeMemoryCorrection(raw);
     if (item.targetDigest && candidateTextKey) {
       digest ||= correctionDigest(candidateTextKey);
       if (item.targetDigest === digest) return true;
+      if (item.preferenceDigest && equivalent) {
+        preferenceDigest ||= correctionDigest(equivalent);
+        if (item.preferenceDigest === preferenceDigest) return true;
+      }
     }
     return (key && item.targetKey && key === item.targetKey)
       || (candidateTextKey && item.targetTextKey && candidateTextKey === item.targetTextKey);

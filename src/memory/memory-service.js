@@ -364,12 +364,58 @@ function createMemoryService({
     return publicMemories();
   }
 
+  // Keep one short-lived undo record in Main. Never overwrite a subsequent change.
+  let pendingUndo, expiry;
+  function forgetUndo() {
+    clearTimeout(expiry);
+    pendingUndo = null;
+  }
+  function fingerprint(state) {
+    return require('node:crypto').createHash('sha256')
+      .update(JSON.stringify([state.facts, state.memoryCorrections])).digest('hex');
+  }
   function correctMemory(memoryId, action, input = {}) {
+    const state = getMemoryState();
+    if (action === 'undo') {
+      const entry = pendingUndo;
+      if (!entry || entry.before.id !== memoryId || entry.until <= Date.now() ||
+          entry.state !== state || entry.after !== fingerprint(state))
+        throw new Error('撤销已过期或记忆已变化，请刷新后查看。');
+      const facts = state.facts;
+      const corrections = state.memoryCorrections;
+      state.facts = facts.filter(item => item.id !== memoryId);
+      state.facts.splice(entry.index, 0, entry.before);
+      state.memoryCorrections = entry.corrections;
+      try { saveMemory(); } catch (error) {
+        state.facts = facts;
+        state.memoryCorrections = corrections;
+        throw error;
+      }
+      forgetUndo();
+      return publicMemories();
+    }
+    const index = state.facts.findIndex(item => item.id === memoryId);
+    if (index < 0) throw new Error('找不到这条记忆，它可能已经被修改或删除。');
+    const before = structuredClone(state.facts[index]);
+    const corrections = state.memoryCorrections;
+    const result = applyCorrection(memoryId, action, input);
+    forgetUndo();
+    pendingUndo = { state, index, before, corrections, after: fingerprint(state), until: Date.now() + 30000 };
+    expiry = setTimeout(forgetUndo, 30000);
+    expiry.unref();
+    return result;
+  }
+
+  function applyCorrection(memoryId, action, input) {
     const fact = getMemoryState().facts.find((item) => item.id === String(memoryId || ''));
     if (!fact) throw new Error('找不到这条记忆，它可能已经被修改或删除。');
     const now = new Date().toISOString();
     if (action === 'visibility') {
+      if (Object.hasOwn(input, 'quietUntil') && (!Number.isSafeInteger(input.quietUntil) ||
+          input.quietUntil <= Date.now() || input.quietUntil > 8640000000000000))
+        throw new Error('请选择将来的日期和时间。');
       const before = { ...fact };
+      if (input.quietUntil) fact.quietUntil = input.quietUntil;
       if (typeof input.excludeReply === 'boolean') fact.excludeReply = input.excludeReply;
       if (typeof input.excludeReel === 'boolean') fact.excludeReel = input.excludeReel;
       if (typeof input.quiet === 'boolean') fact.quietUntil = input.quiet ? Date.now() + 86400000 : 0;

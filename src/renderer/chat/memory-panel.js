@@ -21,6 +21,27 @@ const MEMORY_TEMPORAL_LABELS = {
   uncertain: '时间待确认'
 };
 
+let undoMemoryTimer;
+function hideMemoryUndo() {
+  clearTimeout(undoMemoryTimer);
+  const bar = document.getElementById('memory-undo');
+  bar.hidden = true;
+  bar.replaceChildren();
+}
+async function changeMemory(id, action, input) {
+  memories = await api.correctMemory(id, action, input);
+  const bar = document.getElementById('memory-undo');
+  clearTimeout(undoMemoryTimer);
+  bar.hidden = false;
+  const undo = miniAction('撤销', '撤销上一次记忆操作', async () => {
+    memories = await api.correctMemory(id, 'undo', {});
+    hideMemoryUndo();
+    renderMemories();
+  });
+  bar.replaceChildren('已更新记忆，可在 30 秒内撤销。', undo);
+  undoMemoryTimer = setTimeout(hideMemoryUndo, 30000);
+}
+
 function renderMemories() {
   memoryList.innerHTML = '';
   memorySummary.textContent = memories.length
@@ -65,7 +86,7 @@ function renderMemories() {
     }
     if (memory.source !== 'manual' || confidence < 100) {
       correctionActions.append(miniAction('✓ 正确', '确认这条记忆真实有效', async () => {
-        memories = await api.correctMemory(memory.id, 'confirm', {});
+        await changeMemory(memory.id, 'confirm', {});
         renderMemories();
       }));
     }
@@ -77,12 +98,12 @@ function renderMemories() {
           fields: [{ name: 'text', label: '正确内容', value: memory.text, type: 'textarea', maxLength: 360 }]
         });
         if (!values || values.text === memory.text) return;
-        memories = await api.correctMemory(memory.id, 'update', { text: values.text });
+        await changeMemory(memory.id, 'update', { text: values.text });
         renderMemories();
       }),
       miniAction('这是误会', '删除并禁止再次自动记住同一错误', async () => {
         if (!window.confirm('确定这是麻衣的误会吗？这条记忆会被删除，并阻止相同错误再次被自动写入。')) return;
-        memories = await api.correctMemory(memory.id, 'reject', {});
+        await changeMemory(memory.id, 'reject', {});
         renderMemories();
         showNotice('已经记下这是误会，以后不会再把同一内容当成事实。');
       }, true)
@@ -90,7 +111,7 @@ function renderMemories() {
     const details = document.createElement('details');
     const label = document.createElement('summary');
     label.textContent = ['使用范围与修订', memory.excludeReply && '回答停用', memory.excludeReel && '短片隐藏',
-      memory.quietUntil > Date.now() && '暂不主动提起'].filter(Boolean).join(' · ');
+      memory.quietUntil > Date.now() && '暂停至 ' + new Date(memory.quietUntil).toLocaleString('zh-CN')].filter(Boolean).join(' · ');
     details.append(label);
     const explain = document.createElement('p');
     explain.textContent = '只控制这条记忆和可关联的来源。聊天原文、独立记录、备份和已导出短片不变。';
@@ -103,16 +124,37 @@ function renderMemories() {
       ['excludeReel', memory.excludeReel, '允许加入短片', '不放进短片']
     ]) {
       details.append(miniAction(value ? on : off, on + ' / ' + off, async () => {
-        memories = await api.correctMemory(memory.id, 'visibility', { [field]: !value });
+        await changeMemory(memory.id, 'visibility', { [field]: !value });
         renderMemories();
       }));
     }
+    const deadline = document.createElement('input');
+    deadline.type = 'datetime-local';
+    deadline.setAttribute('aria-label', '暂不主动提起的截止时间');
+    const localTime = ms => {
+      const date = new Date(ms);
+      return new Date(ms - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    };
+    deadline.min = localTime(Date.now() + 60000);
+    deadline.value = localTime(memory.quietUntil > Date.now() ? memory.quietUntil : Date.now() + 86400000);
+    const row = document.createElement('div');
+    row.className = 'memory-deadline';
+    row.append('暂不主动提起至', deadline, miniAction('设定时间', '使用本机时间', async () => {
+      const until = new Date(deadline.value).getTime();
+      if (!Number.isFinite(until) || until <= Date.now()) throw new Error('请选择将来的日期和时间。');
+      await changeMemory(memory.id, 'visibility', { quietUntil: until });
+      renderMemories();
+    }));
+    details.append(row);
+    details.addEventListener('toggle', () => {
+      if (details.open && details.isConnected) details.scrollIntoView({ block: 'nearest' });
+    });
     for (const old of [...(memory.history || [])].reverse()) {
       if (!old.text || old.text === memory.text) continue;
       const entry = document.createElement('p');
       entry.textContent = old.text + ' ';
       entry.append(miniAction('恢复这版', '保留当前修订记录', async () => {
-        memories = await api.correctMemory(memory.id, 'update', { text: old.text });
+        await changeMemory(memory.id, 'update', { text: old.text });
         renderMemories();
       }));
       details.append(entry);
@@ -135,6 +177,7 @@ function renderMemories() {
           importance: memory.importance,
           pinned: !memory.pinned
         });
+        hideMemoryUndo();
         renderMemories();
       } catch (error) {
         pinButton.disabled = false;
@@ -150,7 +193,7 @@ function renderMemories() {
       if (!window.confirm('删除此记忆并阻止相同内容自动写回？原聊天和已有备份保留。')) return;
       deleteButton.disabled = true;
       try {
-        memories = await api.correctMemory(memory.id, 'delete', { note: '用户删除，禁止自动提取。' });
+        await changeMemory(memory.id, 'delete', { note: '用户删除，禁止自动提取。' });
         renderMemories();
       } catch (error) {
         showNotice(errorText(error));
@@ -176,6 +219,7 @@ async function addManualMemory() {
       category: memoryCategorySelect.value,
       importance: Number(memoryImportanceSelect.value)
     });
+    hideMemoryUndo();
     memoryTextInput.value = '';
     renderMemories();
   } catch (error) {
@@ -207,6 +251,7 @@ async function rebuildMemoriesFromHistory() {
   rebuildMemoryButton.disabled = true;
   try {
     const result = await api.rebuildMemories();
+    hideMemoryUndo();
     memories = Array.isArray(result?.memories) ? result.memories : memories;
     memoryDiagnostics = result?.diagnostics || memoryDiagnostics;
     renderMemories();
@@ -226,6 +271,7 @@ async function clearAllMemory() {
   clearMemoryButton.disabled = true;
   try {
     await api.clearMemory();
+    hideMemoryUndo();
     memories = [];
     renderMemories();
     showNotice('长期记忆已清空，历史对话和当前上下文仍然保留。');
