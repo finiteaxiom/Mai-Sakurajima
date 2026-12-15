@@ -10,6 +10,8 @@ class FakeWindow {
     this.destroyed = false;
     this.minimized = false;
     this._webContents = {
+      ipc: new (require('node:events').EventEmitter)(),
+      mainFrame: {},
       id: FakeWindow.nextId++,
       sent: [],
       send: (channel, payload) => this.webContents.sent.push([channel, payload]),
@@ -112,6 +114,22 @@ test('Chat starts in widescreen where space permits and adapts to smaller deskto
     if (width === 1920) assert.deepEqual([options.width, options.height], [1280, 720]);
     assert.notEqual(options.resizable, false);
   }
+});
+
+test('Windows chat reserves native controls and accepts caption contrast only from its main frame', {skip: process.platform !== 'win32'}, () => {
+  const { manager, state } = createHarness();
+  manager.openChat();
+  const { options, webContents } = state.chat;
+  assert.equal(options.titleBarStyle, 'hidden');
+  assert.equal(options.titleBarOverlay.color, '#00000000');
+  const updates = [];
+  state.chat.setTitleBarOverlay = value => updates.push(value);
+  const send = (senderFrame, tone) => webContents.ipc.emit('chat:caption-tone', { senderFrame }, tone);
+  send({}, true);
+  send(webContents.mainFrame, 'dark');
+  send(webContents.mainFrame, true);
+  send(webContents.mainFrame, false);
+  assert.deepEqual(updates, [{symbolColor: '#f7f3fa'}, {symbolColor: options.titleBarOverlay.symbolColor}]);
 });
 
 test('window manager denies media permission and preserves Chat close ownership', () => {

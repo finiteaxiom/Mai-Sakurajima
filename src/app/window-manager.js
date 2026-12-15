@@ -113,6 +113,10 @@ function createWindowManager({
       height: Math.max(640, Math.round(width * 9 / 16)),
       minWidth: 900,
       minHeight: 640,
+      ...(process.platform === 'win32' && {
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { color: '#00000000', symbolColor: '#393441', height: 48 }
+      }),
       show: false,
       autoHideMenuBar: true,
       backgroundColor: '#ffffff',
@@ -121,6 +125,13 @@ function createWindowManager({
       webPreferences: createWebPreferences()
     });
     setChatWindow(chatWindow);
+    if (process.platform === 'win32') {
+      chatWindow.webContents.ipc?.on('chat:caption-tone', (event, dark) => {
+        if (typeof dark !== 'boolean' || chatWindow.isDestroyed() ||
+            event.senderFrame !== chatWindow.webContents.mainFrame) return;
+        chatWindow.setTitleBarOverlay({ symbolColor: dark ? '#f7f3fa' : '#393441' });
+      });
+    }
     const chatWebContentsId = chatWindow.webContents.id;
 
     // Mai no longer captures audio or video; deny permissions for every renderer.

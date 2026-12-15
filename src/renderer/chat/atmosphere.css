@@ -1,0 +1,105 @@
+/* The native caption shares the navigation row. Keep interactive surfaces out of the drag region. */
+.ui-chat .workspace-topbar {
+  position:relative; z-index:4; border:0; background:var(--mai-main-surface);
+  backdrop-filter:none; padding-inline:14px 18px; gap:4px;
+}
+.ui-chat .workspace-topbar::before {
+  content:""; position:absolute; inset:0 auto 0 0; width:var(--companion-sidebar-width);
+  z-index:-1; background:var(--mai-sidebar-surface);
+}
+[data-caption] .ui-chat { --caption-space: max(142px, calc(100vw - env(titlebar-area-width, 100vw))); }
+[data-caption] .workspace-topbar {
+  -webkit-app-region:drag; padding-right:calc(var(--caption-space) + 12px);
+  align-items:center;
+}
+[data-caption] .workspace-topbar :is(button, [role=button], [popover]),
+[data-caption] .ui-chat:has(dialog:modal,.overlay:not(.overlay--hidden,#moments-overlay),.history-sidebar:not(.history-sidebar--closed),.input-dialog-overlay:not(.input-dialog-overlay--hidden)) .workspace-topbar { -webkit-app-region:no-drag; }
+[data-caption] .ui-chat #settings-overlay .settings-title-row {padding-right:calc(var(--caption-space) + 20px); -webkit-app-region:drag}
+[data-caption] .settings-title-row button { -webkit-app-region:no-drag }
+[data-caption] .ui-chat #quiet-room header {padding-right:calc(var(--caption-space) + 18px)}
+[data-caption] .ui-chat .history-sidebar {padding-top:52px}
+[data-caption] .ui-chat .overlay:not(#settings-overlay,#moments-overlay) {padding-top:max(52px, 4vh)}
+[data-caption] .ui-chat dialog:not(#quiet-room,#companion-page) {max-height:calc(100dvh - 104px)}
+.ui-chat #active-session-title {font-weight:500; font-size:calc(14px * var(--mai-ui-scale))}
+.ui-chat .chat-header {border:0;background:var(--mai-sidebar-surface);backdrop-filter:none;padding-top:4px}
+.ui-chat .header-actions #new-chat-button {border:0;box-shadow:none;background:var(--mai-surface-active);margin-bottom:4px}
+.ui-chat .header-actions #new-chat-button:hover {background:color-mix(in srgb,var(--mai-accent) 18%,var(--mai-surface))}
+.ui-chat .sidebar-group summary {list-style:none;display:flex;align-items:center;gap:12px}
+.ui-chat .sidebar-group summary::before {
+  content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(-45deg);margin:0 5px 0 3px;
+}
+.ui-chat .sidebar-group[open] summary::before {transform:rotate(45deg)}
+.ui-chat .sidebar-collapsed .sidebar-group summary::before {display:none}
+.ui-chat .sidebar-collapsed .sidebar-group summary {justify-content:center}
+.ui-chat .sidebar-identity {padding-block:8px 18px}
+.ui-chat .sidebar-identity h1 {font-size:calc(15px * var(--mai-ui-scale));font-weight:600}
+.ui-chat #composer {
+  background:var(--mai-surface);border:1px solid var(--mai-border);border-radius:20px;
+  box-shadow:0 6px 22px rgb(48 35 62 / 6%);margin-bottom:clamp(16px,3vh,32px)
+}
+.ui-chat #composer:focus-within {
+  border-color:color-mix(in srgb,var(--mai-accent) 38%,var(--mai-border));
+  box-shadow:0 8px 26px rgb(48 35 62 / 9%);
+}
+.ui-chat #composer #send-button {border:0;border-radius:14px;font-size:calc(14px * var(--mai-ui-scale));box-shadow:none}
+.ui-chat #message-input {font-size:calc(15px * var(--mai-ui-scale))}
+.ui-chat .conversation-workspace:not(.immersed):has(.runtime-welcome) {
+  grid-row:1 / -1; background-color:var(--mai-main-surface)
+}
+@media(max-width:980px) {
+  .ui-chat .sidebar-identity h1 {font-size:calc(13px * var(--mai-ui-scale))}
+}
+.ui-chat .chat-app:has(.conversation-workspace:not(.immersed) .runtime-welcome):not(:has(#companion-page[open],#moments-overlay:not(.overlay--hidden))) .workspace-topbar {
+  background:transparent;
+  --over-art:1;
+  &::after {
+    content:"";position:absolute;inset:0 0 auto var(--companion-sidebar-width);height:112px;z-index:-2;
+    pointer-events:none;
+    background:radial-gradient(ellipse 225px 86px at top right,rgb(12 12 26 / 55%),transparent),
+      linear-gradient(rgb(15 15 31 / 76%),rgb(15 15 31 / 53%) 38%,transparent);
+  }
+  & .workspace-topbar__actions > button {
+    color:white; text-shadow:0 1px 3px #14142188;
+  }
+  & .workspace-topbar__actions > button:hover {background:rgb(0 0 0 / 24%)}
+  &:is(.sidebar-collapsed *) #active-session-title,
+  &:is(.sidebar-collapsed *) #active-session-title::after {color:white}
+}
+.ui-chat .conversation-workspace:not(.immersed) #messages:has(.runtime-welcome) {
+  padding:0;display:block;overflow:auto;scrollbar-gutter:auto
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome {
+  display:grid;grid-template-rows:minmax(230px,1fr) auto auto auto; gap:0;
+  align-content:stretch; width:100%;max-width:none;height:100%;min-height:430px;
+  padding:0 0 clamp(16px,4vh,44px);margin:0;box-sizing:border-box;
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome .scene-tea {
+  width:100%; max-width:none; height:100%; aspect-ratio:auto; min-height:0;
+  border-radius:0; margin:0; background-size:cover;background-position:center 42%;
+  mask-image:linear-gradient(black 0%,black 65%,transparent 100%);
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome .season-art {
+  width:100%;height:100%;background-size:cover;background-position:center 42%;
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome video {object-position:center 42%}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome h2 {
+  font-family:"Songti SC","STZhongsong","Noto Serif SC","Microsoft YaHei UI",sans-serif;
+  font-weight:500; font-size:calc(clamp(23px,2.25vw,34px) * var(--mai-ui-scale));
+  letter-spacing:.025em;line-height:1.45;margin:-6px 16px 7px;
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome p {margin:0 20px;line-height:1.65}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome__suggestions {
+  margin-top:clamp(15px,3vh,28px);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;width:100%;padding-inline:12px;
+}
+.ui-chat .conversation-workspace:not(.immersed) .runtime-welcome__suggestions button {
+  min-height:36px; padding:6px 10px; border:none; color:var(--mai-text-secondary);
+  border-radius:8px; font-size:calc(13px * var(--mai-ui-scale)); line-height:1.6;
+}
+.ui-chat .runtime-welcome__suggestions button::after {content:"↗";margin-left:7px;color:var(--mai-accent)}
+.ui-chat .runtime-welcome__suggestions button:hover {color:var(--mai-text-primary);background:var(--mai-surface-hover)}
+@media(max-width:800px){
+  .ui-chat .workspace-topbar::before {display:none}
+  .ui-chat .workspace-topbar {--companion-sidebar-width:0px}
+  .ui-chat .chat-app:has(.runtime-welcome):not(:has(#companion-page[open],#moments-overlay:not(.overlay--hidden),.immersed)) :is(#active-session-title,#workspace-sidebar-toggle) {color:white}
+}

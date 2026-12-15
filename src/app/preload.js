@@ -1,6 +1,37 @@
 // Renderer 与 Main 的桥接层。每个方法绑定一个固定 IPC channel；调用权限与业务校验由 Main 决定。
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Keep the Windows caption buttons native. Only their contrast changes.
+if (typeof window !== 'undefined' && process.platform === 'win32') {
+  window.addEventListener('DOMContentLoaded', () => {
+    const overlay = navigator.windowControlsOverlay;
+    const bar = document.querySelector('.workspace-topbar');
+    if (!overlay || !bar) return;
+    const root = document.documentElement;
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    let tone;
+    function syncCaption() {
+      root.toggleAttribute('data-caption', overlay.visible);
+      const overArt = getComputedStyle(bar).getPropertyValue('--over-art').trim() === '1' &&
+        !document.querySelector('#settings-overlay:not(.overlay--hidden), .history-sidebar:not(.history-sidebar--closed)');
+      const dark = overArt || document.querySelector('#quiet-room')?.open ||
+        (root.dataset.maiTheme === 'auto' ? scheme.matches : root.dataset.maiTheme === 'dark');
+      if (!overlay.visible || tone === dark) return;
+      tone = dark;
+      ipcRenderer.send('chat:caption-tone', dark);
+    }
+    const observer = new MutationObserver(syncCaption);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-mai-theme'] });
+    for (const node of document.querySelectorAll('#quiet-room,#companion-page,#settings-overlay,#moments-overlay,.history-sidebar,.conversation-workspace')) {
+      observer.observe(node, { attributes: true, attributeFilter: ['open', 'class'] });
+    }
+    observer.observe(document.getElementById('messages'), { childList: true });
+    overlay.addEventListener('geometrychange', syncCaption);
+    scheme.addEventListener('change', syncCaption);
+    syncCaption();
+  });
+}
+
 contextBridge.exposeInMainWorld('maiWardrobe', {
   open: () => ipcRenderer.invoke('wardrobe:open'),
   get: () => ipcRenderer.invoke('wardrobe:get'),
