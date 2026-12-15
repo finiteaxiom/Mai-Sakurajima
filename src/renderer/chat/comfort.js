@@ -23,7 +23,7 @@
       return [...pins].map(id => byId.get(id)).filter(Boolean).concat(rows.filter(row => !pins.has(row.id)));
     },
     bookmark: id => localStorage.getItem('mai.read.' + id),
-    updatePin(id) { $('session-pin').textContent = pins.has(id) ? '取消置顶' : '置顶对话'; },
+    updatePin(id) { $('session-pin-label').textContent = pins.has(id) ? '取消置顶' : '置顶对话'; },
     offerPlace(name) {
       clearPlace();
       chip.textContent = '带上「' + name + '」';

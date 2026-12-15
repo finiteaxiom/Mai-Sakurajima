@@ -285,10 +285,23 @@ if (!process.versions.electron) {
     await run(`document.getElementById('close-avatar-picker').click()`); await delay();
     await run("chatConfig.appearance=maiAppearance.apply({theme:'dark'});");
     async function checkConversationMenu(trigger, screenshot) {
-      await run(`document.querySelector('${trigger}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+      const openMenu = () => run(`document.querySelector('${trigger}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+      for (const label of ['置顶对话', '取消置顶']) {
+        await openMenu();
+        await delay();
+        assert.equal(await run(`document.querySelector('#session-pin-label').textContent`), label);
+        assert.equal(await run(`(() => {
+          const pin = document.querySelector('#session-pin-label');
+          const rename = document.querySelector('#conversation-context-rename span');
+          return pin.offsetLeft === rename.offsetLeft && pin.offsetHeight === rename.offsetHeight &&
+            pin.scrollWidth <= pin.clientWidth && !!document.querySelector('#session-pin svg');
+        })()`), true, label);
+        await run("document.getElementById('session-pin').click()");
+      }
+      await openMenu();
       await delay();
       await run("document.activeElement.blur()");
-      const items = ['#conversation-context-rename','#conversation-context-delete'];
+      const items = ['#session-pin','#conversation-context-rename','#conversation-context-delete'];
       assert.equal(await run("conversationContextMenu.offsetWidth > 0"),true);
       window.webContents.sendInputEvent({type:'mouseMove',x:1000,y:50});
       await delay();
@@ -310,7 +323,7 @@ if (!process.versions.electron) {
     await capture('chat-dark');
     await run(`runtimeSessions=[{id:activeChatSessionId(),title:'深色主题测试对话',messageCount:2,updatedAt:new Date().toISOString()}];renderRecentConversations()`);
     await checkContrast(['.sidebar-collection-item__meta']);
-    await checkConversationMenu('.sidebar-collection-item[data-chat-session-id]');
+    await checkConversationMenu('.sidebar-collection-item[data-chat-session-id]', 'conversation-menu-dark');
     await checkContrast(['.message--user .bubble','.message--assistant .bubble','.message-time','#send-button']);
     for (const [button,overlay,close] of [['settings-button','settings-overlay','close-settings'],['memory-button','memory-overlay','close-memory'],['shared-life-button','shared-life-overlay','close-shared-life'],['life-button','life-overlay','close-life'],['moments-button','moments-overlay','close-moments'],['history-button','history-sidebar','close-history']]) {
       await run(`document.getElementById('${button}').click()`); await delay();
