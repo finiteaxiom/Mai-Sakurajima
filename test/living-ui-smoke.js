@@ -140,7 +140,9 @@ if (!process.versions.electron) {
           image.src = getComputedStyle(art).backgroundImage.slice(5, -2);
           await image.decode();
           const video = view.querySelector('.living-clip');
-          for (let i = 0; video && i < 60 && (!video.currentTime || video.paused); i++)
+          // Playback time can advance before the playing event reveals the film over its poster.
+          for (let i = 0; video && i < 60 && (!video.currentTime || video.paused ||
+            !video.checkVisibility({ opacityProperty:true })); i++)
             await new Promise(resolve => setTimeout(resolve, 50));
           const frame = view.getBoundingClientRect();
           const actor = document.querySelector('#room-actor');
