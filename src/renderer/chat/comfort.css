@@ -1,0 +1,69 @@
+/* 聊天、阅读和场景共用同一组文字与焦点颜色。 */
+#settings-mai-avatar {border-radius:50%;object-fit:cover}
+.ui-chat #active-session-title {cursor:pointer; border-radius:5px; padding:4px}
+#active-session-title::after {content:"  ▾";color:var(--mai-text-secondary)}
+#active-session-title.rest-hours::after {content:"  · 已暂停主动联系 ▾"}
+.ui-chat #view-picker {width:auto;padding-inline:9px;white-space:nowrap;font-size:14px}
+.ui-chat .comfort-menu, #quiet-room #room-tools, #temporary-chat {
+  background:var(--mai-surface); color:var(--mai-text-primary); border:1px solid var(--mai-border);
+  box-shadow:0 10px 36px #22143220; border-radius:14px; padding:6px; font-size:14px;
+}
+.ui-chat .comfort-menu, #quiet-room #room-tools {
+  margin:0; position:fixed; inset:auto; width:220px; max-height:65vh; overflow:auto;
+}
+.ui-chat .comfort-menu:popover-open {display:grid; gap:2px}
+.ui-chat .comfort-menu button:not([hidden]), #quiet-room #room-tools button:not([hidden]), #temporary-chat button {
+  color:inherit; background:transparent; border:0; border-radius:8px; display:flex; gap:10px; align-items:center;
+  text-align:left; justify-content:flex-start; line-height:1.55; width:100%; padding:8px 12px; font-size:14px; height:auto; cursor:pointer;
+}
+.ui-chat .comfort-menu [hidden], #quiet-room #room-tools [hidden], #place-chip[hidden], label:has(#weather-city:disabled) {display:none!important}
+.ui-chat .comfort-menu button:is(:hover,:focus-visible,[aria-pressed=true]):not([hidden]), #quiet-room #room-tools button:is(:hover,:focus-visible):not([hidden]), #temporary-chat button:hover {background:var(--mai-surface-hover)}
+.comfort-menu button[aria-pressed=true]::after {content:"✓";margin-left:auto}
+#quiet-room #room-tools {background:#201c2af5;color:#fffaf4;border-color:#ffffff32}
+#quiet-room #room-tools button:is(:hover,:focus-visible):not([hidden]) {background:#ffffff20}
+#quiet-room #room-tools button:focus-visible {outline-color:#fff}
+#view-options #plain-chat::before {content:'';width:15px;height:12px;border:1.5px solid currentColor;border-radius:3px}
+#view-options #plain-chat {order:-2}
+#view-options #immerse {order:-1}
+#view-options #low-power {border-top:1px solid var(--mai-border)}
+#quiet-room.only-landscape :is(header,footer,.room-caption) {visibility:hidden; pointer-events:none}
+#quiet-room .favorite-place::before {content:"★ ";color:#ffe2a3}
+#quiet-room.paused-scene .room-view *,body.eco-session *,body.eco-session *::before,body.eco-session *::after {animation-play-state:paused!important}
+body.eco-session * {animation:none!important;transition:none!important}
+#place-chip:not([hidden]) {display:block;position:absolute;left:12px;top:7px;background:var(--mai-surface-hover);border:1px solid var(--mai-border);color:var(--mai-text-primary);padding:4px 9px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer}
+.ui-chat #composer:has(#place-chip:not([hidden])) {position:relative;padding-top:42px}
+#temporary-chat[open] {display:flex;flex-direction:column;width:min(680px,88vw);height:min(640px,84vh);padding:22px;gap:12px;line-height:1.65}
+#temporary-chat::backdrop {background:#19152055}
+#temporary-chat :is(form,header) {display:flex;align-items:center;gap:12px;justify-content:space-between}
+#temporary-chat h2,#temporary-chat p {margin:0}
+#temporary-chat h2 {font-size:18px}
+#temporary-chat section {flex:1;overflow:auto;font-size:16px;border-block:1px solid var(--mai-border);padding:16px 8px}
+#temporary-chat section p {max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:16px}
+#temporary-chat .user {margin-left:auto;background:var(--mai-surface-hover);padding:8px 14px;border-radius:12px;width:fit-content}
+#temporary-chat textarea {flex:1;resize:none;min-width:0;font:inherit;color:inherit;background:transparent;border:1px solid var(--mai-border);padding:10px;border-radius:10px}
+#temporary-chat button {width:auto;white-space:nowrap}
+#temporary-chat form button {background:var(--mai-accent);color:white}
+#temporary-chat form button:hover {background:var(--mai-accent);filter:brightness(1.08)}
+.ui-chat .memory-item details {font-size:13px;line-height:1.7;color:var(--mai-text-secondary);margin-top:7px}
+.ui-chat .memory-item summary {cursor:pointer;user-select:none}
+.ui-chat #messages .message .bubble {font-size:calc(16px * var(--mai-ui-scale));line-height:1.75;max-width:min(36em,100%)}
+.ui-chat #messages .message-time {font-size:calc(13px * var(--mai-ui-scale))}
+.interrupted small {color:var(--mai-text-secondary)}
+@media(prefers-reduced-motion:no-preference){
+ body[data-mai-motion="full"] .comfort-menu:popover-open {animation:open-menu 140ms ease-out}
+ .ui-chat button {transition:background-color 110ms ease-out,color 110ms ease-out}
+ body[data-mai-motion="full"] #quiet-room[open] {animation:open-menu 220ms ease-out}
+}
+@keyframes open-menu {from {opacity:0;translate:0 3px} to {opacity:1;translate:0 0}}
+@media(max-width:700px){#quiet-room header button {font-size:13px; padding:7px 10px}.room-links{gap:4px}}
+.turn-references {font-size:13px;color:var(--mai-text-secondary);max-width:100%;overflow-wrap:anywhere}
+.turn-references summary {cursor:pointer;user-select:none}
+.turn-references p {margin:6px 0}
+#room-choices:not([hidden]) {overflow-y:auto;max-height:50vh;padding:5px}
+#quiet-room.only-landscape::before,#quiet-room.only-landscape::after {opacity:0}
+.ui-chat .memory-item .memory-correction-actions button, .ui-chat .memory-item details button {
+  font-size:calc(13px * var(--mai-ui-scale)); padding:5px 9px; line-height:1.55; border-radius:7px
+}
+.ui-chat .memory-item details button {margin:3px 6px 3px 0}
+.ui-chat .memory-item__content > p:first-child {color:var(--mai-text-primary);font-size:calc(15px * var(--mai-ui-scale))}
+.ui-chat .memory-item details p {margin:.4em 0}

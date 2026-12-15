@@ -374,6 +374,25 @@ if (!process.versions.electron) {
     await run(`window.maiAppearance.apply({theme:'light',motion:'full'})`);
     assert.equal(await run(`getComputedStyle(document.querySelector('.message--new')).animationName`),'none');
     window.webContents.debugger.detach();
+    // Validate the new controls in the real Renderer. The model stays mocked in this suite.
+    await run("window.byId=id=>document.getElementById(id);byId('active-session-title').click();byId('temporary-open').click()");
+    assert.equal(await run("byId('temporary-chat').open"), true);
+    await run("byId('temporary-chat').querySelector('textarea').value='临时草稿';byId('temporary-end').click()");
+    await delay(80);
+    assert.equal(await run("byId('temporary-chat').querySelector('textarea').value"), '');
+    await run("byId('view-picker').click();byId('low-power').click();messageInput.value='原有草稿';messageInput.setSelectionRange(1,3);maiLiving.open('station')");
+    await delay(180);
+    assert.equal(await run("document.querySelectorAll('video.living-clip').length"),0);
+    await run("byId('scene-more').click();byId('place-favorite').click();byId('scene-pause').click();byId('scene-hide').click()");
+    assert.equal(await run("byId('quiet-room').classList.contains('only-landscape')"),true);
+    await run("byId('quiet-room').click();byId('quiet-room').querySelector('[data-talk]').click()");
+    assert.equal(await run("messageInput.value"),'原有草稿');
+    assert.equal(await run("byId('place-chip').textContent.includes('樱花车站')"),true);
+    assert.equal(await run("maiComfort.takePlace()"),'');
+    await run("maiComfort.offerPlace('樱花车站');byId('place-chip').click()");
+    assert.equal(await run("maiComfort.takePlace()"),'樱花车站');
+    assert.equal(await run("maiComfort.takePlace()"),'');
+    await run("byId('low-power').click()");
     // Preserve the standalone windows previously covered by smoke-light-theme-ui.
     for (const [page,width,height,selector] of [['assistant',1180,820,'.feature-card'],['timer',520,700,'.countdown-card']]) {
       const auxiliary = new BrowserWindow({width,height,useContentSize:true,show:false,webPreferences:{preload:path.join(__dirname,'mock-preload.js'),contextIsolation:true,sandbox:true,backgroundThrottling:false}});

@@ -94,6 +94,8 @@ contextBridge.exposeInMainWorld('maiPet', {
     finally { ipcRenderer.removeListener('chat:reply-text', listener); }
   },
   cancelChatRequest: (sessionId) => ipcRenderer.invoke('chat:cancel-current-request', sessionId),
+  quietHours: enabled => ipcRenderer.invoke('chat:quiet-hours', enabled),
+  onQuietChanged: callback => ipcRenderer.on('chat:quiet-changed', (_event, value) => callback(value)),
   getChatHistory: () => ipcRenderer.invoke('chat:get-history'),
   getChatState: () => ipcRenderer.invoke('chat:get-state'),
   newChatSession: () => ipcRenderer.invoke('chat:new-session'),

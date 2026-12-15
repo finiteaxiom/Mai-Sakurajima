@@ -362,6 +362,7 @@ function adoptRestoredState({ memory, settings: newSettings, knowledge, work }) 
 }
 
 function refreshAfterRestore() {
+  quietHours.sync();
   scheduleProactiveGreeting(true);
   scheduleGirlfriendFollowUp();
   scheduleMomentPosting(true);
@@ -541,6 +542,11 @@ function registerIpc() {
   updateJournal();
   const journalClock=setInterval(updateJournal,15*60000);
   app.once('before-quit',()=>{clearInterval(journalClock);updateJournal()});
+  ipcMain.handle('chat:quiet-hours', (event, enabled) => {
+    if (!isChatAttachmentSender(event)) throw new Error('请在聊天窗口操作。');
+    if (typeof enabled === 'boolean') setQuietHours(enabled);
+    return data.settings.deepseek.quietUntil || 0;
+  });
   require('../life/living-ipc').registerLivingIpc({
     residence,broadcastHome,journal,wallpaper:key=>desktopScenes.wallpaper(key),
     metrics:()=>app.getAppMetrics().map(({type,cpu,memory})=>({type,cpu:cpu.percentCPUUsage,mb:Math.round(memory.workingSetSize/1024)})),
@@ -902,7 +908,26 @@ const chatTurnStateWriter = createChatTurnStateWriter({
   scheduleGirlfriendFollowUp
 });
 
+const quietHours = require('../life/quiet-hours').createQuietHours({
+  settings: () => data.settings.deepseek,
+  save: saveSettings,
+  reschedule() {
+    scheduleProactiveGreeting();
+    scheduleGirlfriendFollowUp();
+  },
+  notify(until) {
+    windowManager.refreshTrayMenu();
+    if (chatWindow && !chatWindow.isDestroyed()) chatWindow.webContents.send('chat:quiet-changed', until);
+  }
+});
+
+function setQuietHours(enabled) {
+  assertProductDataWritable();
+  quietHours.set(enabled);
+}
+
 windowManager = createWindowManager({
+  setQuietHours,
   desktopScenes,
   app,
   screen,
@@ -1152,6 +1177,7 @@ if (!gotLock) {
       releaseIdleModel: () => { if (!embeddedProvider.active) embeddedProvider.worker.release(); }
     });
     createTray();
+    quietHours.sync();
     scheduleProactiveGreeting(true);
     scheduleGirlfriendFollowUp();
     scheduleMomentPosting(true);

@@ -9,6 +9,7 @@ function openConversationContextMenu(event, session) {
   conversationContextSessionId = String(session?.id || '');
   if (!conversationContextSessionId) return;
 
+  globalThis.maiComfort?.updatePin(session.id);
   const fallback = session.name || '这段对话';
   conversationContextDeleteLabel.textContent = '删除对话';
   conversationContextRename.setAttribute('aria-label', `重命名“${session.title || fallback}”`);
@@ -64,6 +65,7 @@ async function deleteConversationSession(session) {
   }
   try {
     applyChatState(await api.deleteChatSession(session.id));
+    globalThis.maiComfort?.forget(session.id);
     showNotice('这段历史对话已删除，长期记忆仍然保留。');
     return true;
   } catch (error) {

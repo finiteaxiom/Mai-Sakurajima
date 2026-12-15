@@ -561,6 +561,7 @@ function avatarPath(target) {
 function applyAvatarSelections() {
   const maiAvatarPath = avatarPath('mai');
   portrait.src = maiAvatarPath;
+  document.getElementById('settings-mai-avatar').src = maiAvatarPath;
   document.querySelectorAll('.message-avatar, .companion-presence-card img').forEach((image) => { image.src = maiAvatarPath; });
   userAvatar.src = avatarPath('user');
   maiAvatarButton.dataset.avatarId = chatConfig.avatarSelections?.mai || '';
@@ -662,6 +663,7 @@ function populateSettings() {
   girlfriendMaxFollowUpsInput.disabled = !girlfriendEnabledInput.checked;
   previewGirlfriendButton.disabled = !girlfriendEnabledInput.checked;
   momentsEnabledInput.checked = chatConfig.momentsEnabled !== false;
+  window.maiComfort?.cadence();
   weatherEnabledInput.checked = chatConfig.weatherEnabled === true;
   weatherCityInput.value = chatConfig.weatherCity || '';
   weatherCityInput.disabled = !weatherEnabledInput.checked;

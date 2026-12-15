@@ -82,15 +82,19 @@
       });
     } else video.pause();
   });
+  let clipStart;
   function clearClip() {
+    clearTimeout(clipStart);
     clearTimeout(restart);
     restart = null;
     visible.disconnect();
     host?.classList.remove('scene-playing');
     if (!clip) return;
-    clip.pause();
-    clip.removeAttribute('src');
-    clip.load();
+    if (clip.hasAttribute('src')) {
+      clip.pause();
+      clip.removeAttribute('src');
+      clip.load();
+    }
     clip.remove();
     clip = null;
   }
@@ -105,7 +109,8 @@
           ? 'coast'
           : automatic(now));
     const quiet =
-      document.hidden ||
+      document.hidden || document.body.classList.contains('eco-session') ||
+      (room.open && room.classList.contains('paused-scene')) ||
       policy.paused ||
       policy.limited ||
       reduced.matches ||
@@ -182,9 +187,14 @@
       if (video === clip) clearClip();
     });
     // Keep the poster underneath and seasonal particles above the character.
-    video.src = 'media/living/' + (room.open ? 'motion/' : '') + key + '.mp4';
     (host.querySelector('.season-art') || host).prepend(video);
-    visible.observe(host);
+    // Show the illustration immediately. Avoid allocating decoders for fleeting visits.
+    const source = 'media/living/' + (room.open ? 'motion/' : '') + key + '.mp4';
+    clipStart = setTimeout(() => {
+      if (clip !== video) return;
+      video.src = source;
+      visible.observe(host);
+    }, 240);
   }
   async function reload() {
     const ticket = ++version;
@@ -224,7 +234,7 @@
     clearTimeout(fade);
     fade = setTimeout(() => {
       if (
-        choices.hidden &&
+        choices.hidden && !room.querySelector(':popover-open') &&
         !room.querySelector(':focus-visible') &&
         !document.body.classList.contains('quiet-motion')
       )
@@ -245,13 +255,17 @@
     button.onclick = () => {
       manual = key;
       expand(false);
-      sync();
+      if (!document.body.classList.contains('quiet-motion')) {
+        $('.room-view').animate([{opacity:0.72},{opacity:1}], {duration:230, easing:'ease-out'});
+      }
       $('[data-switch]').focus();
     };
     choices.append(button);
   }
   function open(key = '') {
-    manual = key;
+    const preferred = localStorage.getItem('mai.preferred-place');
+    manual = key || (Object.hasOwn(scenes, preferred) ? preferred : '');
+    if (room.open) { expand(false); return; }
     room.showModal();
     expand(false);
     tick();
@@ -279,13 +293,15 @@
     window.maiPages.open('promises');
   };
   $('[data-home]').onclick = () => {
-    manual = manual === 'house' ? '' : 'house';
+    if (window.maiLifeRoom.settings().cafe) { $('#go-house').click(); return; }
+    manual = 'house';
     expand(false);
   };
   $('#room-open').onclick = () => open();
   $('[data-switch]').onclick = () => expand(choices.hidden);
   $('[data-leave]').onclick = () => room.close();
   $('[data-talk]').onclick = () => {
+    window.maiComfort?.offerPlace(current === 'house' && window.maiLifeRoom.settings().cafe ? '湘南咖啡馆' : scenes[current][0]);
     room.close();
     window.maiPages?.close();
     if ($('#moments-overlay:not(.overlay--hidden)')) $('#close-moments').click();
@@ -471,7 +487,7 @@
     }
   }
   window.maiLiving = {
-    open, go(key){manual=key;expand(false);sync()},postcard,
+    open, currentPlace: () => current, go(key){manual=key;expand(false);sync()},postcard,
     sync,
     respond(row, emotion) {
       window.maiStudio.reply(emotion);

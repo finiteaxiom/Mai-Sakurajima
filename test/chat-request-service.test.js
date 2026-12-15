@@ -327,3 +327,16 @@ test('plain retry with an unfinished visible string fails instead of exposing JS
   ] });
   await assert.rejects(service.request([{role:'user',content:'你好'}]),{code:'INVALID_STRUCTURED_REPLY'});
 });
+
+test('temporary request skips retrieval, reality, context persistence and developer logging', async () => {
+  const unexpected = () => assert.fail('temporary context leak');
+  const { service, calls } = createHarness({
+    responses: [{rawContent: '临时回答'}], renderSystemPrompt: unexpected, realityContext: unexpected,
+    recordLlmCacheDiagnostic: unexpected, commitRenderedPromptContext: unexpected, saveContextState: unexpected
+  });
+  const reply = await service.request([{role:'user',content:'临时输入'}],{temporary:true,structured:false});
+  assert.equal(reply.content,'临时回答');
+  const request = calls.find(row=>row[0]==='generate')[1];
+  assert.match(request.messages[0].content,/樱岛麻衣/);
+  assert.equal(request.messages.length,2);
+});

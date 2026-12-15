@@ -2,7 +2,7 @@
 const petCatalog = require('../renderer/pet/pet-catalog');
 
 function createWindowManager({
-  desktopScenes,
+  desktopScenes, setQuietHours,
   app,
   screen,
   BrowserWindow,
@@ -255,6 +255,13 @@ function createWindowManager({
       {
         label: '状态与陪伴',
         submenu: [
+          {
+            label: settings.deepseek?.quietUntil > Date.now() ? '恢复主动联系' : '安静到明早 8 点',
+            click: () => {
+              try { setQuietHours(!(getSettings().deepseek.quietUntil > Date.now())); }
+              catch { console.warn('未能保存主动联系偏好'); }
+            }
+          },
           {
             label: '海边小屋',
             submenu: ['仅桌宠','小','中','大'].map((label,size) => ({

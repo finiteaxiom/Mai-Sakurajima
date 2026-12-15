@@ -23,12 +23,9 @@ const MEMORY_TEMPORAL_LABELS = {
 
 function renderMemories() {
   memoryList.innerHTML = '';
-  const factLimit = memoryDiagnostics?.maxStoredFacts || 10000;
-  const contextLimit = memoryDiagnostics?.maxMemoryFactsPerRequest || 320;
-  const modelContext = memoryDiagnostics?.contextWindowTokens === 1000000 ? '100 万 token' : '大上下文';
   memorySummary.textContent = memories.length
-    ? `共 ${memories.length}/${factLimit} 条长期记忆；模型上下文 ${modelContext}，每轮按话题最多召回 ${contextLimit} 条。`
-    : `长期记忆只保存在这台电脑上，最多可保存 ${factLimit} 条；可从历史对话重新提取。`;
+    ? '本机保存了 ' + memories.length + ' 条记忆。展开一条记忆可调整使用范围或恢复旧版本。'
+    : '想让麻衣记住什么？可以直接写下来，也可以从聊天里提取。';
   memoryEmpty.classList.toggle('memory-empty--hidden', memories.length > 0);
   clearMemoryButton.disabled = memories.length === 0;
 
@@ -44,6 +41,9 @@ function renderMemories() {
     const sourceLabel = memory.source === 'manual' ? '手动确认' : `聊天提取 · 可信度 ${confidence}%`;
     const temporalLabel = MEMORY_TEMPORAL_LABELS[memory.temporalStatus] || '';
     meta.textContent = `${memory.pinned ? '核心记忆 · ' : ''}${MEMORY_CATEGORY_LABELS[memory.category] || '其他'}${temporalLabel ? ` · ${temporalLabel}` : ''} · 重要度 ${memory.importance || 1}/5 · ${sourceLabel}${memory.confirmationCount > 1 ? ` · 确认 ${memory.confirmationCount} 次` : ''}${memory.updatedAt ? ` · ${memoryDate(memory.updatedAt)}` : ''}`;
+    const detailText = meta.textContent;
+    meta.textContent = [memory.pinned && '核心记忆', MEMORY_CATEGORY_LABELS[memory.category] || '其他',
+      memory.updatedAt && memoryDate(memory.updatedAt)].filter(Boolean).join(' · ');
     if (memory.evidence) {
       item.title = `用户原话：${memory.evidence}`;
     }
@@ -87,7 +87,37 @@ function renderMemories() {
         showNotice('已经记下这是误会，以后不会再把同一内容当成事实。');
       }, true)
     );
-    content.appendChild(correctionActions);
+    const details = document.createElement('details');
+    const label = document.createElement('summary');
+    label.textContent = ['使用范围与修订', memory.excludeReply && '回答停用', memory.excludeReel && '短片隐藏',
+      memory.quietUntil > Date.now() && '暂不主动提起'].filter(Boolean).join(' · ');
+    details.append(label);
+    const explain = document.createElement('p');
+    explain.textContent = '只控制这条记忆和可关联的来源。聊天原文、独立记录、备份和已导出短片不变。';
+    const provenance = document.createElement('p');
+    provenance.textContent = detailText;
+    details.append(provenance, explain);
+    for (const [field, value, on, off] of [
+      ['quiet', memory.quietUntil > Date.now(), '恢复主动提起', '24 小时内不主动提起'],
+      ['excludeReply', memory.excludeReply, '允许回答使用', '回答时不用'],
+      ['excludeReel', memory.excludeReel, '允许加入短片', '不放进短片']
+    ]) {
+      details.append(miniAction(value ? on : off, on + ' / ' + off, async () => {
+        memories = await api.correctMemory(memory.id, 'visibility', { [field]: !value });
+        renderMemories();
+      }));
+    }
+    for (const old of [...(memory.history || [])].reverse()) {
+      if (!old.text || old.text === memory.text) continue;
+      const entry = document.createElement('p');
+      entry.textContent = old.text + ' ';
+      entry.append(miniAction('恢复这版', '保留当前修订记录', async () => {
+        memories = await api.correctMemory(memory.id, 'update', { text: old.text });
+        renderMemories();
+      }));
+      details.append(entry);
+    }
+    content.append(correctionActions, details);
     const actions = document.createElement('div');
     actions.className = 'memory-item__actions';
     const pinButton = document.createElement('button');
@@ -117,9 +147,10 @@ function renderMemories() {
     deleteButton.textContent = '×';
     deleteButton.title = '删除这条记忆';
     deleteButton.addEventListener('click', async () => {
+      if (!window.confirm('删除此记忆并阻止相同内容自动写回？原聊天和已有备份保留。')) return;
       deleteButton.disabled = true;
       try {
-        memories = await api.deleteMemory(memory.id);
+        memories = await api.correctMemory(memory.id, 'delete', { note: '用户删除，禁止自动提取。' });
         renderMemories();
       } catch (error) {
         showNotice(errorText(error));

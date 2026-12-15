@@ -17,7 +17,7 @@ const {
 } = require('../chat/reply');
 const {
   shouldStoreAsLongTermFact,
-  evidenceAppearsInSource,
+  hasStatementEvidence,
   extractExplicitMemoryCandidates
 } = require('./memory-extractor');
 const {
@@ -71,7 +71,7 @@ function createMemoryService({
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 240);
-      if (!manualSource && sourceText && !evidenceAppearsInSource(evidence, sourceText)) {
+      if (!manualSource && sourceText && !hasStatementEvidence(evidence, sourceText)) {
         stats.skipped += 1;
         continue;
       }
@@ -368,6 +368,17 @@ function createMemoryService({
     const fact = getMemoryState().facts.find((item) => item.id === String(memoryId || ''));
     if (!fact) throw new Error('找不到这条记忆，它可能已经被修改或删除。');
     const now = new Date().toISOString();
+    if (action === 'visibility') {
+      const before = { ...fact };
+      if (typeof input.excludeReply === 'boolean') fact.excludeReply = input.excludeReply;
+      if (typeof input.excludeReel === 'boolean') fact.excludeReel = input.excludeReel;
+      if (typeof input.quiet === 'boolean') fact.quietUntil = input.quiet ? Date.now() + 86400000 : 0;
+      try { saveMemory(); } catch (error) {
+        getMemoryState().facts = getMemoryState().facts.map(f => f === fact ? before : f);
+        throw error;
+      }
+      return publicMemories();
+    }
     if (action === 'confirm') {
       fact.source = 'manual';
       fact.confidence = 1;
@@ -386,13 +397,13 @@ function createMemoryService({
         pinned: typeof input?.pinned === 'boolean' ? input.pinned : fact.pinned
       }, fact.id);
     }
-    if (action === 'reject') {
+    if (action === 'reject' || action === 'delete') {
       getMemoryState().memoryCorrections = [
         ...(getMemoryState().memoryCorrections || []),
         normalizeMemoryCorrection({
-          targetKey: fact.key,
-          targetText: fact.text,
-          evidence: fact.evidence,
+          ...(action === 'delete' ? { deletedText: fact.text } : {
+            targetKey: fact.key, targetText: fact.text, evidence: fact.evidence
+          }),
           note: input?.note || '用户标记为误会，禁止再次自动写入。',
           createdAt: now
         })

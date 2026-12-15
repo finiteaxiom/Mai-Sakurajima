@@ -25,7 +25,7 @@ function registerPetIpc({
 
   ipcMain.handle('pet:get-context', () => ({
     cursor: screen.getCursorScreenPoint(),
-    bounds: getMainWindow()?.getBounds() ?? { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }
+    bounds: (!getMainWindow()?.isDestroyed?.() && getMainWindow()?.getBounds()) || { x: 0, y: 0, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }
   }));
 
   ipcMain.on('pet:move-window', (_event, x, y) => {

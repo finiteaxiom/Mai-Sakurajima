@@ -53,9 +53,18 @@ function createContactService({
   let proactiveGreetingTimer = null;
   let girlfriendFollowUpTimer = null;
   let girlfriendMessageSending = false;
+  let retryAfter = 0;
 
+  const { contactExclusion } = require('../memory/visibility');
+  function contactHistory(id) {
+    const hidden = contactExclusion(getMemoryState());
+    return publicSessionMessages(id).slice(-10)
+      .filter((row, index, rows) => !hidden(row) && !(row.role === 'assistant' && index && hidden(rows[index - 1])))
+      .map(({ role, content }) => ({ role, content }));
+  }
   function focusDelay() {
-    return Math.max(0, (Number(getSettings().reminder?.endAt) || 0) - Date.now());
+    return Math.max(0, (Number(getSettings().reminder?.endAt) || 0) - Date.now(),
+      (Number(getSettings().deepseek?.quietUntil) || 0) - Date.now());
   }
 
   const PROACTIVE_GREETINGS = {
@@ -245,9 +254,7 @@ function createContactService({
       ? conversationState.getSession(getMemoryState(), requestedSessionId)
       : ensureActiveSession();
     if (!session) return fallback;
-    const history = publicSessionMessages(session.id)
-      .slice(-10)
-      .map((message) => ({ role: message.role, content: message.content }));
+    const history = contactHistory(session.id);
     const instruction = [
       '这是樱岛麻衣主动发给学弟的一条消息，不是对用户新问题的被动回答。',
       `本次主动联系的决策理由：${proactiveReasonInstruction(decision)}`,
@@ -284,6 +291,8 @@ function createContactService({
     if (getSettings().deepseek.proactiveGreetingEnabled === false) {
       return null;
     }
+    const hidden = contactExclusion(getMemoryState());
+    if ([decision, decision.topicThread, decision.item, decision.project, decision.habit].some(row => row && hidden(row))) return null;
     const sessionId = ensureActiveSession().id;
     if (chatRequestLifecycle.hasSession(sessionId)) {
       return null;
@@ -304,6 +313,7 @@ function createContactService({
     request.assertCurrent();
     if (decision.reason !== 'manual_preview' && focusDelay()) return null;
     if (!conversationState.getSession(getMemoryState(), sessionId)) return null;
+    if (contactExclusion(getMemoryState())(greeting)) return null;
     const session = appendProactiveHistory(greeting, 'greeting', sessionId);
     if (decision.item?.id) {
       const item = getMemoryState().lifeItems.find((candidate) => candidate.id === decision.item.id);
@@ -472,10 +482,10 @@ function createContactService({
 
     const delayMinutes = policy.intervalMinutes;
     const baseTime = relationship.lastCompanionMessageAt || relationship.waitingSince;
-    const dueAt = baseTime + delayMinutes * 60 * 1000;
+    const dueAt = require('./quiet-hours').followUpDue(baseTime, delayMinutes, getSettings().deepseek.quietUntil);
     const activeSession = String(relationship.waitingSessionId || '');
     const busyDelay = chatRequestLifecycle.hasSession(activeSession) ? 60 * 1000 : 0;
-    const delay = Math.max(1000, dueAt - Date.now(), quietHoursDelay(), busyDelay, focusDelay());
+    const delay = Math.max(1000, retryAfter - Date.now(), dueAt - Date.now(), quietHoursDelay(), busyDelay, focusDelay());
     girlfriendFollowUpTimer = setTimeout(deliverGirlfriendFollowUp, Math.min(delay, 2147483000));
   }
 
@@ -588,6 +598,11 @@ function createContactService({
         || getMemoryState().relationship.waitingSessionId !== waitingSessionId
         || !conversationState.getSession(getMemoryState(), waitingSessionId)
       ) {
+        return null;
+      }
+      if (contactExclusion(getMemoryState())(reply)) {
+        // 抑制本轮后等满下一次间隔，避免对已逾期的追问每秒重新推理。
+        retryAfter = Date.now() + policy.intervalMinutes * 60000;
         return null;
       }
       const session = appendProactiveHistory(reply, 'girlfriend', waitingSessionId);

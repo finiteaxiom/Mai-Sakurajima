@@ -115,6 +115,7 @@ function publicSpace(memory, now = Date.now()) {
 // Only send dates and types to the shelf. Deleting a source removes its keepsake.
 function keepsakes(memory, days, today) {
   const dates = [...days].sort();
+  memory = require('../memory/visibility').forReel(memory);
   const first = (rows, field) =>
     (rows || [])
       .filter((x) => x.status === 'completed' && x[field])
@@ -138,6 +139,7 @@ function keepsakes(memory, days, today) {
 }
 
 function monthReel(memory, month) {
+  memory = require('../memory/visibility').forReel(memory);
   const annual = typeof month === 'string' && /^\d{4}$/.test(month);
   if (typeof month !== 'string' || !validDate(month + (annual ? '-01-01' : '-01')))
     throw new Error('请选择有效月份。');

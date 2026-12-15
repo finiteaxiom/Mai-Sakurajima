@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="chat/seaside.css">
     <link rel="stylesheet" href="studio/style.css">
     <link rel="stylesheet" href="studio/life.css">
+  <link rel="stylesheet" href="chat/comfort.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -32,8 +33,21 @@
         <h2 class="session-heading" id="page-heading" hidden></h2>
         <h2 id="active-session-title" class="session-heading">新对话</h2>
         <div class="workspace-topbar__actions">
+          <button id="view-picker" type="button" class="workspace-chrome-button" popovertarget="view-options">视图 ▾</button>
+          <div id="view-options" class="comfort-menu" popover>
+          <button id="plain-chat" type="button" aria-pressed="true">简洁聊天</button>
           <button id="panorama" class="workspace-chrome-button" type="button" title="全景陪伴" aria-label="全景陪伴" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 16 6-6 5 5 3-3 5 5"/><circle cx="16" cy="9" r="1"/></svg></button>
           <button id="immerse" class="workspace-chrome-button" type="button" title="沉浸聊天" aria-label="沉浸聊天" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg></button>
+          <button id="low-power" type="button" aria-pressed="false">本次降低动效</button>
+          </div>
+          <div id="session-options" class="comfort-menu" popover>
+            <button type="button" id="show-info">陪伴信息</button>
+            <button type="button" id="temporary-open">临时聊聊</button>
+            <button type="button" id="toggle-quiet">安静到明早 8 点</button>
+            <button type="button" id="mark-place">下次从这里读</button>
+            <button type="button" id="jump-place">回到书签</button>
+            <button type="button" id="unmark-place">移除书签</button>
+          </div>
           <button id="room-open" class="workspace-chrome-button" type="button" title="陪我一会儿" aria-label="陪我一会儿">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 1 1 16 0v9zM2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="10" r="1.4"/></svg>
             <span>陪我一会儿</span>
@@ -99,6 +113,7 @@
         <div id="notice" class="notice notice--hidden" role="status"></div>
         <div id="chat-attachment" class="chat-attachment mode-feature mode-feature--chat" aria-live="polite"></div>
         <form id="composer" class="composer">
+          <button type="button" id="place-chip" hidden></button>
           <button id="attach-file" class="mode-feature mode-feature--chat" type="button" aria-label="添加图片或文本附件" title="添加图片或文本附件">＋</button>
           <textarea id="message-input" rows="1" maxlength="3000" placeholder="想和麻衣聊些什么？" aria-label="聊天内容"></textarea>
           <button id="send-button" class="send-button" type="submit" aria-label="发送">发送</button>
@@ -169,7 +184,7 @@
       <div class="history-sidebar__header">
         <div>
           <h2 id="history-title">历史对话</h2>
-          <p id="history-description">你的每一段对话都保存在本机</p>
+          <p id="history-description">普通对话保存在本机，临时聊天不留记录</p>
         </div>
         <button id="close-history" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
       </div>
@@ -182,6 +197,7 @@
     </aside>
 
     <div id="conversation-context-menu" class="conversation-context-menu conversation-context-menu--hidden" role="menu" aria-label="对话操作">
+      <button id="session-pin" type="button" role="menuitem">置顶对话</button>
       <button id="conversation-context-rename" type="button" role="menuitem">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.7 4.2L7.5 19 18.7 7.8a2.1 2.1 0 0 0 0-3L17.2 3.3a2.1 2.1 0 0 0-3 0L4 13.5V16Z"></path><path d="m13 4.5 6.5 6.5"></path></svg>
         <span>重命名</span>
@@ -294,9 +310,7 @@
       </div>
       <div class="appearance-preview__conversation">
        <div class="appearance-preview__mai">
-        <i>
-         M
-        </i>
+        <img id="settings-mai-avatar" src="../../assets/mai-profile.png" alt="" width="22" height="22">
         <p>
          今天过得怎么样？
         </p>
@@ -423,7 +437,7 @@
        主动聊天
       </strong>
       <small>
-       结合现实时间、对话和记忆主动提问；会消耗少量 API
+       麻衣偶尔会接着你们聊过的话题问一句。
       </small>
      </span>
      <input checked="" id="proactive-enabled" type="checkbox"/>
@@ -434,7 +448,7 @@
        女友陪伴模式
       </strong>
       <small>
-       未回复时结合对话与记忆主动联系；会消耗少量 API 额度
+       未回复时麻衣会主动联系你。忙的时候可以暂停，回来再聊。
       </small>
      </span>
      <input id="girlfriend-enabled" type="checkbox"/>
@@ -445,7 +459,7 @@
        私人朋友圈自动更新
       </strong>
       <small>
-       每天约 1—2 条，仅保存在本机；生成内容会消耗少量 API
+       每天约 1–2 条，由这台电脑生成，保存在本机。
       </small>
      </span>
      <input checked="" id="moments-enabled" type="checkbox"/>
@@ -502,7 +516,7 @@
       </label>
      </div>
      <small>
-      你一回复，她就停止本轮追问；允许设置到数百条，但高频会产生大量 API 调用。
+      你回复后，本轮追问就会结束。联系越频繁，电脑运行模型的次数越多。
      </small>
     </section>
     <button class="button button--secondary" id="preview-greeting" type="button">
@@ -543,7 +557,7 @@
      <div id="work-archive-content"></div>
     </details>
     <p>
-     对话与记忆保存在本机。模型、天气等服务只在相应功能中按既有规则请求。
+     聊天和识图由本机运行的 Qwen 完成。开启天气后，Mai 会把填写的城市名发送给 Open-Meteo 查询天气。
     </p>
    </section>
    <section aria-labelledby="settings-nav-diagnostics" class="settings-panel" hidden="" id="settings-panel-diagnostics">
@@ -907,11 +921,20 @@
       <header>
         <button type="button" data-leave>←　返回</button>
         <div class="room-links">
+            <button type="button" id="scene-pause">暂停画面</button>
+            <button type="button" id="scene-hide">收起界面</button>
+            <button type="button" id="scene-more" popovertarget="room-tools">更多 ···</button>
+            <div id="room-tools" class="comfort-menu" popover>
+            <button type="button" id="place-favorite">收藏这里</button>
+            <button type="button" id="place-default">下次还来这里</button>
           <button type="button" id="day-toggle" aria-expanded="false" aria-controls="day-panel">今日小屋</button>
           <button type="button" id="studio-toggle" aria-controls="studio" aria-expanded="false">布置</button>
           <button type="button" data-home>海边小屋</button>
+            <button type="button" id="visit-cafe">湘南咖啡馆</button>
+            <button type="button" id="sound-preset">声音搭配 · 自定义</button>
           <button type="button" data-reel-open>回忆短片</button>
           <button type="button" data-mail-open>未来信箱</button>
+            </div>
         </div>
       </header>
       <section id="day-panel" hidden aria-label="今日小屋">
@@ -1098,5 +1121,12 @@
     <script src="chat/reel.js"></script>
     <script src="chat/diagnostics.js"></script>
     <script src="wardrobe/wardrobe-launcher.js"></script>
+  <dialog id="temporary-chat" aria-labelledby="temporary-heading">
+      <header><h2 id="temporary-heading">临时聊聊</h2><button type="button" id="temporary-end">结束并清空</button></header>
+      <p>仅限本次文字对话，不读取旧聊天或长期记忆。关闭后清空，不进入历史、备份或回忆。</p>
+      <section role="log"></section><small role="status"></small>
+      <form><textarea rows="2" maxlength="3000" aria-label="临时消息" placeholder="想说什么都可以" spellcheck="false"></textarea><button>发送</button></form>
+    </dialog>
+    <script src="chat/comfort.js"></script>
   </body>
 </html>

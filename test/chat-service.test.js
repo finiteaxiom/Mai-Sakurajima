@@ -216,3 +216,12 @@ test('Chat service rejects a stale completion before conversation or domain stat
 test('Chat service rejects missing application dependencies at composition time', () => {
   assert.throws(() => new ChatService(), /sanitizeMessages/);
 });
+
+test('temporary turn performs no session writes, extraction, delivery or relationship changes', async () => {
+  const { service, calls } = createHarness({directReply: () => assert.fail('ordinary shortcut')});
+  const result = await service.send({ temporary:true, messages:[{role:'user',content:'仅本轮可见'}] });
+  assert.deepEqual(result,{content:'好。'});
+  assert.equal(calls.length,2);
+  assert.equal(calls[1][1].temporary,true);
+  assert.equal(calls[1][1].structured,false);
+});

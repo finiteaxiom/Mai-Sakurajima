@@ -185,7 +185,8 @@ class ChatRequestService {
       throw new Error('请输入想和麻衣说的话。');
     }
 
-    const realityContext = await dependencies.realityContext(requestOptions);
+    const temporary = requestOptions.temporary === true;
+    const realityContext = temporary ? null : await dependencies.realityContext(requestOptions);
     assertRequestCurrent(requestOptions);
     if (typeof realityContext?.isCurrent === 'function' && !realityContext.isCurrent()) {
       throw Object.assign(new Error('本轮现实上下文已过期，请重试。'), {
@@ -197,6 +198,10 @@ class ChatRequestService {
       : String(realityContext?.text || '');
     let promptSections = [];
     const renderPrompt = (promptMessages) => {
+      if (temporary) {
+        const { MAI_CHARACTER_PROFILE } = require('./persona');
+        return { text: MAI_CHARACTER_PROFILE + '这是独立临时聊天。仅依据本次对话回答，直接给出正文，不输出 JSON，不承诺记住内容。' };
+      }
       if (typeof dependencies.renderSystemPrompt === 'function') {
         const rendered = dependencies.renderSystemPrompt(
           structured,
@@ -205,7 +210,7 @@ class ChatRequestService {
           responseInstruction,
           requestOptions.sessionId,
           workspaceContext,
-          modelConfiguration.maxPromptTokens
+          modelConfiguration.maxPromptTokens, requestOptions.background === true
         );
         promptSections = Array.isArray(rendered?.sections) ? rendered.sections : [];
         return rendered;
@@ -265,7 +270,7 @@ class ChatRequestService {
       dependencies.commitRenderedPromptContext(renderedPrompt.contextMutation);
     }
     // 这次保存针对请求前的上下文状态，与模型返回后保存会话回复是两个阶段。
-    dependencies.saveContextState();
+    if (!temporary) dependencies.saveContextState();
     const modelRequest = {
       ...modelConfiguration,
       ...(image ? { image } : {}),
@@ -285,7 +290,7 @@ class ChatRequestService {
       throwIfRequestAborted(requestOptions.signal);
     } catch (error) {
       const providerFailure = providerFailureDiagnostic(error);
-      if (typeof dependencies.recordLlmCacheDiagnostic === 'function') {
+      if (!temporary && typeof dependencies.recordLlmCacheDiagnostic === 'function') {
         dependencies.recordLlmCacheDiagnostic({
           usage: null,
           systemPrompt,
@@ -319,7 +324,7 @@ class ChatRequestService {
     const emitDiagnostic = (extra = {}) => {
       // TEMPORARY development observation. It receives only metadata and sizes;
       // it must not influence request, parsing, or errors.
-      if (typeof dependencies.recordLlmCacheDiagnostic !== 'function') return;
+      if (temporary || typeof dependencies.recordLlmCacheDiagnostic !== 'function') return;
       dependencies.recordLlmCacheDiagnostic({
         usage: response?.usage,
         systemPrompt,
@@ -405,6 +410,8 @@ class ChatRequestService {
 
     return {
       ...reply,
+      ...(renderedPrompt.contextMutation?.factIds?.length
+        ? { referenceIds: [...renderedPrompt.contextMutation.factIds] } : {}),
       model: response.model,
       usage: response.usage
     };

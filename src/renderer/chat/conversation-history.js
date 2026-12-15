@@ -67,8 +67,12 @@ function renderCompanionPlans() {
   }
 }
 
+function orderedConversations() {
+  return globalThis.maiComfort?.ordered(runtimeSessions) || runtimeSessions;
+}
+
 function renderRecentConversations() {
-  const sessions = runtimeSessions.filter((session) => session.messageCount > 0).slice(0, 6);
+  const sessions = orderedConversations().filter((session) => session.messageCount > 0).slice(0, 6);
   recentList.replaceChildren();
   recentEmpty.hidden = sessions.length > 0;
   for (const session of sessions) {
@@ -81,7 +85,7 @@ function renderRecentConversations() {
     body.className = 'sidebar-collection-item__body';
     const title = document.createElement('span');
     title.className = 'sidebar-collection-item__title';
-    title.textContent = session.title || '新对话';
+    title.textContent = (globalThis.maiComfort?.pinned(session.id) ? '置顶 · ' : '') + (session.title || '新对话');
     const meta = document.createElement('span');
     meta.className = 'sidebar-collection-item__meta';
     meta.textContent = `${historyDate(session.updatedAt)} · ${session.messageCount} 条`;
@@ -179,7 +183,7 @@ function setCompanionInspectorOpen(open) {
 
 function renderHistory() {
   historyList.replaceChildren();
-  const visibleSessions = runtimeSessions;
+  const visibleSessions = orderedConversations();
   historyEmpty.classList.toggle('history-empty--hidden', visibleSessions.length > 0);
   clearHistoryButton.disabled = visibleSessions.length === 0;
   for (const session of visibleSessions) {
@@ -192,7 +196,7 @@ function renderHistory() {
     main.className = 'history-item__main';
     const title = document.createElement('p');
     title.className = 'history-item__title';
-    title.textContent = session.title || '新对话';
+    title.textContent = (globalThis.maiComfort?.pinned(session.id) ? '置顶 · ' : '') + (session.title || '新对话');
     const preview = document.createElement('p');
     preview.className = 'history-item__preview';
     preview.textContent = session.preview || '还没有消息';
@@ -248,9 +252,12 @@ function projectChatState(state) {
   const changed = displayedSession && next !== displayedSession;
   closeConversationContextMenu();
   if (changed) {
-    if (messageInput.value) sessionDrafts.set(displayedSession, messageInput.value);
+    if (messageInput.value) sessionDrafts.set(displayedSession, { value: messageInput.value, start: messageInput.selectionStart, end: messageInput.selectionEnd });
     else sessionDrafts.delete(displayedSession);
-    messageInput.value = sessionDrafts.get(next) || '';
+    const draft = sessionDrafts.get(next);
+    messageInput.value = draft?.value || '';
+    messageInput.setSelectionRange?.(draft?.start || 0, draft?.end || 0);
+    globalThis.maiComfort?.clearPlace();
     sessionDrafts.delete(next);
     resizeInput();
     ++attachmentSelection;
@@ -260,7 +267,7 @@ function projectChatState(state) {
   }
   displayedSession = next;
   runtimeSessions = Array.isArray(state?.sessions) ? state.sessions : [];
-  loadHistory(Array.isArray(state?.messages) ? state.messages : [], { ...sessionScroll.get(next), targetId: state?.targetMessageId });
+  loadHistory(Array.isArray(state?.messages) ? state.messages : [], { ...sessionScroll.get(next), targetId: state?.targetMessageId || (changed || !sessionScroll.has(next) ? globalThis.maiComfort?.bookmark(next) : undefined) });
   if (changed) globalThis.window?.maiPresentation?.animateView(messagesElement);
   renderHistory();
   renderCompanionWorkspace();
@@ -285,7 +292,11 @@ async function clearAllHistory() {
   if (!window.confirm('确定清空全部聊天历史吗？长期记忆会保留，此操作无法撤销。')) return;
   clearHistoryButton.disabled = true;
   try {
+    const previous = runtimeSessions.slice();
     applyChatState(await api.clearChatHistory());
+    for (const session of previous) globalThis.maiComfort?.forget(session.id);
+    sessionScroll.clear();
+    sessionDrafts.clear();
     closeHistory();
     showNotice('聊天历史已清空，长期记忆仍然保留。');
   } catch (error) { showNotice(errorText(error)); }

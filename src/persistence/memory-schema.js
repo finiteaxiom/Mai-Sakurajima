@@ -94,6 +94,9 @@ function normalizeMemoryState(stored) {
       category: MEMORY_CATEGORIES.has(fact?.category) ? fact.category : 'other',
       importance: Math.max(1, Math.min(5, Math.round(Number(fact?.importance) || 3))),
       pinned: fact?.pinned === true,
+        ...(fact?.excludeReply === true && { excludeReply: true }),
+        ...(fact?.excludeReel === true && { excludeReel: true }),
+        ...(Number.isSafeInteger(fact?.quietUntil) && fact.quietUntil > 0 && { quietUntil: fact.quietUntil }),
       source: fact?.source === 'manual' ? 'manual' : 'conversation',
       confidence: Math.max(0, Math.min(1, Number(fact?.confidence) || (fact?.source === 'manual' ? 1 : 0.75))),
       evidence: String(fact?.evidence || '').replace(/\s+/g, ' ').trim().slice(0, 240),
@@ -148,7 +151,7 @@ function normalizeMemoryState(stored) {
     .slice(0, MAX_LONG_TERM_MEMORIES));
   const memoryCorrections = (Array.isArray(stored?.memoryCorrections) ? stored.memoryCorrections : [])
     .map(normalizeMemoryCorrection)
-    .filter((item) => item.targetKey || item.targetTextKey)
+    .filter((item) => item.targetKey || item.targetTextKey || item.targetDigest)
     .slice(-MAX_MEMORY_CORRECTIONS);
   const activeFacts = facts.filter((fact) => !memoryCandidateIsBlocked(fact, memoryCorrections));
 

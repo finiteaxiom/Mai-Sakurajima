@@ -321,9 +321,15 @@ function selectTopicContext(topics, options = {}) {
     .map(({ item }) => item);
 }
 
+function correctionDigest(value) {
+  return require('node:crypto').createHash('sha256').update(textKey(value)).digest('hex');
+}
+
 function normalizeMemoryCorrection(value) {
   return {
     id: String(value?.id || makeId('memory-correction')).slice(0, 120),
+    ...(value?.deletedText ? { targetDigest: correctionDigest(value.deletedText) }
+      : /^[a-f0-9]{64}$/.test(value?.targetDigest) ? { targetDigest: value.targetDigest } : {}),
     targetKey: canonicalizeMemoryKey(value?.targetKey),
     targetTextKey: textKey(value?.targetTextKey || value?.targetText),
     evidence: cleanText(value?.evidence, 300),
@@ -335,8 +341,13 @@ function normalizeMemoryCorrection(value) {
 function memoryCandidateIsBlocked(candidate, corrections) {
   const key = canonicalizeMemoryKey(candidate?.key);
   const candidateTextKey = textKey(candidate?.text);
+  let digest;
   return (Array.isArray(corrections) ? corrections : []).some((raw) => {
     const item = normalizeMemoryCorrection(raw);
+    if (item.targetDigest && candidateTextKey) {
+      digest ||= correctionDigest(candidateTextKey);
+      if (item.targetDigest === digest) return true;
+    }
     return (key && item.targetKey && key === item.targetKey)
       || (candidateTextKey && item.targetTextKey && candidateTextKey === item.targetTextKey);
   });

@@ -60,7 +60,7 @@ function createPromptAdapter({
     responseInstruction = '',
     sessionId = '',
     workspaceContext = '',
-    promptBudget = 0
+    promptBudget = 0, background = false
   ) {
     return chatPromptContext.renderSystemPrompt(
       structured,
@@ -69,7 +69,7 @@ function createPromptAdapter({
       responseInstruction,
       sessionId,
       workspaceContext,
-      promptBudget
+      promptBudget, background
     );
   }
 

@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { writeJsonAtomic } = require('../persistence/json-persistence');
+const { forReel, exclusion } = require('../memory/visibility');
 const { dateKey } = require('./living-space');
 
 function valid(day) {
@@ -14,6 +15,7 @@ function dayFacts(memory, day) {
   const focus = (memory.assistant?.focusSessions || []).filter(
     (x) => x.status === 'completed' && match(x.startedAt)
   );
+  memory = forReel(memory);
   const plans = (memory.projects || []).filter((x) => x.status === 'completed' && match(x.updatedAt));
   const stars = (memory.episodes || []).filter((x) => x.pinned && match(x.sourceCreatedAt || x.createdAt));
   const chat = (memory.sessions || []).some((s) =>
@@ -31,6 +33,7 @@ function dayFacts(memory, day) {
 function keepsakeDetail(memory, kind, day) {
   if (!valid(day)) throw Error('日期无效');
   const match = (v) => v && dateKey(v) === day;
+  memory = forReel(memory);
   if (kind === 'photo') {
     const e = memory.episodes?.find((e) => e.pinned && match(e.sourceCreatedAt || e.createdAt));
     return (
@@ -57,8 +60,9 @@ function keepsakeDetail(memory, kind, day) {
     return f && { title: f.label || '专注', text: (f.actualMinutes || 0) + ' 分钟' };
   }
   if (['book', 'letter', 'blossom', 'birthday', 'holiday'].includes(kind)) {
+    const hidden = exclusion(memory.facts, f => f.excludeReel);
     for (const s of memory.sessions || []) {
-      const m = s.messages.find((m) => m.role === 'user' && !m.contextSource && match(m.createdAt));
+      const m = s.messages.find((m) => m.role === 'user' && !m.contextSource && match(m.createdAt) && !hidden(m));
       if (m)
         return {
           title: '当时说过的话',

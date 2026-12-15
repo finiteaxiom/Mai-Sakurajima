@@ -43,10 +43,24 @@ function isTemporaryState(value) {
     || /^(?:我)?(?:有点困|困了|累了|去洗澡|去吃饭|刚吃完饭|今天心情不好)[。！？!?]*$/.test(text);
 }
 
+// 回忆提问可能包含半句真实偏好。按原话分句校验，避免把问题当成陈述。
+function isRecallQuestion(value) {
+  const text = cleanEvidence(value);
+  return /[？?]$/.test(text)
+    || /(?:我(?:最|更)?喜欢(?:吃|喝|听|看)?|我叫|我住在?|我的名字是)(?:什么|哪[里个种儿]|谁|啥)/.test(text)
+    || /^(?:你)?(?:还)?记得.{1,100}(?:吗|么|嘛)$/.test(text);
+}
+
+function hasStatementEvidence(evidence, source) {
+  if (!/[？?]/.test(source)) return evidenceAppearsInSource(evidence, source);
+  return String(source).split(/(?<=[。！？!?；;])|\n+/)
+    .some(part => !isRecallQuestion(part) && evidenceAppearsInSource(evidence, part));
+}
+
 function shouldStoreAsLongTermFact(value = {}) {
   const text = cleanEvidence(value.text || value.evidence);
   const evidence = cleanEvidence(value.evidence || text);
-  if (!text || isTemporaryState(evidence)) return false;
+  if (!text || isRecallQuestion(evidence) || isTemporaryState(evidence)) return false;
   if (/记(?:住|得)|别忘/.test(evidence)) return true;
   if (['identity', 'preference', 'relationship', 'goal', 'routine', 'experience', 'boundary'].includes(value.category)) {
     return true;
@@ -57,7 +71,7 @@ function shouldStoreAsLongTermFact(value = {}) {
 function extractStatementCandidates(statement) {
   const results = [];
   const text = cleanEvidence(statement);
-  if (text.length < 3 || isTemporaryState(text)) return results;
+  if (text.length < 3 || isRecallQuestion(text) || isTemporaryState(text)) return results;
   let match = null;
   const explicitCorrection = /(?:不是这个|我之前说错了|我前面说错了|刚才说错了|你记错了|纠正一下)/.test(text);
   let hasSpecificGoal = false;
@@ -229,6 +243,7 @@ function extractExplicitMemoryCandidates(value) {
 
 module.exports = {
   cleanEvidence,
+  hasStatementEvidence,
   evidenceAppearsInSource,
   extractExplicitMemoryCandidates,
   isTemporaryState,

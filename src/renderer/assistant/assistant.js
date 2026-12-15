@@ -337,8 +337,20 @@ q('#refresh-knowledge').addEventListener('click', async () => { try { const resu
 q('#knowledge-search-form').addEventListener('submit', async (event) => {
   event.preventDefault(); const query = q('#knowledge-search').value.trim(); if (!query) return;
   try {
-    const results = await api.searchKnowledge({ query, limit: 50 }); const list = q('#knowledge-results'); list.innerHTML = '';
-    if (!results.length) list.appendChild(empty('没有找到相关资料。'));
+    const results = await api.searchKnowledge({ query, limit: 50 }); const list = q('#knowledge-results');
+    if (q('#knowledge-search').value.trim() !== query) return;
+    list.replaceChildren();
+    if (!results.length) {
+      const blank = empty('没有找到相关资料。');
+      blank.append(button('清除搜索', () => {
+        const field = q('#knowledge-search');
+        field.value = '';
+        list.replaceChildren();
+        field.focus();
+        notice('');
+      }));
+      list.append(blank);
+    }
     results.forEach((item) => list.appendChild(card(`${item.title}${item.page ? ` · 第 ${item.page} 页` : ''}`, item.excerpt, `${item.citation} · ${privacyLabel(item.privacy)}`)));
     notice(`本机找到 ${results.length} 条结果。`);
   } catch (error) { notice(errorText(error), true); }

@@ -301,6 +301,7 @@
   }
   function layout() {
     const on = (enabled || panoramic) && workspace.clientWidth > 0;
+    $('#plain-chat').setAttribute('aria-pressed', String(!enabled && !panoramic));
     $('#panorama').setAttribute('aria-pressed', String(panoramic));
     workspace.classList.toggle('panorama', panoramic);
     button.setAttribute('aria-pressed', String(enabled && !panoramic));
@@ -357,6 +358,12 @@
     ?.get?.()
     .then(attire)
     .catch(() => {});
+  $('#plain-chat').onclick = () => {
+    panoramic = enabled = false;
+    localStorage.setItem('mai.nook', 'false');
+    layout();
+    $('#message-input').focus();
+  };
   $('#panorama').onclick = () => {
     panoramic = !panoramic;
     layout();

@@ -86,3 +86,13 @@ test('one user message can extract multiple independent facts', () => {
   assert.ok(memories.some((item) => item.key === 'identity.birthday'));
   assert.ok(memories.some((item) => item.category === 'preference'));
 });
+
+test('questions are not preference evidence, even when a model quotes just part of the question', () => {
+  const { hasStatementEvidence } = require('../src/memory/memory-extractor');
+  const question = '我喜欢什么茶？刚才在什么场景？';
+  assert.deepEqual(extractExplicitMemoryCandidates(question), []);
+  assert.deepEqual(extractExplicitMemoryCandidates('我喜欢什么茶'), []);
+  assert.equal(hasStatementEvidence('我喜欢',question),false);
+  assert.equal(hasStatementEvidence('我喜欢薄荷茶','我喜欢薄荷茶。你呢？'),true);
+  assert.equal(extractExplicitMemoryCandidates('我喜欢薄荷茶。你呢？')[0].text,'用户喜欢薄荷茶');
+});

@@ -80,6 +80,7 @@ async function sendMessage(options = {}) {
     send: () => api.sendChat({
       sessionId: requestSessionId,
       messages: turnConversation,
+      place: window.maiComfort?.takePlace(),
       attachmentId: attachment?.id || '',
       reuseImage: attachment?.reuse === true,
       imageRegion: attachment?.region
@@ -97,6 +98,8 @@ async function sendMessage(options = {}) {
         pendingAttachment = { ...attachment, id: result.nextImageId, reuse: false };
         renderChatAttachment();
       }
+      if (result.userMessageId) optimisticUserElement.dataset.messageId = result.userMessageId;
+      if (result.assistantMessageId) pending.dataset.messageId = result.assistantMessageId;
       pending.classList.remove('message--pending', 'message--streaming');
       pending.removeAttribute('role');
       pending.removeAttribute('aria-label');
@@ -107,6 +110,28 @@ async function sendMessage(options = {}) {
       time.textContent = timestamp.label;
       if (timestamp.iso) time.dateTime = timestamp.iso;
       pending.appendChild(time);
+      if (result.referenceIds?.length) {
+        const references = document.createElement('details');
+        references.className = 'turn-references';
+        const summary = document.createElement('summary');
+        summary.textContent = '本轮提供了 ' + result.referenceIds.length + ' 条记忆';
+        references.append(summary);
+        references.addEventListener('toggle', async () => {
+          if (!references.open) return;
+          const lines = document.createElement('p');
+          lines.textContent = '仅展示仍可查看的记录，内容以当前修订为准。';
+          references.replaceChildren(summary, lines);
+          try {
+            const available = await api.getMemories();
+            for (const fact of available.filter(f => !f.excludeReply && result.referenceIds.includes(f.id))) {
+              const item = document.createElement('p');
+              item.textContent = fact.text;
+              lines.append(item);
+            }
+          } catch { lines.textContent = '暂时无法读取记忆。'; }
+        });
+        bubble.after(references);
+      }
       groupTimestamp(pending, time, pending.previousElementSibling?.querySelector('time')?.dateTime);
       turnConversation.push({ role: 'assistant', content: result.content });
       conversation = turnConversation.slice(-MAX_RENDER_CONTEXT_MESSAGES);
@@ -122,6 +147,17 @@ async function sendMessage(options = {}) {
     },
     onError: (error, currentTurn) => {
       if (!currentTurn.isCurrent()) return;
+      if (visibleText) {
+        optimisticUserElement.classList.add('interrupted');
+        pending.classList.remove('message--pending', 'message--streaming');
+        pending.classList.add('interrupted');
+        pending.removeAttribute('aria-label');
+        bubble.textContent = visibleText;
+        const hint = document.createElement('small');
+        hint.textContent = '回复中断 · 仅本页可见';
+        pending.append(hint);
+        messagesElement.append(optimisticUserElement, pending);
+      }
       const emptyReply = errorText(error).includes('内置模型返回了空回复');
       const visionUnavailable = errorText(error).includes('缺少本地识图组件');
       const reason = visionUnavailable ? '缺少本地识图组件，请安装含视觉模型的完整版。' : emptyReply ? '麻衣这次没有生成回复。' : '本次回复未完成。';

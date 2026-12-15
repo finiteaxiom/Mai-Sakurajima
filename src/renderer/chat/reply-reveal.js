@@ -13,7 +13,7 @@
       previous = text;
       const selection = getSelection();
       const reading = selection && !selection.isCollapsed;
-      if (!incremental || reduced.matches || document.hidden || reading || !bubble.checkVisibility({ visibilityProperty: true }) || document.body.dataset.maiMotion !== 'full') {
+      if (!incremental || document.body.classList.contains('eco-session') || reduced.matches || document.hidden || reading || !bubble.checkVisibility({ visibilityProperty: true }) || document.body.dataset.maiMotion !== 'full') {
         if (incremental) bubble.append(suffix);
         else bubble.textContent = text;
         return;
@@ -21,7 +21,7 @@
       // Burst output catches up immediately; only its trailing phrase moves.
       const chars = [...segmenter.segment(suffix)].map(item => item.segment);
       const tail = [];
-      if (image && chars.length > 12) {
+      if ((image || chars.length > 24) && chars.length > 12) {
         // 视觉引擎也可能成段输出，以有限数量的连续字组完成同一轮渐显。
         const groupSize = Math.ceil(chars.length / 12);
         for (let i = 0; i < chars.length; i += groupSize) tail.push(chars.slice(i, i + groupSize).join(''));

@@ -268,7 +268,11 @@ function loadHistory(history, position) {
   }
   if (rows.length <= 96) {
     rows.forEach((_, index) => draw(index));
-    globalThis.window?.maiPresentation?.endHistory(position);
+    const target = position?.targetId && [...messagesElement.querySelectorAll('[data-message-id]')].find(node => node.dataset.messageId === position.targetId);
+    globalThis.window?.maiPresentation?.endHistory(target ? {
+      preserve: true, follow: false,
+      top: messagesElement.scrollTop + target.getBoundingClientRect().top - messagesElement.getBoundingClientRect().top - messagesElement.clientHeight / 3
+    } : position);
   } else {
     releaseHistoryWindow = mountHistoryWindow(rows, draw, position);
   }

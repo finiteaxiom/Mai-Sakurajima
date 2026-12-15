@@ -44,13 +44,14 @@ class ChatService {
 
     const reply = await runChatRuntime({
       messages,
-      directReply: options.workspaceContext?.payload?.kind === 'image' ? null : dependencies.directReply,
+      directReply: options.temporary || options.workspaceContext?.payload?.kind === 'image' ? null : dependencies.directReply,
       requestReply: dependencies.requestReply,
       requestOptions: {
         maxTokens: Number.isFinite(options.maxTokens)
           ? options.maxTokens
           : 700,
-        structured: true,
+        structured: !options.temporary,
+        ...(options.temporary ? { temporary: true } : {}),
         sessionId: options.sessionId,
         requestId: options.requestId,
         signal: options.signal,
@@ -64,6 +65,7 @@ class ChatService {
 
     assertRequestCurrent();
     // 模型可能在请求失效后才返回；上面的检查通过后才保存本轮写入前的内存快照。
+    if (options.temporary) return { content: reply.content };
     const turnSnapshot = dependencies.captureTurnState();
     let session;
     let storedMessages = [];
@@ -143,6 +145,8 @@ class ChatService {
 
     return {
       ...deliveredReply,
+      userMessageId: storedMessages.at(-2)?.id,
+      assistantMessageId: storedMessages.at(-1)?.id,
       sessionId: session.id,
       requestId: options.requestId || '',
       sessions: dependencies.publicSessions(),
