@@ -77,7 +77,13 @@
     menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidePopover(); });
   }
   $('show-info').onclick = () => $('companion-inspector-toggle').click();
-  for (const id of ['panorama','immerse']) $(id).append($(id).title);
+  for (const id of ['plain-chat','immerse','panorama']) {
+    const option = $(id);
+    const preview = document.createElement('span');
+    preview.className = 'layout-preview';
+    preview.setAttribute('aria-hidden', 'true');
+    option.replaceChildren(preview, option.title || option.textContent);
+  }
   $('low-power').onclick = e => {
     const on = document.body.classList.toggle('eco-session');
     e.currentTarget.setAttribute('aria-pressed', String(on));
@@ -208,22 +214,41 @@
     levels.forEach((level,i) => { level.value = mix[i+1]; level.dispatchEvent(new Event('input')); });
   };
   $('visit-cafe').onclick = () => $('go-cafe').click();
+  const placeButtons = [...choices.querySelectorAll('button[data-key]')];
   function sortPlaces() {
-    for (const button of choices.children) {
-      const favorite = favorites.has(button.dataset.key);
+    const groups = new Map(['我的收藏','四季风景','日常生活','互动空间'].map(name => [name, []]));
+    for (const button of placeButtons) {
+      const key = button.dataset.key;
+      if (!key) continue;
+      const favorite = favorites.has(key);
       button.classList.toggle('favorite-place', favorite);
-      button.style.order = favorite ? '-1' : '0';
+      const group = favorite ? '我的收藏' : ['house','cafe'].includes(key) ? '互动空间'
+        : window.maiSeasons.scenic(key) ? '四季风景' : '日常生活';
+      groups.get(group).push(button);
+    }
+    choices.replaceChildren(placeButtons[0]);
+    for (const [name, buttons] of groups) {
+      if (!buttons.length) continue;
+      const section = document.createElement('section');
+      section.setAttribute('aria-label', name);
+      const title = document.createElement('strong');
+      title.textContent = name;
+      section.append(title, ...buttons);
+      choices.append(section);
     }
   }
   sortPlaces();
-  const here = () => window.maiLiving.currentPlace();
+  const here = () => {
+    const key = window.maiLiving.currentPlace();
+    return key === 'house' && window.maiLifeRoom.settings().cafe ? 'cafe' : key;
+  };
   tools.addEventListener('beforetoggle', () => {
     $('place-favorite').textContent = favorites.has(here()) ? '取消收藏' : '收藏这里';
     $('place-default').textContent = localStorage.getItem('mai.preferred-place') === here() ? '恢复跟随时间' : '下次还来这里';
     const cafe = window.maiLifeRoom.settings().cafe;
-    $('visit-cafe').hidden = here() === 'house' && cafe;
+    $('visit-cafe').hidden = here() === 'cafe';
     room.querySelector('[data-home]').hidden = here() === 'house' && !cafe;
-    $('studio-toggle').hidden = here() !== 'house';
+    $('studio-toggle').hidden = !['house','cafe'].includes(here());
   });
   $('place-favorite').onclick = () => {
     toggle(favorites, here());

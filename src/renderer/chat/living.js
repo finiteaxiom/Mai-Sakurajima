@@ -135,8 +135,11 @@
       ]
         .filter(Boolean)
         .join('　·　');
-      for (const button of choices.children)
-        button.setAttribute('aria-pressed', button.dataset.key === manual);
+      const place = key === 'house' && window.maiLifeRoom.settings().cafe ? 'cafe' : key;
+      for (const button of choices.querySelectorAll('[data-key]')) {
+        button.toggleAttribute('data-current', button.dataset.key === place);
+        button.setAttribute('aria-pressed', button.dataset.key === (manual ? place : ''));
+      }
     }
     if (next !== host || current !== key) {
       clearClip();
@@ -246,14 +249,29 @@
     sync();
     $('[data-switch]').setAttribute('aria-expanded', show);
     wake();
+    if (show) choices.querySelector('[aria-pressed=true]')?.focus();
+    else if (choices.contains(document.activeElement)) $('[data-switch]').focus();
   }
-  for (const key of ['', ...Object.keys(scenes)]) {
+  room.addEventListener('cancel', event => {
+    if (event.defaultPrevented || choices.hidden) return;
+    event.preventDefault();
+    expand(false);
+    $('[data-switch]').focus();
+  });
+  for (const key of ['', ...Object.keys(scenes), 'cafe']) {
     const button = document.createElement('button');
     button.dataset.key = key;
-    button.textContent = key ? scenes[key][0].replace('湘南海边的', '') : '跟随时间';
-    if (key) seasons.backdrop(button, key);
+    button.textContent = key === 'cafe' ? '湘南咖啡馆' : key ? scenes[key][0].replace('湘南海边的', '') : '跟随时间';
+    if (key === 'cafe') button.style.backgroundImage = 'url("studio/cafe.png")';
+    else if (key) seasons.backdrop(button, key);
     button.onclick = () => {
-      manual = key;
+      if (key === 'cafe' || key === 'house') {
+        if (window.maiLifeRoom.settings().cafe !== (key === 'cafe')) {
+          $('#go-' + key).click();
+          return;
+        }
+        manual = 'house';
+      } else manual = key;
       expand(false);
       if (!document.body.classList.contains('quiet-motion')) {
         $('.room-view').animate([{opacity:0.72},{opacity:1}], {duration:230, easing:'ease-out'});
@@ -264,9 +282,12 @@
   }
   function open(key = '') {
     const preferred = localStorage.getItem('mai.preferred-place');
-    manual = key || (Object.hasOwn(scenes, preferred) ? preferred : '');
+    const selected = key || preferred;
+    manual = selected === 'cafe' ? 'house' : Object.hasOwn(scenes, selected) ? selected : '';
     if (room.open) { expand(false); return; }
     room.showModal();
+    if (!key && manual === 'house' && window.maiLifeRoom.settings().cafe !== (selected === 'cafe'))
+      $('#go-' + selected).click();
     expand(false);
     tick();
     sync();

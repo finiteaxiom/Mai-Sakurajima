@@ -22,7 +22,7 @@
 #quiet-room #room-tools {background:#201c2af5;color:#fffaf4;border-color:#ffffff32}
 #quiet-room #room-tools button:is(:hover,:focus-visible):not([hidden]) {background:#ffffff20}
 #quiet-room #room-tools button:focus-visible {outline-color:#fff}
-#view-options #plain-chat::before {content:'';width:15px;height:12px;border:1.5px solid currentColor;border-radius:3px}
+
 #view-options #plain-chat {order:-2}
 #view-options #immerse {order:-1}
 #view-options #low-power {border-top:1px solid var(--mai-border)}
@@ -67,3 +67,44 @@ body.eco-session * {animation:none!important;transition:none!important}
 .ui-chat .memory-item details button {margin:3px 6px 3px 0}
 .ui-chat .memory-item__content > p:first-child {color:var(--mai-text-primary);font-size:calc(15px * var(--mai-ui-scale))}
 .ui-chat .memory-item details p {margin:.4em 0}
+
+/* Miniatures mirror the conversation column, scenery and composer. */
+#view-options .layout-preview {
+  position:relative; flex:0 0 48px; height:32px; border:1px solid var(--mai-border);
+  border-radius:5px; background:var(--mai-surface); overflow:hidden;
+}
+.layout-preview::before,.layout-preview::after {content:"";position:absolute}
+.layout-preview::before {
+  inset:5px 5px 9px; opacity:.75;
+  background:linear-gradient(currentColor 0 0) left top / 62% 2px,
+    linear-gradient(#9875bb 0 0) right center / 48% 3px,
+    linear-gradient(currentColor 0 0) left bottom / 76% 2px;
+  background-repeat:no-repeat;
+}
+.layout-preview::after {inset:auto 4px 3px;height:3px;border:1px solid currentColor;opacity:.45;border-radius:3px}
+#immerse .layout-preview {background:url("../media/living/house/day.png") right center / 50% 100% no-repeat}
+#immerse .layout-preview::before,#immerse .layout-preview::after {right:53%}
+#panorama .layout-preview {color:white;background:linear-gradient(#17102355,#17102366),url("../media/living/house/day.png") center / cover}
+#quiet-room #room-choices:not([hidden]) {
+  display:block; width:min(90vw,820px); max-height:clamp(180px, 100vh - 225px, 620px);
+  padding:16px 20px; border:1px solid #ffffff26; border-radius:18px;
+  color:#fffaf6; background:#201c2af5; text-align:left; overscroll-behavior:contain;
+}
+#quiet-room #room-choices section {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#quiet-room #room-choices strong {grid-column:1/-1;font-size:14px;line-height:1.4;margin-top:14px;color:#e3daee}
+#quiet-room #room-choices button {
+  display:flex;align-items:end;justify-content:flex-start;gap:4px;
+  padding:8px 10px;height:clamp(60px,10vh,100px);color:white;
+  background-size:cover;box-shadow:inset 0 -44px 30px -15px #100920ec;
+}
+#quiet-room #room-choices button:is(:hover,:focus-visible) {outline:2px solid #e1c8ff;outline-offset:2px}
+#quiet-room #room-choices button[data-key=""] {width:auto;height:32px;align-items:center;box-shadow:none;background:#ffffff19}
+#quiet-room #room-choices button[data-current]:not([aria-pressed=true])::after {content:"当前";margin-left:auto;font-size:11px}
+#quiet-room #room-choices [aria-pressed=true]::after {content:"✓";margin-left:auto}
+@media(max-width:740px){#quiet-room #room-choices section{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.memory-deadline, #memory-undo:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px;
+}
+#memory-undo:not([hidden]) {padding:8px 12px;background:var(--mai-surface-hover);border-radius:10px}
+.memory-deadline input {width:auto;max-width:100%;padding:6px 8px;background:var(--mai-surface);color:inherit;border:1px solid var(--mai-border);border-radius:7px}
