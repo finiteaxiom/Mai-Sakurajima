@@ -6,6 +6,24 @@
 .runtime-welcome .scene-tea {
   container-type: inline-size;
 }
+/* Give each full-size poster a stable CSS image across visits. The house
+   still selects its own lighting and decor in seaside.js. */
+.room-view[data-landscape="station"] > .season-art { background-image: url("../media/living/seasons/station.png"); }
+.room-view[data-landscape="campus"] > .season-art { background-image: url("../media/living/seasons/campus.png"); }
+.room-view[data-landscape="beach"] > .season-art { background-image: url("../media/living/seasons/beach.png"); }
+.room-view[data-landscape="lanterns"] > .season-art { background-image: url("../media/living/seasons/lanterns.png"); }
+.room-view[data-landscape="ginkgo"] > .season-art { background-image: url("../media/living/seasons/ginkgo.png"); }
+.room-view[data-landscape="library"] > .season-art { background-image: url("../media/living/seasons/library.png"); }
+.room-view[data-landscape="snow"] > .season-art { background-image: url("../media/living/seasons/snow.png"); }
+.room-view[data-landscape="lights"] > .season-art { background-image: url("../media/living/seasons/lights.png"); }
+.room-view[data-landscape="train"] { background-image: url("../media/living/seasons/train.png"); }
+.room-view[data-landscape="aquarium"] { background-image: url("../media/living/seasons/aquarium.png"); }
+.room-view[data-landscape="tea"] { background-image: url("../media/living/seasons/tea.png"); }
+.room-view[data-landscape="desk"] { background-image: url("../media/living/seasons/desk.png"); }
+.room-view[data-landscape="coast"] { background-image: url("../media/living/seasons/coast.png"); }
+.room-view[data-landscape="rain"] { background-image: url("../media/living/seasons/rain.png"); }
+.room-view[data-landscape="festival"] { background-image: url("../media/living/seasons/festival.png"); }
+.room-view[data-landscape="night"] { background-image: url("../media/living/seasons/night.png"); }
 .season-art {
   position: absolute;
   top: 50%;

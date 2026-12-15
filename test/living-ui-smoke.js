@@ -149,7 +149,8 @@ if (!process.versions.electron) {
             actorInside: bounds.left >= frame.left && bounds.right <= frame.right &&
               bounds.top >= frame.top && bounds.bottom <= frame.bottom + 1,
             native: [image.naturalWidth, image.naturalHeight],
-            url: image.src, actorHidden: actor.hidden && !actor.getClientRects().length,
+            url: image.src, inlinePoster: art.style.backgroundImage,
+            actorHidden: actor.hidden && !actor.getClientRects().length,
             clip: video && {
               src: video.currentSrc, playing: video.currentTime > 0 && !video.paused && !video.error,
               visible: video.checkVisibility({ opacityProperty: true }) &&
@@ -175,6 +176,7 @@ if (!process.versions.electron) {
           return;
         }
         assert.ok(state.actorHidden, info);
+        assert.equal(state.inlinePoster, '', info);
         assert.ok(state.clip?.playing && state.clip.visible && state.clip.loop && state.clip.muted, info);
         assert.equal(state.clip.count, 1, info);
         assert.ok(Math.abs(state.clip.duration - 8) < 0.05, info);
@@ -279,6 +281,26 @@ if (!process.versions.electron) {
       assert.ok(await run("!document.querySelector('.room-view video') && getComputedStyle(document.querySelector('.room-view .season-art')).backgroundImage.includes('lights.png')"));
       await run("maiLiving.sync()");
       await checkFrame('lights');
+      if (process.env.MAI_SCENE_STRESS === '1') {
+        const keys = ['station', 'library', 'tea', 'lights', 'night'];
+        const pid = window.webContents.getOSProcessId();
+        const samples = [];
+        for (let i = 0; i < 200; i++) {
+          await run('maiLiving.open("' + keys[i % keys.length] + '")');
+          await wait(120);
+          assert.equal(await run("document.querySelectorAll('#quiet-room .living-clip').length"), 1);
+          await run("document.querySelector('#quiet-room').close()");
+          await wait(80);
+          assert.equal(await run("document.querySelectorAll('#quiet-room .living-clip').length"), 0);
+          if ((i + 1) % 20 === 0)
+            samples.push(Math.round(app.getAppMetrics().find(x => x.pid === pid).memory.workingSetSize / 1024));
+        }
+        console.log('Scene renderer working set in MiB every 20 visits', samples);
+        // Allow for image decoding and compositor warmup before comparing windows.
+        assert.ok(Math.min(...samples.slice(-3)) - Math.max(...samples.slice(2, 5)) < 64, samples.join(', '));
+        await run('maiLiving.open("lights")');
+        await checkFrame('lights');
+      }
       window.webContents.send('living:policy', { limited: true });
       await wait(200);
       assert.equal(await run("document.querySelector('.season-art i').getAnimations().length"), 0);

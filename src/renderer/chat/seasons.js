@@ -52,14 +52,15 @@
     if (host === view) fitRoom(key);
     host.querySelector('.season-art')?.remove();
     if (!scenic(key)) {
-      if (host === view || key === 'house') backdrop(host, key);
+      if (key === 'house') backdrop(host, key);
+      else if (host === view) host.style.removeProperty('background-image');
       else host.style.backgroundImage = 'url("media/living/' + key + '.jpg")';
       return;
     }
     host.style.backgroundImage = 'none';
     const layer = host.ownerDocument.createElement('div');
     layer.className = 'season-art';
-    backdrop(layer, key);
+    if (host !== view) backdrop(layer, key);
     host.prepend(layer);
     const effect = ['station', 'campus', 'ginkgo', 'lights', 'snow'].includes(key) ? 'drift' : 'shine';
     for (let i = 0; i < (effect === 'drift' ? 25 : 16); i++) {
