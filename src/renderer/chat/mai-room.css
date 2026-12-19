@@ -1,0 +1,158 @@
+#mai-room[hidden] {display:none}
+.visiting-mai {
+  --glass:linear-gradient(130deg,#fffaf5a8,#f6effb80);
+  --glass-ink:#281e34;
+  --glass-muted:#41354d;
+  --glass-hover:#ffffff4d;
+  --glass-edge:#ffffff61;
+  --glass-depth:inset 0 1px #ffffff29,0 6px 22px #20162f19;
+  --glass-blur:blur(18px) saturate(1.08);
+}
+/* 夜景沿用雾紫色玻璃，避免浅色面板盖住夜色。 */
+.visiting-mai:has(#mai-art:is([data-place=rain],[data-place=night],[data-place=train],[data-place=festival],[data-place=lanterns],[data-place=lights],[data-place=aquarium])) {
+  --glass:linear-gradient(130deg,#27203891,#21193173);
+  --glass-ink:#fffaff;
+  --glass-muted:#ece4f3;
+  --glass-hover:#ffffff24;
+  --glass-edge:#ffffff38;
+  --glass-depth:inset 0 1px #ffffff12,0 6px 22px #0e0a211f;
+  --glass-blur:blur(18px) saturate(1.12) brightness(.8);
+}
+#mai-room {
+  position:absolute;inset:0;overflow:hidden;isolation:isolate;color:#32283c;background:#332939;
+}
+#mai-art {position:absolute;inset:0;background:center/cover;z-index:-2;pointer-events:none}
+#mai-art::before,#mai-art::after {content:"";position:absolute;inset:0}
+#mai-art::before {backdrop-filter:blur(38px) brightness(.68)}
+#mai-art::after {background:inherit;background-size:contain;background-repeat:no-repeat}
+#mai-art video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
+#mai-art:not(.scene-playing) video {opacity:0}
+#mai-room::after {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(#17112385,transparent 19%,transparent 57%,#160f2844 73%,#140c24d4);
+}
+#mai-room header {
+  display:flex;align-items:center;padding:0 calc(var(--caption-space,0px) + 16px) 0 22px;gap:10px;height:74px;
+  -webkit-app-region:drag;color:white;text-shadow:0 1px 6px #21182e77;
+}
+:fullscreen #mai-room header {padding-right:22px}
+#mai-room button {
+  background:transparent;border:0;color:inherit;cursor:pointer;border-radius:14px;font:inherit;
+  -webkit-app-region:no-drag;display:flex;align-items:center;justify-content:center;
+}
+#mai-room svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mai-room header button {height:36px;width:39px}
+#mai-room header :is(strong,time) {color:white;text-shadow:0 1px 5px #140f22,0 0 14px #140f2299}
+#mai-room header strong {font-size:17px;font-weight:550}
+#mai-room header time {margin-right:auto;border-left:1px solid #ffffff60;padding-left:12px;font-size:14px;font-variant-numeric:tabular-nums}
+#mai-room :is(.glass-tools,nav,[popover]) {
+  background:var(--glass);color:var(--glass-ink);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge);border-radius:23px;box-shadow:var(--glass-depth);padding:6px;
+}
+#mai-room .glass-tools {display:flex;gap:3px;background:#22192f38;backdrop-filter:blur(14px) brightness(.72);border-color:#ffffff36;color:white;padding:3px 6px}
+#mai-room nav {position:absolute;left:clamp(18px,2.5vw,50px);top:22%;display:grid;gap:3px}
+#mai-room nav button {justify-content:flex-start;gap:13px;padding:0 16px;height:clamp(42px,6.6vh,62px);font-size:calc(15px * var(--mai-ui-scale));font-weight:500}
+#mai-room button:hover,#mai-room button:focus-visible {background-color:var(--glass-hover)}
+#mai-room header button:is(:hover,:focus-visible,[aria-pressed=true]) {background-color:#ffffff42}
+#mai-room [popover] {position:fixed;margin:0;inset:auto;overflow-y:auto}
+#mai-room #mai-air {top:68px;right:calc(var(--caption-space,0px) + 16px);width:182px;padding:12px}
+#mai-air strong {display:block;padding:8px 10px;font-size:13px}
+#mai-room #mai-air button {width:100%;height:40px;justify-content:space-between;font-size:14px;padding:0 10px}
+#mai-room #mai-air button[aria-pressed=true]::after {content:"✓"}
+#mai-room #mai-landscapes:popover-open {
+  top:14%;left:max(18vw,190px);width:min(690px,72vw);max-height:73vh;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px;
+}
+#mai-room #mai-landscapes button {
+  height:clamp(76px,15vh,114px);background-position:center;background-size:cover;
+  align-items:end;justify-content:start;padding:10px;color:white;font-size:14px;text-shadow:0 1px 4px #1b102b;
+  box-shadow:inset 0 -48px 32px -20px #120c24d9;
+}
+#mai-room #mai-landscapes button:is(:hover,[aria-pressed=true]) {outline:2px solid #fff;outline-offset:1px}
+#mai-room output:not(:empty) {position:absolute;top:78px;right:24px;background:#21142bc9;color:white;padding:8px 14px;border-radius:10px}
+#visit-mai .layout-preview {background:url('../media/living/seasons/station.png') center/cover;color:white}
+
+.ui-chat .chat-app:has(.visiting-mai) > :is(.workspace-topbar,.chat-header,#companion-context) {display:none}
+.ui-chat .chat-app .conversation-workspace.visiting-mai {
+  --line-width:min(76vw,920px);
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:end;isolation:isolate;
+  padding:0 0 4vh;gap:14px;width:auto;height:auto;overflow:hidden;
+}
+.ui-chat .visiting-mai #scroll-latest {display:none}
+.ui-chat .chat-app .conversation-workspace.visiting-mai #messages {
+  position:relative;display:block;width:var(--line-width);height:auto;flex:none;max-height:24vh;min-height:0;
+  padding:0 16px;margin:0;overflow:auto;background:none;scrollbar-gutter:auto;
+  color:white;font-size:calc(clamp(17px,1.5vw,23px) * var(--mai-ui-scale));text-shadow:0 2px 6px #1b102b;
+}
+.ui-chat .visiting-mai #messages > :not(.message:last-child),
+.ui-chat .visiting-mai #messages .message > :not(.bubble) {display:none}
+.ui-chat .visiting-mai #messages .message:last-child,
+.ui-chat .visiting-mai #messages .message .bubble {
+  display:block;width:100%;max-width:none;margin:0;padding:0;border:0;background:none;box-shadow:none;
+  color:inherit;font:inherit;text-align:left;line-height:1.55;
+}
+.ui-chat .visiting-mai #messages::before {content:"樱岛麻衣　 ───";display:block;color:#ffe2c3;font-size:.82em;font-weight:600;margin-bottom:4px}
+.ui-chat .visiting-mai #messages:has(.message--user:last-child)::before {content:"我　──"}
+.ui-chat .visiting-mai:has(.runtime-welcome)::before {
+  content:attr(data-greeting);position:relative;order:1;width:var(--line-width);box-sizing:border-box;padding-inline:16px;
+  color:white;text-shadow:0 2px 6px #1b102b;font-size:calc(clamp(17px,1.5vw,23px) * var(--mai-ui-scale));
+}
+.ui-chat .visiting-mai :is(#notice,#chat-attachment,#composer) {order:2;position:relative}
+.ui-chat .visiting-mai #composer {
+  width:var(--line-width);max-width:none;min-height:52px;padding:8px 10px;margin:0;
+  background:var(--glass);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-depth);border-radius:32px;color:var(--glass-ink);
+}
+.ui-chat .visiting-mai #composer :is(#message-input,#attach-file) {color:var(--glass-ink);caret-color:currentColor;background:transparent;min-height:36px}
+.ui-chat .visiting-mai #composer #message-input::placeholder {color:var(--glass-muted);opacity:1}
+.ui-chat .visiting-mai #composer #send-button {min-width:40px;width:auto;height:40px;min-height:40px;padding:0 10px;border-radius:20px;background:#695080e6;color:white}
+.ui-chat .visiting-mai #composer #send-button[aria-label="发送"] {font-size:0}
+.ui-chat .visiting-mai #send-button[aria-label="发送"]::before {content:"↑";font-size:22px}
+.ui-chat .scenery-only > :not(#mai-room), .scenery-only #mai-room :is(nav,header,output),.scenery-only #mai-room::after {visibility:hidden}
+@media (prefers-reduced-motion:reduce) {#mai-room button {animation:none!important}}
+
+/* 环境层与原画同宽高，绕开人物。雨线和水滴沿用雨窗视频。 */
+.glass-weather {
+  position:absolute;z-index:2;inset:0;margin:auto;overflow:hidden;
+  width:min(100vw,100vh * var(--ratio));height:min(100vh,100vw / var(--ratio));
+}
+#mai-art .glass-weather > * {position:absolute;display:none;pointer-events:none}
+#mai-art:is([data-place=desk],[data-place=tea],[data-place=library],[data-place=station]) .mote {
+  display:block;width:3px;height:3px;border-radius:50%;background:#fff9df;box-shadow:0 0 6px #fff3b7;
+  animation:glass-mote 13s ease-in-out infinite;
+}
+#mai-art:is([data-place=desk],[data-place=tea],[data-place=library],[data-place=beach]) .sunbeam {
+  display:block;inset:0;background:linear-gradient(115deg,transparent 28%,#fff7c533 42%,transparent 58%);
+  animation:glass-sun 12s ease-in-out infinite alternate;
+}
+#mai-art:is([data-place=night],[data-place=rain],[data-place=library]) .lamplight {
+  display:block;left:72%;top:0;width:32%;height:80%;background:radial-gradient(ellipse,#ffd38c55,transparent 67%);
+  animation:glass-lamp 5.4s ease-in-out infinite alternate;
+}
+#mai-art[data-place=library] .lamplight {left:33%;top:22%}
+#mai-art:is([data-place=night],[data-place=desk]) .sheer {
+  display:block;left:-2%;top:0;width:15%;height:49%;stroke:none;
+  transform-origin:top;animation:glass-breeze 6.5s ease-in-out infinite alternate;
+}
+#mai-art[data-place=desk] .sheer {left:23%;width:15%;height:39%}
+#mai-art.still-season .glass-weather {display:none}
+@keyframes glass-sun {from {opacity:.24;transform:translateX(-9%)} to {opacity:.94;transform:translateX(9%)}}
+@keyframes glass-breeze {from {transform:skewX(-4deg)} to {transform:skewX(5deg)}}
+@keyframes glass-mote {0%,100% {opacity:0} 43% {opacity:.75} 100% {transform:translate(28px,-68px)}}
+@keyframes glass-lamp {from {opacity:.18} to {opacity:.86}}
+.ui-chat .chat-app .conversation-workspace.visiting-mai #messages:has(.message:last-child) {
+  background:linear-gradient(115deg,#1d152e70,#281b372e);
+  border:1px solid #ffffff24;box-shadow:inset 0 1px #ffffff0d;
+  backdrop-filter:blur(12px) brightness(.72);border-radius:22px;padding:14px 22px;
+  scrollbar-width:thin;scrollbar-color:#ffffff73 transparent;
+}
+.ui-chat .visiting-mai #messages::before {position:relative}
+.ui-chat .visiting-mai #messages .message .bubble {overflow-wrap:anywhere}
+.ui-chat .visiting-mai #messages .message--pending .typing-dot {background:#ffe2c3}
+.visiting-mai:has(#mai-landscapes:popover-open) :is(#messages,#composer),
+.visiting-mai:has(#mai-landscapes:popover-open)::before {opacity:.15}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.quiet-motion) #mai-room button {transition:background-color .18s,box-shadow .18s}
+  body:not(.quiet-motion) #mai-room :is(nav,[popover]:popover-open,.glass-tools) {animation:glass-rise .26s ease-out}
+}
+@keyframes glass-rise {from {opacity:0;transform:translateY(6px)}}

@@ -255,139 +255,6 @@
   });
   for (const event of ['keyup', 'blur'])
     window.addEventListener(event, () => room.classList.remove('explore'));
-  const nook = $('#nook'),
-    button = $('#immerse'),
-    workspace = nook.parentNode;
-  const actor = nook.querySelector('canvas'),
-    player = window.MaiPetSprites.createPlayer(actor.getContext('2d'), true);
-  const satellite = window.createMaiSatellite(nook, actor);
-  let outfit = 'original',
-    assetTicket = 0,
-    panoramic = false,
-    reacting = false;
-  function attire(value) {
-    const next = window.MaiPetCatalog.normalize(value?.outfitId);
-    if (outfit === next) return;
-    outfit = next;
-    assetTicket++;
-    loadedAsset = false;
-    layout();
-  }
-  let frame,
-    loadedAsset = false,
-    enabled = localStorage.getItem('mai.nook') === 'true',
-    response,
-    scroll;
-  function draw() {
-    clearTimeout(frame);
-    if (
-      loadedAsset !== true ||
-      nook.hidden ||
-      document.hidden ||
-      room.open ||
-      $('dialog[open],.overlay:not(.overlay--hidden)')
-    ) {
-      satellite(null);
-      return;
-    }
-    const still =
-      active?.policy.generating ||
-      active?.policy.limited ||
-      active?.policy.paused ||
-      document.body.classList.contains('quiet-motion');
-    if (!reacting) player.setAction(actor.dataset.movePose || 'idle', performance.now());
-    const delay = player.draw(performance.now(), !!still);
-    if (!still) frame = setTimeout(draw, Math.max(60, delay));
-  }
-  function layout() {
-    const on = (enabled || panoramic) && workspace.clientWidth > 0;
-    $('#plain-chat').setAttribute('aria-pressed', String(!enabled && !panoramic));
-    $('#panorama').setAttribute('aria-pressed', String(panoramic));
-    workspace.classList.toggle('panorama', panoramic);
-    button.setAttribute('aria-pressed', String(enabled && !panoramic));
-    nook.hidden = !on;
-    workspace.classList.toggle('immersed', on);
-    workspace.classList.toggle('slim-nook', on && !panoramic && workspace.clientWidth < 780);
-    if (on && !loadedAsset) {
-      loadedAsset = 'loading';
-      const ticket = ++assetTicket;
-      window.MaiPetSprites.load(outfit)
-        .then((asset) => {
-          if (assetTicket !== ticket) return;
-          player.setAsset(asset);
-          loadedAsset = true;
-          player.setAction('idle', performance.now(), true);
-          layout();
-        })
-        .catch(() => {
-          loadedAsset = false;
-        });
-    }
-    refreshNook();
-    if (loadedAsset === true) draw();
-  }
-  function refreshNook() {
-    const home = window.maiLifeRoom.state;
-    const still =
-      nook.hidden ||
-      loadedAsset !== true ||
-      room.open ||
-      document.hidden ||
-      quality.value === 'still' ||
-      workspace.classList.contains('slim-nook') ||
-      document.body.classList.contains('quiet-motion') ||
-      active?.policy.generating ||
-      active?.policy.paused ||
-      active?.policy.limited ||
-      $('dialog[open],.overlay:not(.overlay--hidden)');
-    satellite(
-      still
-        ? null
-        : {
-            ...window.maiLifeRoom.settings(),
-            ...home?.decor,
-            focus: active?.timer.active,
-            economy: !panoramic || quality.value === 'eco',
-            rain: /雨/.test(active?.policy.weather),
-            snow: /雪/.test(active?.policy.weather)
-          }
-    );
-  }
-  window.maiWardrobe?.onChanged?.(attire);
-  window.maiWardrobe
-    ?.get?.()
-    .then(attire)
-    .catch(() => {});
-  $('#plain-chat').onclick = () => {
-    panoramic = enabled = false;
-    localStorage.setItem('mai.nook', 'false');
-    layout();
-    $('#message-input').focus();
-  };
-  $('#panorama').onclick = () => {
-    panoramic = !panoramic;
-    layout();
-    $('#message-input').focus();
-  };
-  button.onclick = () => {
-    if (panoramic) {
-      panoramic = false;
-      enabled = true;
-    } else enabled = !enabled;
-    localStorage.setItem('mai.nook', enabled);
-    layout();
-  };
-  new ResizeObserver(layout).observe(workspace);
-  $('#messages').addEventListener(
-    'scroll',
-    () => {
-      if (!enabled) return;
-      nook.classList.add('dim');
-      clearTimeout(scroll);
-      scroll = setTimeout(() => nook.classList.remove('dim'), 850);
-    },
-    { passive: true }
-  );
   window.maiStudio = {
     mail(value) {
       mail = value;
@@ -400,17 +267,10 @@
       }
       active = { key, policy, timer, paused };
       if (key !== 'house' || policy.paused) $('#watch').pause();
-      refreshNook();
       const daily = window.maiLifeRoom.state;
       $('#chapter').textContent = daily
         ? daily.label + ' · ' + daily.schedule + '\n《' + daily.book + '》 第 ' + daily.page + ' 页'
         : policy.activity || policy.label || '';
-      nook.classList.toggle('cafe', daily?.decor.place === 'cafe');
-      nook.style.backgroundImage =
-        daily?.decor.place === 'cafe'
-          ? 'url("studio/cafe.png")'
-          : 'url("media/living/house/' + window.seasideLight(policy.weather) + '.png")';
-      if (loadedAsset === true) draw();
       window.maiAir.paint(key, paused);
       reconcile();
     },
@@ -420,26 +280,6 @@
       world.interact(id);
       await new Promise((resolve) => setTimeout(resolve, 380));
       return true;
-    },
-    reply(emotion) {
-      if ((!enabled && !panoramic) || loadedAsset !== true) return;
-      reacting = true;
-      clearTimeout(response);
-      player.setAction(
-        ['happy', 'warm', 'excited', 'shy'].includes(emotion)
-          ? 'love'
-          : emotion === 'sleepy'
-            ? 'sleep'
-            : 'wave',
-        performance.now(),
-        true
-      );
-      draw();
-      response = setTimeout(() => {
-        reacting = false;
-        player.setAction('idle', performance.now(), true);
-        draw();
-      }, 2500);
     },
     metrics: () => world?.metrics()
   };

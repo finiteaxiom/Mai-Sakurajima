@@ -282,8 +282,7 @@ async function beginNewChat() {
   try {
     applyChatState(await api.newChatSession());
     closeHistory();
-    hideNotice();
-    showNotice('已开始一段新的对话，旧对话和长期记忆都还在。');
+    showNotice('已开始一段新的对话，旧对话和长期记忆都还在。', false, 2000);
     messageInput.focus();
   } catch (error) { showNotice(errorText(error)); }
 }

@@ -15,6 +15,7 @@ if (typeof window !== 'undefined' && process.platform === 'win32') {
       const overArt = getComputedStyle(bar).getPropertyValue('--over-art').trim() === '1' &&
         !document.querySelector('#settings-overlay:not(.overlay--hidden), .history-sidebar:not(.history-sidebar--closed)');
       const dark = overArt || document.querySelector('#quiet-room')?.open ||
+        !!document.querySelector('#mai-room:not([hidden])') && !document.querySelector('#settings-overlay:not(.overlay--hidden),#companion-page[open]') ||
         (root.dataset.maiTheme === 'auto' ? scheme.matches : root.dataset.maiTheme === 'dark');
       if (!overlay.visible || tone === dark) return;
       tone = dark;

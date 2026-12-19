@@ -70,7 +70,7 @@
         '.panel:not(.is-hidden) #study-desk'
       );
     }
-    return $('.runtime-welcome .scene-tea');
+    return $('#mai-room').hidden ? $('.runtime-welcome .scene-tea') : $('#mai-art');
   }
   const visible = new IntersectionObserver((entries) => {
     const entry = entries.at(-1);
@@ -101,7 +101,9 @@
   function sync() {
     const now = new Date();
     const next = target();
+    const glass = next?.id === 'mai-art';
     const key =
+      (glass && next.dataset.place) ||
       (room.open && manual) ||
       (next?.id === 'study-desk'
         ? 'desk'
@@ -113,6 +115,7 @@
       (room.open && room.classList.contains('paused-scene')) ||
       policy.paused ||
       policy.limited ||
+      (glass && next.hasAttribute('data-still')) ||
       reduced.matches ||
       document.body.dataset.maiMotion !== 'full';
     document.body.classList.toggle('quiet-motion', !!quiet);
@@ -147,7 +150,11 @@
       host = next;
       current = key;
       if (host) {
-        seasons.landscape(host, key);
+        if (glass) {
+          seasons.backdrop(host, key);
+          const [width, height] = window.MaiSceneSizes[key];
+          host.style.setProperty('--ratio', width / height);
+        } else seasons.landscape(host, key);
         host.dataset.landscape = key;
       }
     }
@@ -157,9 +164,12 @@
       timer,
       quiet || policy.generating || next !== $('.room-view') || !choices.hidden
     );
-    ambience(key);
+    const home = !$('#mai-room').hidden;
+    const audible = !document.hidden && !policy.paused && !$('#mai-reel[open]') && $('#watch').paused;
+    if (home) $('#mai-room').dispatchEvent(new CustomEvent('listening', {detail: glass && audible}));
+    ambience(key, glass, audible);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (!host || key === 'house' || quiet || policy.generating || (!room.open && seasons.scenic(key))) {
+    if (!host || key === 'house' || quiet || policy.generating || (!glass && !room.open && seasons.scenic(key))) {
       clearClip();
       return;
     }
@@ -168,7 +178,7 @@
     clip = video;
     video.className = 'living-clip';
     video.muted = true;
-    video.loop = room.open || !['coast', 'festival'].includes(key);
+    video.loop = glass || room.open || !['coast', 'festival'].includes(key);
     video.setAttribute('aria-hidden', 'true');
     video.addEventListener('playing', () => {
       if (video === clip) host.classList.add('scene-playing');
@@ -192,7 +202,7 @@
     // Keep the poster underneath and seasonal particles above the character.
     (host.querySelector('.season-art') || host).prepend(video);
     // Show the illustration immediately. Avoid allocating decoders for fleeting visits.
-    const source = 'media/living/' + (room.open ? 'motion/' : '') + key + '.mp4';
+    const source = 'media/living/' + (glass || room.open ? 'motion/' : '') + key + '.mp4';
     clipStart = setTimeout(() => {
       if (clip !== video) return;
       video.src = source;
@@ -217,11 +227,9 @@
     );
   }
   let sounding = false;
-  function ambience(key) {
-    window.maiSeasons.listen(
-      key,
-      sounding && room.open && !document.hidden && !policy.paused && !$('#mai-reel[open]') && $('#watch').paused
-    );
+  function ambience(key, glass, audible) {
+    const home = glass && $('#mai-sound').getAttribute('aria-pressed') === 'true';
+    window.maiSeasons.listen(key, (home || (sounding && room.open)) && audible);
     $('[data-sound]').textContent = '环境音 · ' + (sounding ? '开' : '关');
     $('[data-sound]').setAttribute('aria-pressed', sounding);
   }
@@ -301,6 +309,7 @@
   }
   function updateTimer(state) {
     timer = state || {};
+    $('#mai-room').dispatchEvent(new CustomEvent('timer', { detail: timer }));
     tick();
     sync();
   }
@@ -344,7 +353,8 @@
           : await api.startTimer({ minutes: 25, mode: 'study', label: '一起专注' })
       );
     } catch {
-      room.querySelector('.room-caption small').textContent = '计时暂时不可用，请稍后再试。';
+      const target = room.open ? '.room-caption small' : '#mai-room output';
+      $(target).textContent = '计时暂时不可用，请稍后再试。';
     } finally {
       button.disabled = false;
     }
@@ -508,10 +518,9 @@
     }
   }
   window.maiLiving = {
-    open, currentPlace: () => current, go(key){manual=key;expand(false);sync()},postcard,
+    scenes, open, currentPlace: () => current, go(key){manual=key;expand(false);sync()},postcard,
     sync,
     respond(row, emotion) {
-      window.maiStudio.reply(emotion);
       document.body.dataset.replyTone = ['happy', 'shy', 'excited', 'warm'].includes(emotion)
         ? 'warm'
         : ['sleepy', 'tired'].includes(emotion)

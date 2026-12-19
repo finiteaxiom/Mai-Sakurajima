@@ -209,33 +209,17 @@ if (!process.versions.electron) {
       await run("document.body.dataset.maiMotion='full';showWelcomeMessage()");
       await wait(500);
       await shot('welcome');
-      await click('#immerse');
-      if (process.env.MAI_LIFE) await wait(1100);
-      await shot('nook');
-      if (process.env.MAI_LIFE) {
-        console.log('side', await run("document.querySelector('#nook').className"));
-        await click('#panorama');
-        // Reproduce the desk overlap regardless of the current daily schedule.
-        window.webContents.send('living:home-state', { ...residence.read(), spot: 'desk', activity: 'write' });
-        await wait(2600);
-        if (process.env.MAI_3D) {
-          assert.ok(await run("!!document.querySelector('#nook .world')"));
-          assert.equal(await run("document.querySelector('#nook canvas:not(.world)').dataset.movePose"), 'outfitPrimary');
-        }
-        await shot('panorama');
-        if (process.env.MAI_3D) {
-          await run("document.querySelector('#quality').value='still';maiLiving.sync()");
-          await wait(350);
-          assert.ok(await run("!document.querySelector('#nook .world')"));
-          await shot('panorama-still');
-          await run("document.querySelector('#quality').selectedIndex=0;maiLiving.sync()");
-        }
-        window.webContents.send('living:home-state', residence.read());
-        await click('#panorama');
-      }
+      await click('#view-picker');
+      await click('#visit-mai');
+      await click('#mai-places');
+      await click('[data-scene="library"]');
+      await wait(650);
+      assert.equal(await run("document.querySelector('#mai-art').dataset.place"), 'library');
+      await shot('glass-chat');
+      await click('#leave-mai');
+      assert.equal(await run("document.querySelector('#mai-room').hidden"), true);
       await run("maiLiving.respond(null,'happy');document.querySelector('#message-input').focus()");
       assert.equal(await run('document.activeElement.id'), 'message-input');
-      await click('#immerse');
       if (!process.env.MAI_3D) await run("document.querySelector('#quality').value='still'");
       await click('#moments-button');
       await click('.moment-heart');

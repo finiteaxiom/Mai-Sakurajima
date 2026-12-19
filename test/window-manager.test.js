@@ -141,6 +141,17 @@ test('window manager denies media permission and preserves Chat close ownership'
   assert.equal(granted, false);
   assert.equal(chat.permissionCheckHandler(chat.webContents, 'media'), false);
   assert.equal(chat.permissionCheckHandler({ id: 999 }, 'media'), false);
+  const contents = chat.webContents;
+  contents.getURL = () => require('node:url').pathToFileURL(chat.loadedFile).href;
+  const request = (source, isMainFrame) => {
+    chat.permissionRequestHandler(source, 'fullscreen', value => { granted = value; }, { isMainFrame });
+    return granted;
+  };
+  assert.equal(request(contents, true), true);
+  assert.equal(request(contents, false), false);
+  assert.equal(request({}, true), false);
+  contents.getURL = () => 'about:blank';
+  assert.equal(request(contents, true), false);
   const capturedWebContentsId = chat.webContents.id;
   chat.destroyed = true;
   chat.events.get('closed')();

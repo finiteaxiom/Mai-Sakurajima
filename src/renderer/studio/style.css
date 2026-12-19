@@ -148,65 +148,6 @@
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
-#immerse[aria-pressed='true'] {
-  background: #ac90d044;
-}
-.ui-chat .conversation-workspace.immersed {
-  position: relative;
-  padding-right: 34%;
-  box-sizing: border-box;
-  --mai-content-gutter: 24px;
-}
-#nook {
-  container-type: size;
-  position: absolute;
-  pointer-events: none;
-  right: 0;
-  top: 0;
-  width: 34%;
-  height: 100%;
-  background: center / 132% auto no-repeat;
-  transition: opacity 0.55s;
-  overflow: hidden;
-  isolation: isolate;
-}
-#nook::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse closest-side, #c49e783d, transparent);
-}
-#nook canvas:not(.world) {
-  position: absolute;
-  /* Match the static image even when the chat column changes proportions. */
-  --scene-width: 132cqw;
-  left: calc(50% - var(--scene-width) * 0.058);
-  width: calc(var(--scene-width) * 0.12);
-  top: calc(50% + var(--scene-width) * 0.158);
-  transform: translate(-50%, -100%);
-  image-rendering: pixelated;
-}
-#nook.cafe canvas:not(.world) {
-  left: calc(50% - var(--scene-width) * 0.082);
-  top: calc(50% + var(--scene-width) * 0.126);
-}
-#nook.dim {
-  opacity: 0.4;
-}
-.ui-chat .conversation-workspace.immersed.slim-nook {
-  padding-right: 0;
-}
-.slim-nook #nook {
-  opacity: 0.09;
-  top: 5%;
-  width: 56%;
-  z-index: 0;
-}
-.slim-nook #nook canvas:not(.world) {
-  display: none;
-}
-.quiet-motion #nook,
 .quiet-motion .house-map button::before {
   transition: none;
 }

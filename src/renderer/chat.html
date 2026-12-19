@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="studio/life.css">
   <link rel="stylesheet" href="chat/comfort.css">
     <link rel="stylesheet" href="chat/atmosphere.css">
+    <link rel="stylesheet" href="chat/mai-room.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -36,9 +37,8 @@
         <div class="workspace-topbar__actions">
           <button id="view-picker" type="button" class="workspace-chrome-button" popovertarget="view-options">视图 ▾</button>
           <div id="view-options" class="comfort-menu" popover>
-          <button id="plain-chat" type="button" aria-pressed="true">简洁聊天</button>
-          <button id="panorama" class="workspace-chrome-button" type="button" title="全景陪伴" aria-label="全景陪伴" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 16 6-6 5 5 3-3 5 5"/><circle cx="16" cy="9" r="1"/></svg></button>
-          <button id="immerse" class="workspace-chrome-button" type="button" title="沉浸聊天" aria-label="沉浸聊天" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg></button>
+          <button id="plain-chat" type="button" aria-pressed="true"><span class="layout-preview" aria-hidden="true"></span>简洁聊天</button>
+          <button id="visit-mai" type="button" aria-pressed="false"><span class="layout-preview" aria-hidden="true"></span>浮光聊天</button>
           <button id="low-power" type="button" aria-pressed="false">本次降低动效</button>
           </div>
           <div id="session-options" class="comfort-menu" popover>
@@ -106,7 +106,41 @@
       </header>
 
       <section class="conversation-workspace">
-        <aside id="nook" hidden aria-hidden="true"><canvas width="192" height="208"></canvas></aside>
+        <section id="mai-room" aria-label="浮光聊天" hidden>
+          <div id="mai-art" aria-hidden="true">
+            <div class="glass-weather">
+              <i class="sunbeam"></i><i class="lamplight"></i>
+              <svg class="sheer" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path fill="#ffe4ce52" d="M20 0H96Q93 58 70 100H0Q26 60 20 0"/>
+                <path fill="#fff1ce66" d="M74 0H91Q73 70 49 99Q62 60 74 0"/>
+              </svg>
+            </div>
+          </div>
+          <header>
+            <button id="leave-mai" aria-label="返回聊天" title="返回聊天"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+            <strong id="mai-location"></strong><time></time>
+            <div class="glass-tools">
+              <button id="mai-music" aria-label="音乐" aria-pressed="false" title="音乐"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></svg></button>
+              <button id="mai-light" aria-label="环境" title="环境" popovertarget="mai-air"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+              <button id="mai-full" aria-label="全屏" title="全屏" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+              <button id="mai-settings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.6 2 .9 2.5-1.1 2 3.5-2 1.8v4.6l2 1.8-2 3.5-2.5-1.1-2 .9L14 22h-4l-.7-2.6-2-.9-2.5 1.1-2-3.5 2-1.8V9.7l-2-1.8 2-3.5 2.5 1.1 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+            </div>
+          </header>
+          <section id="mai-air" popover aria-label="环境">
+            <strong>环境</strong>
+            <button id="mai-sound" aria-pressed="false">环境音</button>
+            <button id="mai-motion" aria-pressed="false">暂停画面</button>
+            <button id="mai-hide">隐藏界面</button>
+          </section>
+          <section id="mai-landscapes" popover aria-label="切换场景"></section>
+          <nav aria-label="浮光功能">
+            <button id="mai-places" popovertarget="mai-landscapes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 6-6 5 5 3-3 4 4M16 8h1"/></svg>场景</button>
+            <button id="mai-outfits" title="桌宠与衣橱"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2l9 6v2H3v-2l9-6"/></svg>衣橱</button>
+            <button id="mai-diary"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>日记</button>
+            <button id="mai-focus"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg><span>专注</span></button>
+          </nav>
+          <output></output>
+        </section>
         <button id="scroll-latest" class="scroll-latest" type="button" hidden>↓ 回到底部</button>
         <section id="messages" class="messages" aria-live="polite">
           <article class="message message--assistant"><div class="bubble">我在。今天发生了什么，想先从哪件事说起？</div></article>
@@ -1116,7 +1150,6 @@
     <script src="seaside-light.js"></script>
     <script src="studio/room-data.js"></script>
     <script src="studio/cafe-data.js"></script>
-    <script src="studio/satellite.js"></script>
     <script src="studio/life.js"></script>
     <script src="studio/atmosphere.js"></script>
     <script src="studio/control.js"></script>
@@ -1133,5 +1166,6 @@
       <form><textarea rows="2" maxlength="3000" aria-label="临时消息" placeholder="想说什么都可以" spellcheck="false"></textarea><button>发送</button></form>
     </dialog>
     <script src="chat/comfort.js"></script>
+    <script src="chat/mai-room.js"></script>
   </body>
 </html>

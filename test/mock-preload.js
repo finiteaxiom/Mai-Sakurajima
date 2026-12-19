@@ -188,6 +188,7 @@ contextBridge.exposeInMainWorld('maiPet', {
     avatarSelections: { ...mockConfig.avatarSelections, [target]: '' }
   }),
   getChatState: async () => ({ activeSessionId: 'preview', sessions: [], messages: [] }),
+  newChatSession: async () => ({ activeSessionId: 'preview-new', sessions: [], messages: [] }),
   getMemories: async () => memories,
   correctMemory: async () => memories,
   getMemoryDiagnostics: async () => ({

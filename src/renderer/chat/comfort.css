@@ -23,8 +23,6 @@
 #quiet-room #room-tools button:is(:hover,:focus-visible):not([hidden]) {background:#ffffff20}
 #quiet-room #room-tools button:focus-visible {outline-color:#fff}
 
-#view-options #plain-chat {order:-2}
-#view-options #immerse {order:-1}
 #view-options #low-power {border-top:1px solid var(--mai-border)}
 #quiet-room.only-landscape :is(header,footer,.room-caption) {visibility:hidden; pointer-events:none}
 #quiet-room .favorite-place::before {content:"★ ";color:#ffe2a3}
@@ -82,9 +80,6 @@ body.eco-session * {animation:none!important;transition:none!important}
   background-repeat:no-repeat;
 }
 .layout-preview::after {inset:auto 4px 3px;height:3px;border:1px solid currentColor;opacity:.45;border-radius:3px}
-#immerse .layout-preview {background:url("../media/living/house/day.png") right center / 50% 100% no-repeat}
-#immerse .layout-preview::before,#immerse .layout-preview::after {right:53%}
-#panorama .layout-preview {color:white;background:linear-gradient(#17102355,#17102366),url("../media/living/house/day.png") center / cover}
 #quiet-room #room-choices:not([hidden]) {
   display:block; width:min(90vw,820px); max-height:clamp(180px, 100vh - 225px, 620px);
   padding:16px 20px; border:1px solid #ffffff26; border-radius:18px;

@@ -77,13 +77,6 @@
     menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidePopover(); });
   }
   $('show-info').onclick = () => $('companion-inspector-toggle').click();
-  for (const id of ['plain-chat','immerse','panorama']) {
-    const option = $(id);
-    const preview = document.createElement('span');
-    preview.className = 'layout-preview';
-    preview.setAttribute('aria-hidden', 'true');
-    option.replaceChildren(preview, option.title || option.textContent);
-  }
   $('low-power').onclick = e => {
     const on = document.body.classList.toggle('eco-session');
     e.currentTarget.setAttribute('aria-pressed', String(on));

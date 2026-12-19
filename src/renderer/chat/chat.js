@@ -638,13 +638,17 @@ function setSettingsStatus(message, isError = false) {
   settingsStatus.classList.toggle('settings-status--error', isError);
 }
 
-function showNotice(message, isError = false) {
+let noticeTimer;
+function showNotice(message, isError = false, durationMs = 0) {
+  clearTimeout(noticeTimer);
   notice.textContent = message;
   notice.classList.toggle('notice--error', isError);
   notice.classList.remove('notice--hidden');
+  if (durationMs > 0 && !isError) noticeTimer = setTimeout(hideNotice, durationMs);
 }
 
 function hideNotice() {
+  clearTimeout(noticeTimer);
   notice.classList.add('notice--hidden');
 }
 

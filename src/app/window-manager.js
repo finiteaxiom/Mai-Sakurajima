@@ -134,10 +134,17 @@ function createWindowManager({
     }
     const chatWebContentsId = chatWindow.webContents.id;
 
-    // Mai no longer captures audio or video; deny permissions for every renderer.
+    // Only the local Chat main frame may enter HTML fullscreen.
     const chatSession = chatWindow.webContents.session;
-    chatSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-    chatSession.setPermissionCheckHandler(() => false);
+    const chatUrl = require('node:url').pathToFileURL(assetPath('src/renderer', 'chat.html')).href;
+    const allowFullscreen = (contents, permission, details) =>
+      permission === 'fullscreen' && !!chatWindow && !chatWindow.isDestroyed() &&
+      contents === chatWindow.webContents && contents.getURL() === chatUrl &&
+      details?.isMainFrame === true;
+    chatSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+      callback(allowFullscreen(contents, permission, details)));
+    chatSession.setPermissionCheckHandler((contents, permission, origin, details) =>
+      allowFullscreen(contents, permission, details));
     chatWindow.setMenuBarVisibility(false);
     chatWindow.loadFile(assetPath('src/renderer', 'chat.html'));
     chatWindow.once('ready-to-show', () => {
