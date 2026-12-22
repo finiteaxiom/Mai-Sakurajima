@@ -9,14 +9,12 @@
     aquarium: 'wind',
     rain: 'wind',
     night: 'summer-night',
-    house: 'waves'
   };
   let loop,
     key,
     far,
     pan,
     ac,
-    playing = false,
     lastSound,
     tick;
   const fades = new Map();
@@ -59,7 +57,6 @@
   }
   function listen(scene, base, on) {
     setLevel(base, Number($('#base-level').value) / 100);
-    playing = on;
     if (!on) {
       stopFade(base);
       stopFade(far);
@@ -90,31 +87,7 @@
     if (!tick)
       tick = setInterval(() => {
         if (pan) pan.pan.setTargetAtTime(Math.sin(performance.now() / 7300) * 0.65, ac.currentTime, 1);
-        if (key === 'house' && Math.random() < 0.14) chime('focus');
       }, 2400);
-  }
-  function chime(id) {
-    if (!playing || !ac) return;
-    const at = ac.currentTime,
-      vol = Number($('#near-level').value) / 100;
-    const freq = { mail: 420, focus: 1030, memory: 186, sound: 660, wardrobe: 123, window: 750 }[id] || 510;
-    const p = ac.createStereoPanner();
-    const x = parseFloat(document.querySelector('.house-map [data-item="' + id + '"]')?.style.left);
-    p.pan.value = Math.max(
-      -1,
-      Math.min(1, ((Number.isFinite(x) ? x : (window.MaiRoomData.pins[id]?.[0] ?? 50)) - 50) / 50)
-    );
-    p.connect(ac.destination);
-    for (const multiple of [1, 2.04]) {
-      const osc = ac.createOscillator(),
-        gain = ac.createGain();
-      osc.frequency.value = freq * multiple;
-      gain.gain.setValueAtTime((vol * 0.14) / multiple, at);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
-      osc.connect(gain).connect(p);
-      osc.start(at);
-      osc.stop(at + 0.35);
-    }
   }
   function oval(x, y, w, h, c) {
     ctx.fillStyle = c;
@@ -208,5 +181,5 @@
     render();
     loop = setInterval(render, 60);
   }
-  window.maiAir = { listen, chime, paint, swap };
+  window.maiAir = { listen, paint, swap };
 })();

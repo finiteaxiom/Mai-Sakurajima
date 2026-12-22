@@ -2,7 +2,7 @@ const { screen } = require('electron');
 const { currentScheduleEntry } = require('../life/world-engine');
 
 function registerPetIpc({
-  ipcMain, publicLifeState, publicPetSettings, residence,data, saveSettings, getMainWindow, WINDOW_WIDTH, WINDOW_HEIGHT,
+  ipcMain, publicLifeState, publicPetSettings, data, saveSettings, getMainWindow, WINDOW_WIDTH, WINDOW_HEIGHT,
   clampToDisplays, persistPosition, buildMenu, openChat, handlePetHover, setInvisibleMode,
   openTimerWindow, openAssistantWindow
 }) {
@@ -20,7 +20,7 @@ function registerPetIpc({
     const sky = weatherEnabled && !weather?.stale ? weather?.description : '';
     const day=require('../life/living-space').dateKey(Date.now());
     const mail=data.memory?.livingSpace?.letters?.some(l=>!l.opened&&l.day<=day)||false;
-    return { key, endsAt, mail, home:residence?.read(),sky: /雨|雷/.test(sky) ? 'rain' : /雪/.test(sky) ? 'snow' : '' };
+    return { key, endsAt, mail, sky: /雨|雷/.test(sky) ? 'rain' : /雪/.test(sky) ? 'snow' : '' };
   });
 
   ipcMain.handle('pet:get-context', () => ({

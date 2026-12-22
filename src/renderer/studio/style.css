@@ -1,51 +1,12 @@
-#quiet-room .room-view.live-world {
-  background-image: none !important;
-  filter: none;
-}
-.live-world .sea-weather,
-#quiet-room:has(.live-world) .house-map::before {
-  display: none;
-}
-.world,
 .air-film {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.world {
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
-}
-.world:active {
-  cursor: grabbing;
-}
 .air-film {
   pointer-events: none;
   z-index: 1;
-}
-#quiet-room .house-map #room-actor {
-  bottom: auto;
-  background: none;
-  z-index: 1;
-}
-#quiet-room .house-map #room-actor canvas {
-  visibility: hidden;
-}
-#quiet-room .house-map #room-actor::before,
-#quiet-room .house-map #room-actor::after {
-  display: none;
-}
-#quiet-room .house-map [data-item]::before {
-  transition: opacity 0.24s;
-}
-#quiet-room.subtle:not(.explore) [data-item]:not(:hover, :focus-visible)::before {
-  opacity: 0;
-}
-#quiet-room .house-map [data-item]:is(:hover, :focus-visible)::before,
-#quiet-room.explore .house-map [data-item]::before {
-  opacity: 1;
 }
 #quiet-room #studio {
   position: absolute;
@@ -131,25 +92,9 @@
 #studio :disabled {
   opacity: 0.55;
 }
-#quiet-room .house-map [data-treasure='birthday']::before,
-#quiet-room .house-map [data-treasure='holiday']::before {
-  content: '★';
-  font-size: 20px;
-  color: #ffe387;
-  background: none;
-  box-shadow: none;
-  text-shadow: 0 1px 4px #54241c;
-}
-#quiet-room .house-map [data-treasure='holiday']::before {
-  content: '❄';
-  color: #d1faff;
-}
 .keepsakes p {
   overflow-wrap: anywhere;
   line-height: 1.6;
-}
-.quiet-motion .house-map button::before {
-  transition: none;
 }
 @media (max-width: 760px) {
   #quiet-room header .room-links {
@@ -158,8 +103,5 @@
   #quiet-room header .room-links button {
     padding: 4px 8px;
     font-size: 13px;
-  }
-  #quiet-room.in-house .keepsakes {
-    bottom: 15vh;
   }
 }

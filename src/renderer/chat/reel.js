@@ -19,7 +19,6 @@
     yearNumber = find('[data-year-number]');
   const period = () => (year.checked ? yearNumber.value : month.value);
   const lengthPick = find('#film-length'),
-    project = find('#project-reel'),
     order = find('#shot-order'),
     earlier = find('#earlier'),
     later = find('#later');
@@ -27,7 +26,6 @@
   const template = find('[data-template]');
   const controls = [
     template,
-    project,
     order,
     earlier,
     later,
@@ -81,7 +79,7 @@
   function setBusy(value) {
     busy = value;
     for (const node of controls)
-      node.disabled = busy || (!frames.length && [slider, preview, save, write, project].includes(node));
+      node.disabled = busy || (!frames.length && [slider, preview, save, write].includes(node));
     picture.disabled = busy || photos.length >= 6;
     picture.textContent = '添加照片 ' + photos.length + '/6';
     earlier.disabled = busy || order.selectedIndex <= 0;
@@ -310,7 +308,7 @@
       const label = year.checked ? period() + ' 年' : month.value.replace('-', ' 年 ') + ' 月';
       const items = [
         [
-          year.checked ? 'house-film' : 'tea',
+          year.checked ? 'coast' : 'tea',
           label,
           year.checked ? '和麻衣度过的这一年' : '我们的时光',
           days
@@ -394,9 +392,8 @@
     }
     frameId = requestAnimationFrame(tick);
   }
-  project.onclick = () => encode(true);
-  save.onclick = () => encode(false);
-  async function encode(onTV) {
+  save.onclick = encode;
+  async function encode() {
     stop();
     const ticket = generation;
     setBusy(true);
@@ -424,11 +421,6 @@
       await done;
       if (ticket !== generation) return;
       const blob = new Blob(parts, { type: 'video/webm' });
-      if (onTV) {
-        modal.close();
-        window.maiLifeRoom.project(blob);
-        return;
-      }
       const bytes = new Uint8Array(await blob.arrayBuffer());
       if (ticket !== generation) return;
       const saved = await api.saveReel(bytes);

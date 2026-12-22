@@ -49,14 +49,21 @@ test(
         BrowserWindow: Window,
         screen,
         storage: { userDataDirectory: root },
-        getPet: () => null,
         getPolicy: () => ({ generating: paused }),
         guard() {},
         attach: async () => {}
       });
+    fs.writeFileSync(path.join(root, 'mai-mini-room.json'), JSON.stringify({
+      size: 3, pass: true, lock: true, wall: { name: 'live', display: 42 }
+    }));
     const first = create();
-    await first.wallpaper({ name: 'live', display: 42, remember: false });
-    assert.equal(first.state.wall, undefined);
+    await first.resume();
+    assert.equal(current, undefined);
+    assert.equal((await first.wallpaper('screens')).remember, false);
+    await assert.rejects(first.wallpaper('live'));
+    await assert.rejects(first.wallpaper('house-film'));
+    await first.wallpaper({ name: 'rain', display: 42, remember: false });
+    assert.equal((await first.wallpaper('screens')).remember, false);
     assert.equal(current.options.x, -1280);
     assert.equal(current.options.y, -200);
     paused = true;

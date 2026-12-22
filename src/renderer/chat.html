@@ -20,7 +20,6 @@
     <link rel="stylesheet" href="chat/seasons.css">
     <link rel="stylesheet" href="chat/seaside.css">
     <link rel="stylesheet" href="studio/style.css">
-    <link rel="stylesheet" href="studio/life.css">
   <link rel="stylesheet" href="chat/comfort.css">
     <link rel="stylesheet" href="chat/atmosphere.css">
     <link rel="stylesheet" href="chat/mai-room.css">
@@ -966,72 +965,20 @@
             <div id="room-tools" class="comfort-menu" popover>
             <button type="button" id="place-favorite">收藏这里</button>
             <button type="button" id="place-default">下次还来这里</button>
-          <button type="button" id="day-toggle" aria-expanded="false" aria-controls="day-panel">今日小屋</button>
-          <button type="button" id="studio-toggle" aria-controls="studio" aria-expanded="false">布置</button>
-          <button type="button" data-home>海边小屋</button>
-            <button type="button" id="visit-cafe">湘南咖啡馆</button>
+            <button type="button" id="studio-toggle" aria-controls="studio" aria-expanded="false">日记与偏好</button>
             <button type="button" id="sound-preset">声音搭配 · 自定义</button>
           <button type="button" data-reel-open>回忆短片</button>
           <button type="button" data-mail-open>未来信箱</button>
             </div>
         </div>
       </header>
-      <section id="day-panel" hidden aria-label="今日小屋">
-        <div class="day-head"><strong>海边来信</strong><button id="day-close" aria-label="收起今日小屋">×</button></div>
-        <p id="life-activity"></p>
-        <div class="day-tabs"><button data-day="home">起居室</button><button data-day="garden">阳台</button><button data-day="cinema">放映室</button><button data-day="letter">便签</button></div>
-        <div data-page="home">
-          <button id="go-cafe">去湘南咖啡馆</button>
-          <button id="go-house">回海边小屋</button>
-          <div id="parcel"><button id="receive">拆开门口的包裹</button></div>
-          <small id="collection"></small>
-          <div class="day-routine"><button data-do="read">看书</button><button data-do="tea">喝茶</button><button data-do="music">听歌</button><button data-do="rest">歇一会</button></div>
-          <details><summary>最近的足迹</summary><ol id="footprints"></ol></details>
-          <button id="sleep-in">和麻衣道晚安</button>
-          <label><input id="rituals" type="checkbox"> 早晚自动拉开或合上窗帘</label>
-        </div>
-        <div data-page="garden" hidden>
-          <div id="planter" aria-hidden="true"><div class="sprout"><i></i><i></i><i></i><b></b></div><div class="pot"></div></div>
-          <p id="growth"></p>
-          <select id="seed" aria-label="种子"><option value="cosmos">秋英</option><option value="mint">薄荷</option><option value="lavender">薰衣草</option></select>
-          <button id="plant">播种</button><button id="water">浇水</button>
-          <small>每天浇水一次，傍晚还没浇时，麻衣会在应用运行期间帮忙。</small>
-        </div>
-        <div data-page="cinema" hidden>
-          <p>选一段本地视频，在小屋的电视上播放。也可以选之前导出的回忆短片。</p>
-          <button id="pick-film">选择视频</button>
-          <input id="film-file" type="file" accept=".mp4,.webm,.mov,.m4v" hidden>
-          <button id="theatre" disabled>放大</button><button id="clear-film" disabled>结束观影</button>
-          <small>文件只在本次窗口中播放，画面和声音不会交给模型。返回聊天时结束播放。</small>
-        </div>
-        <div data-page="letter" hidden>
-          <article id="postit"></article><button id="get-note">看看便签</button>
-          <button id="dismiss-note">收好</button>
-          <small>离开聊天一段时间再回来，也许会看到麻衣留下的字条。</small>
-        </div>
-        <output id="day-feedback" role="status"></output>
-      </section>
-      <div id="cinema" hidden><video id="watch" playsinline controls preload="metadata"></video><button id="shrink" aria-label="收回播放器">收起</button></div>
-      <div id="ritual" hidden><p></p><button id="skip-night">跳过</button></div>
-      <section id="studio" hidden aria-label="布置与日记">
-        <header><strong>小屋手记</strong><button id="studio-close" aria-label="关闭布置">×</button></header>
-        <p id="chapter"></p>
-        <div id="lenses"><button data-lens="wide">全景</button><button data-lens="desk">书桌</button><button data-lens="window">窗边</button></div>
-        <p id="quality-note"></p>
-        <label>画面<select id="quality"><option value="auto">实时 · 自适应</option><option value="eco">实时 · 节能</option><option value="still">静态插画</option></select></label>
-        <label>软装<select id="decor"><option value="oak">蜂蜜橡木</option><option value="sage">薄荷海盐</option><option value="lilac">暮色藤萝</option><option value="spring">樱花初春</option><option value="rain">雨夜书房</option><option value="winter">冬日暖炉</option><option value="city">深夜东京</option><option value="festival">夏日祭典</option></select></label>
-        <label>窗边摆件<select id="trinket"><option value="none">留白</option><option value="flowers">一束小花</option><option value="boat">木帆船</option><option value="gift" disabled>纪念礼盒</option></select></label>
-        <label>摆放位置<select id="position"><option value="right">窗边右侧</option><option value="left">窗边左侧</option><option value="table">桌上</option></select></label>
-        <label>座椅<select id="seat"><option value="sofa">沙发</option><option value="bench">长凳</option><option value="chair">单人椅</option></select></label>
-        <label>地毯<select id="rug"><option value="round">圆毯</option><option value="plain">窄毯</option><option value="off">收起</option></select></label>
-        <label>合上窗帘<input id="curtain" type="checkbox"></label>
-        <label>台灯<input id="lamplight" type="checkbox" checked></label>
+      <section id="studio" hidden aria-label="日记与偏好">
+        <header><strong>日记与偏好</strong><button id="studio-close" aria-label="关闭面板">×</button></header>
         <details><summary>声音与桌面</summary>
           <label>主环境音<input id="base-level" type="range" min="0" max="100" value="23"></label>
           <label>远处的声音<input id="far-level" type="range" min="0" max="100" value="11"></label>
-          <label>物件轻响<input id="near-level" type="range" min="0" max="100" value="15"></label>
           <p>在底部开启环境音后生效。</p>
-          <label>动态壁纸<select id="wall"><option value="live">实时小屋</option><option value="off">关闭</option><option value="house-film">海边小屋</option><option value="coast">海岸</option><option value="rain">雨窗</option><option value="tea">清晨</option><option value="night">夜色</option><option value="train">电车</option><option value="aquarium">水族馆</option><option value="festival">夏祭</option><option value="desk">书桌</option></select></label>
+          <label>动态壁纸<select id="wall"><option value="off">关闭</option><option value="coast">海岸</option><option value="rain">雨窗</option><option value="tea">清晨</option><option value="night">夜色</option><option value="train">电车</option><option value="aquarium">水族馆</option><option value="festival">夏祭</option><option value="desk">书桌</option></select></label>
           <label>播放屏幕<select id="wall-display"></select></label>
           <label><input type="checkbox" id="wall-restore">下次启动时恢复壁纸</label>
           <p id="wall-note" role="status">退出 Mai 后恢复系统桌面。</p>
@@ -1046,7 +993,6 @@
         </details>
         <details id="performance"><summary>运行情况</summary><p></p></details>
       </section>
-      <button type="button" id="room-actor" hidden aria-label="和麻衣打个招呼"><canvas width="192" height="208"></canvas><span role="status"></span></button>
       <section class="room-caption">
         <time></time>
         <h2></h2>
@@ -1104,7 +1050,7 @@
       </div>
       <canvas width="1280" height="720" aria-label="回忆短片预览"></canvas>
       <div class="reel-tools">
-        <button type="button" id="project-reel">在电视上看</button><button type="button" data-preview>播放预览</button>
+        <button type="button" data-preview>播放预览</button>
         <input type="range" min="0" max="29.95" step="0.05" value="0" aria-label="短片进度">
         <button type="button" class="button button--primary" data-export>导出视频</button>
       </div>
@@ -1148,9 +1094,6 @@
     <script src="studio/sizes.js"></script>
     <script src="chat/seasons.js"></script>
     <script src="seaside-light.js"></script>
-    <script src="studio/room-data.js"></script>
-    <script src="studio/cafe-data.js"></script>
-    <script src="studio/life.js"></script>
     <script src="studio/atmosphere.js"></script>
     <script src="studio/control.js"></script>
     <script src="chat/seaside.js"></script>

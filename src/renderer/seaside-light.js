@@ -1,4 +1,3 @@
-// Shared local clock for the full room and the transparent desktop miniature.
 window.seasideLight = (weather = '', now = new Date()) => {
   const h = now.getHours() + now.getMinutes() / 60;
   if (/雨|雷|rain/.test(weather)) return 'rain';

@@ -1,30 +1,17 @@
 (() => {
   const $ = (s) => document.querySelector(s),
     api = window.maiPet,
-    view = $('.room-view'),
     room = $('#quiet-room'),
     panel = $('#studio');
   const toggle = $('#studio-toggle'),
-    quality = $('#quality'),
-    note = $('#quality-note'),
     wall = $('#wall');
-  let active,
-    world,
-    loading = false,
-    failed = false,
-    mail = false,
-    metricsTimer,
-    revision = 0;
-  for (const el of panel.querySelectorAll('#quality,#decor,#trinket,#lamplight,[type=range]')) {
+  let metricsTimer, revision = 0;
+  for (const el of panel.querySelectorAll('[type=range]')) {
     const key = 'mai.studio.' + el.id,
       v = localStorage.getItem(key);
-    if (v != null) {
-      if (el.type === 'checkbox') el.checked = v === 'true';
-      else if (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === v)) el.value = v;
-    }
+    if (v != null) el.value = v;
     el.oninput = () => {
-      localStorage.setItem(key, el.type === 'checkbox' ? el.checked : el.value);
-      if (el === quality) failed = false;
+      localStorage.setItem(key, el.value);
       window.maiLiving.sync();
     };
   }
@@ -34,6 +21,7 @@
     measure();
     if (open) {
       $('#studio-close').focus();
+      if (!api.setMovingWallpaper) return;
       api
         .setMovingWallpaper('status')
         .then(async (k) => {
@@ -48,88 +36,25 @@
         .catch(() => {});
     }
   }
-  toggle.onclick = () => show(panel.hidden);
+  toggle.onclick = () => {
+    $('#room-tools').hidePopover();
+    show(panel.hidden);
+  };
   $('#studio-close').onclick = () => {
     show(false);
-    toggle.focus();
+    $('#scene-more').focus();
   };
   room.addEventListener('cancel', (e) => {
     if (!panel.hidden) {
       e.preventDefault();
       show(false);
-      toggle.focus();
+      $('#scene-more').focus();
     }
   });
   room.addEventListener('close', () => show(false));
   room.addEventListener('pointerdown', (e) => {
     if (!panel.hidden && !panel.contains(e.target) && !toggle.contains(e.target)) show(false);
   });
-  for (const button of panel.querySelectorAll('[data-lens]'))
-    button.onclick = () => {
-      world?.preset(button.dataset.lens);
-      show(false);
-    };
-  function setNote() {
-    $('#lenses').hidden = !world;
-    $('#decor').disabled = $('#trinket').disabled = $('#lamplight').disabled = !world;
-    note.textContent =
-      active?.key !== 'house'
-        ? '到海边小屋调整镜头和软装。'
-        : world
-          ? '拖动画面转动视角，滚轮缩放。按住 Alt 显示物件。'
-          : failed
-            ? '实时画面暂不可用，已使用静态插画。'
-            : loading
-              ? '正在点亮小屋…'
-              : '静态插画 · 实时画面暂停';
-  }
-  let previous, place;
-  function stop() {
-    if (world) previous = world.snapshot();
-    world?.dispose();
-    world = null;
-  }
-  function fallback() {
-    failed = true;
-    stop();
-    setNote();
-  }
-  async function reconcile() {
-    if (active.key !== 'house' || active.paused || quality.value === 'still' || failed) {
-      stop();
-      setNote();
-      return;
-    }
-    if (world && place !== window.maiLifeRoom.settings().cafe) stop();
-    if (!world && !loading) {
-      loading = true;
-      setNote();
-      try {
-        const { createWorld } = await import('./world.mjs');
-        if (active.key === 'house' && !active.paused && quality.value !== 'still') {
-          place = window.maiLifeRoom.settings().cafe;
-          world = createWorld(view, $('#room-actor'), fallback, { previous, cafe: place });
-        }
-      } catch (error) {
-        console.warn('实时画面不可用', error.message);
-        fallback();
-      } finally {
-        loading = false;
-      }
-    }
-    world?.update({
-      ...window.maiLifeRoom.settings(),
-      snow: /雪/.test(active.policy.weather),
-      rain: /雨|雷/.test(active.policy.weather),
-      focus: active.timer.active,
-      ornament: $('#trinket').value,
-      theme: $('#decor').value,
-      lamp: $('#lamplight').checked,
-      economy: quality.value === 'eco',
-      mail
-    });
-    setNote();
-  }
   const display = $('#wall-display'),
     remember = $('#wall-restore');
   display.onchange = remember.onchange = () => {
@@ -156,12 +81,10 @@
     const id = ++revision;
     clearTimeout(metricsTimer);
     if (panel.hidden || !$('#performance').open) return;
-    const m = world?.metrics();
     try {
       const rows = await api.sceneMetrics();
       if (id !== revision) return;
       $('#performance p').textContent =
-        (m ? m.fps + ' 帧/秒 · ' + m.width + ' px · ' + m.calls + ' 次绘制\n' : '') +
         rows.map((r) => r.type + ' · CPU ' + r.cpu.toFixed(1) + '% · ' + r.mb + ' MB').join('\n');
       metricsTimer = setTimeout(measure, 2000);
     } catch {
@@ -244,43 +167,4 @@
   };
   $('#save-note').onclick = () => journal('save');
   $('#delete-note').onclick = () => journal('delete');
-  let hint;
-  function reveal() {
-    room.classList.remove('subtle');
-    clearTimeout(hint);
-    hint = setTimeout(() => room.classList.add('subtle'), 3300);
-  }
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Alt' && room.open) room.classList.add('explore');
-  });
-  for (const event of ['keyup', 'blur'])
-    window.addEventListener(event, () => room.classList.remove('explore'));
-  window.maiStudio = {
-    mail(value) {
-      mail = value;
-      if (active) reconcile();
-    },
-    update(key, policy, timer, paused) {
-      if (active?.key !== key) {
-        reveal();
-        show(false);
-      }
-      active = { key, policy, timer, paused };
-      if (key !== 'house' || policy.paused) $('#watch').pause();
-      const daily = window.maiLifeRoom.state;
-      $('#chapter').textContent = daily
-        ? daily.label + ' · ' + daily.schedule + '\n《' + daily.book + '》 第 ' + daily.page + ' 页'
-        : policy.activity || policy.label || '';
-      window.maiAir.paint(key, paused);
-      reconcile();
-    },
-    async interact(id) {
-      window.maiAir.chime(id);
-      if (!world) return false;
-      world.interact(id);
-      await new Promise((resolve) => setTimeout(resolve, 380));
-      return true;
-    },
-    metrics: () => world?.metrics()
-  };
 })();

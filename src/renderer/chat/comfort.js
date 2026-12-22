@@ -194,8 +194,8 @@
     }
   };
 
-  const levels = ['base-level','far-level','near-level'].map($);
-  const mixes = [['轻声', 12, 5, 4], ['均衡', 23, 11, 15], ['远景', 12, 24, 6]];
+  const levels = ['base-level','far-level'].map($);
+  const mixes = [['轻声', 12, 5], ['均衡', 23, 11], ['远景', 12, 24]];
   const selectedMix = () => mixes.findIndex(m => levels.every((level, i) => Number(level.value) === m[i+1]));
   function showMix() {
     $('sound-preset').textContent = '声音搭配 · ' + (mixes[selectedMix()]?.[0] || '自定义');
@@ -206,16 +206,15 @@
     const mix = mixes[(selectedMix()+1) % mixes.length];
     levels.forEach((level,i) => { level.value = mix[i+1]; level.dispatchEvent(new Event('input')); });
   };
-  $('visit-cafe').onclick = () => $('go-cafe').click();
   const placeButtons = [...choices.querySelectorAll('button[data-key]')];
   function sortPlaces() {
-    const groups = new Map(['我的收藏','四季风景','日常生活','互动空间'].map(name => [name, []]));
+    const groups = new Map(['我的收藏','四季风景','日常生活'].map(name => [name, []]));
     for (const button of placeButtons) {
       const key = button.dataset.key;
       if (!key) continue;
       const favorite = favorites.has(key);
       button.classList.toggle('favorite-place', favorite);
-      const group = favorite ? '我的收藏' : ['house','cafe'].includes(key) ? '互动空间'
+      const group = favorite ? '我的收藏'
         : window.maiSeasons.scenic(key) ? '四季风景' : '日常生活';
       groups.get(group).push(button);
     }
@@ -231,17 +230,11 @@
     }
   }
   sortPlaces();
-  const here = () => {
-    const key = window.maiLiving.currentPlace();
-    return key === 'house' && window.maiLifeRoom.settings().cafe ? 'cafe' : key;
-  };
+  const here = () => window.maiLiving.currentPlace();
+
   tools.addEventListener('beforetoggle', () => {
     $('place-favorite').textContent = favorites.has(here()) ? '取消收藏' : '收藏这里';
     $('place-default').textContent = localStorage.getItem('mai.preferred-place') === here() ? '恢复跟随时间' : '下次还来这里';
-    const cafe = window.maiLifeRoom.settings().cafe;
-    $('visit-cafe').hidden = here() === 'cafe';
-    room.querySelector('[data-home]').hidden = here() === 'house' && !cafe;
-    $('studio-toggle').hidden = !['house','cafe'].includes(here());
   });
   $('place-favorite').onclick = () => {
     toggle(favorites, here());

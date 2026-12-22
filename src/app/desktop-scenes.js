@@ -13,8 +13,6 @@ const clips = [
   'festival',
   'train',
   'aquarium',
-  'house-film',
-  'live'
 ];
 
 async function attachDesktop(win) {
@@ -39,46 +37,32 @@ function createDesktopScenes({
   BrowserWindow,
   screen,
   storage,
-  getPet,
   getPolicy,
   guard,
   attach = attachDesktop
 }) {
   const file = path.join(storage.userDataDirectory, 'mai-mini-room.json');
-  let state = { size: 0, lock: false, pass: false },
+  let state = {},
     protectedFile = false;
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (
-      ![0, 1, 2, 3].includes(value.size) ||
-      typeof value.lock !== 'boolean' ||
-      typeof value.pass !== 'boolean'
-    )
-      throw Error();
-    state = value;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error();
+    state = { wall: clips.includes(value.wall?.name) ? value.wall : null };
   } catch (error) {
     protectedFile = error.code !== 'ENOENT';
   }
   let wall = null,
     key = 'off',
     displayId;
-  function apply() {
-    const pet = getPet();
-    if (!pet || pet.isDestroyed()) return;
-    pet.setIgnoreMouseEvents(!!state.size && state.pass);
-    pet.webContents.send('pet:mini-options', { locked: !!state.size && state.lock });
-  }
   function configure(change) {
     const next = { ...state, ...change };
-    if (!next.size) next.pass = false;
     try {
       guard();
       if (!protectedFile) writeJsonAtomic(file, next);
     } catch {
-      console.warn('小屋偏好仅本次生效');
+      console.warn('壁纸偏好仅本次生效');
     }
     state = next;
-    apply();
   }
   function stop() {
     const active = wall;
@@ -89,16 +73,6 @@ function createDesktopScenes({
   function sync() {
     if (!wall || wall.isDestroyed()) return;
     const p = getPolicy();
-    if (key === 'live')
-      wall.webContents.send('wall:home', {
-        decor: p.home?.decor,
-        spot: p.home?.spot,
-        activity: p.home?.activity,
-        seed: p.home?.seed,
-        stage: p.home?.stage,
-        outfit: p.outfit,
-        delivery: !!p.home?.delivery
-      });
     wall.webContents.send('wall:pause', !!(p.paused || p.generating || p.limited || p.reduced));
   }
   async function wallpaper(input) {
@@ -180,11 +154,6 @@ function createDesktopScenes({
     });
   });
   return {
-    get state() {
-      return state;
-    },
-    configure,
-    apply,
     wallpaper,
     resume,
     sync

@@ -1,7 +1,5 @@
 (() => {
   const room = document.querySelector('#quiet-room');
-  const actor = document.querySelector('#room-actor');
-  const caption = actor.querySelector('span');
   const art = {
     station: ['樱花车站', '下一班还有几分钟。陪我看看花吧。'],
     campus: ['春日校园', '放学了。今天走远一点的那条路？'],
@@ -42,18 +40,13 @@
   }
   watchDensity();
   function backdrop(node, key) {
-    if (key === 'house') {
-      node.style.backgroundImage = 'url("media/living/house/' + window.seasideLight() + '.png")';
-      return;
-    }
     node.style.backgroundImage = 'url("media/living/seasons/' + key + '.png")';
   }
   function landscape(host, key) {
     if (host === view) fitRoom(key);
     host.querySelector('.season-art')?.remove();
     if (!scenic(key)) {
-      if (key === 'house') backdrop(host, key);
-      else if (host === view) host.style.removeProperty('background-image');
+      if (host === view) host.style.removeProperty('background-image');
       else host.style.backgroundImage = 'url("media/living/' + key + '.jpg")';
       return;
     }
@@ -74,138 +67,6 @@
       layer.append(leaf);
     }
   }
-  const player = window.MaiPetSprites.createPlayer(actor.querySelector('canvas').getContext('2d'), true);
-  let loaded = '',
-    requested = '',
-    frame,
-    still = true,
-    action = '',
-    scene = '',
-    greeting = 0,
-    taps = 0,
-    tappedAt = 0;
-  let poseStarted = 0,
-    focused = false,
-    lastPose = '';
-  let outfit = 'original',
-    received = false;
-  const attire = window.maiWardrobe;
-  function change(state) {
-    outfit = window.MaiPetCatalog.normalize(state?.outfitId);
-    window.maiLiving?.sync();
-  }
-  attire?.onChanged?.((state) => {
-    received = true;
-    change(state);
-  });
-  attire
-    ?.get?.()
-    .then((state) => {
-      if (!received) change(state);
-    })
-    .catch(() => {});
-  function paint() {
-    clearTimeout(frame);
-    if (!scene || !loaded || document.hidden) return;
-    const time = performance.now();
-    if (!greeting) {
-      const phase = (time - poseStarted) % 24000;
-      const pose =
-        (scene === 'house' && actor.dataset.movePose) ||
-        (focused || phase < 4200 || action === 'sleep' ? action : 'idle');
-      if (lastPose !== pose) {
-        player.setAction(pose, time);
-        lastPose = pose;
-      }
-    }
-    const delay = player.draw(time, still);
-    if (!still) frame = setTimeout(paint, Math.ceil(delay));
-  }
-  function react() {
-    const now = Date.now();
-    taps = now - tappedAt < 1800 ? taps + 1 : 1;
-    tappedAt = now;
-    const secret = taps === 3;
-    if (secret) taps = 0;
-    const message = secret ? '好啦，第三次了。我一直都在。' : actor.dataset.detail;
-    caption.textContent = message;
-    player.setAction(secret ? 'love' : 'wave', performance.now(), true);
-    paint();
-    clearTimeout(greeting);
-    greeting = setTimeout(
-      () => {
-        caption.textContent = '';
-        greeting = 0;
-        lastPose = action;
-        player.setAction(action, performance.now(), true);
-        paint();
-      },
-      secret ? 4200 : 3000
-    );
-  }
-  actor.onclick = react;
-  function sync(key, quiet, timer, policy, special) {
-    const next = key === 'house' && room.open && !document.querySelector('#mai-mail[open],#mai-reel[open]') ? key : '';
-    if (!next) {
-      actor.hidden = true;
-      requested = '';
-      clearTimeout(frame);
-      clearTimeout(greeting);
-      greeting = 0;
-      scene = '';
-      caption.textContent = '';
-      return;
-    }
-    const target = timer.active && timer.mode !== 'rest' ? 'school' : outfit;
-    actor.dataset.detail = special
-      ? special + '，信箱里有东西给你。'
-      : timer.active
-        ? '我陪你。先把手边的事做完吧。'
-        : policy.detail
-          ? '今天带了' + policy.detail + '。'
-          : '嗯，我在听。';
-    const pose = !timer.active ? 'idle' : timer.mode === 'rest' ? 'sleep' : 'outfitPrimary';
-    if (
-      scene === next &&
-      focused === Boolean(timer.active) &&
-      still === quiet &&
-      pose === action &&
-      requested === target &&
-      loaded === target
-    )
-      return;
-    scene = next;
-    still = quiet;
-    action = pose;
-    focused = Boolean(timer.active);
-    poseStarted = performance.now();
-    clearTimeout(frame);
-    clearTimeout(greeting);
-    greeting = 0;
-    caption.textContent = '';
-    requested = target;
-    function draw() {
-      lastPose = action;
-      player.setAction(action, performance.now(), true);
-      paint();
-    }
-    if (loaded === target) {
-      actor.hidden = false;
-      return draw();
-    }
-    actor.hidden = true;
-    window.MaiPetSprites.load(target)
-      .then((asset) => {
-        if (target !== requested) return;
-        player.setAsset(asset);
-        loaded = target;
-        actor.hidden = false;
-        draw();
-      })
-      .catch(() => {
-        if (target === requested) actor.hidden = true;
-      });
-  }
   const sound = new Audio();
   sound.hidden = true;
   room.append(sound);
@@ -223,7 +84,6 @@
         rain: 'rain',
         train: 'train',
         aquarium: 'waves',
-        house: room.dataset.light === 'rain' ? 'rain' : 'fireplace',
         coast: 'waves',
         beach: 'waves',
         lanterns: 'summer-night',
@@ -244,5 +104,5 @@
           room.querySelector('.room-caption small').textContent = '环境音无法播放，请重新开启。';
       });
   }
-  window.maiSeasons = { art, scenic, backdrop, landscape, sync, listen };
+  window.maiSeasons = { art, scenic, backdrop, landscape, listen };
 })();

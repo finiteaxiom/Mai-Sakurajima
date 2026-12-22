@@ -2,7 +2,7 @@ const { AttachmentError } = require('./attachments/workspace-capability-gateway'
 
 // 允许携带产品内的地点名，拒绝自由文本进入系统指令。
 const places = new Set(['樱花车站','春日校园','夏日海风','夏日祭典','银杏小径','黄昏图书馆','窗外初雪','圣诞灯街',
-  '海边小屋','湘南咖啡馆','深夜列车','蓝色水族馆','清晨的红茶','午后书桌','湘南海边的晚班电车','窗外的雨','夏日烟花','深夜的房间']);
+  '深夜列车','蓝色水族馆','清晨的红茶','午后书桌','湘南海边的晚班电车','窗外的雨','夏日烟花','深夜的房间']);
 
 function registerChatIpc({
   assertProductDataWritable, data, sanitizeMessages, conversationState, chatRequestLifecycle,

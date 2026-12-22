@@ -66,7 +66,6 @@
     $('message-input').focus();
   }
   for (const [key, [name]] of Object.entries(living.scenes)) {
-    if (key === 'house') continue;
     const button = document.createElement('button');
     button.dataset.scene = key;
     button.textContent = name;
@@ -106,7 +105,7 @@
     tick();
     interval = setInterval(tick, 1000);
     const preferred = localStorage.getItem('mai.preferred-place');
-    select(art.dataset.place || (Object.hasOwn(living.scenes,preferred) && preferred !== 'house' ? preferred : 'station'));
+    select(art.dataset.place || (Object.hasOwn(living.scenes,preferred) ? preferred : 'station'));
   };
   $('leave-mai').onclick = leave;
   for (const id of ['mai-sound','mai-music','mai-motion']) {
@@ -149,7 +148,7 @@
   }, true);
   focus.onclick = () => document.querySelector('[data-focus]').click();
   $('mai-diary').onclick = () => {
-    living.open('house');
+    living.open(art.dataset.place);
     if ($('studio').hidden) $('studio-toggle').click();
     $('journal').open = true;
     $('journal').querySelector('summary').focus();

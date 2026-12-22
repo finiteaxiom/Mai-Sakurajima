@@ -194,7 +194,6 @@ let scenePolicy = { paused: false, limited: false, generating: false };
 function updateScenePolicy(change) {
   scenePolicy = { ...scenePolicy, ...change };
   desktopScenes.sync();
-  if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('living:policy',scenePolicy);
   if (chatWindow && !chatWindow.isDestroyed()) chatWindow.webContents.send('living:policy', scenePolicy);
 }
 embeddedProvider.events.on('generating', () => updateScenePolicy({ generating: true }));
@@ -295,13 +294,6 @@ function knowledgePath() {
 }
 
 let residence;
-function broadcastHome(){
-  const snapshot=residence.read();
-  for(const win of [chatWindow,mainWindow]){
-    if(win&&!win.isDestroyed())win.webContents.send('living:home-state',snapshot);
-  }
-  desktopScenes.sync();
-}
 function snapshotUserDataForBackup() {
   return {
     appVersion: app.getVersion(),
@@ -345,7 +337,7 @@ async function restoreUserBackup() {
     },
     setProtectionState: (state) => { productDataWriteProtection.state = state; },
     freezeAfterRollbackFailure: freezeProductDataWritesAfterRollbackFailure,
-    adoptState: state=>{adoptRestoredState(state);broadcastHome()},
+    adoptState: adoptRestoredState,
     refreshViews: refreshAfterRestore
   });
 }
@@ -424,7 +416,7 @@ function applyLoginSetting(enabled) {
 
 let windowManager;
 const desktopScenes=require('./desktop-scenes').createDesktopScenes({
-  app,BrowserWindow,screen,storage, getPet:()=>mainWindow, getPolicy:()=>({...scenePolicy,home:residence?.read(),outfit:data.settings.petWardrobe?.outfitId, reduced:data.settings.appearance?.motion!=='full'}),
+  app, BrowserWindow, screen, storage, getPolicy: () => ({ ...scenePolicy, reduced: data.settings.appearance?.motion !== "full" }),
   guard:assertProductDataWritable
 });
 
@@ -503,7 +495,7 @@ function registerIpc() {
   });
 
   registerPetIpc({
-    ipcMain, publicLifeState, publicPetSettings, residence,data, saveSettings, getMainWindow: () => mainWindow,
+    ipcMain, publicLifeState, publicPetSettings, data, saveSettings, getMainWindow: () => mainWindow,
     WINDOW_WIDTH, WINDOW_HEIGHT, clampToDisplays, persistPosition, buildMenu, openChat,
     handlePetHover, setInvisibleMode, openTimerWindow, openAssistantWindow
   });
@@ -523,21 +515,6 @@ function registerIpc() {
   });
 
   const {journal}=residence;
-  function advanceHome(){
-    try{
-      const today=require('../life/living-space').dateKey();
-      const mail=data.memory.livingSpace?.letters?.some(l=>!l.opened&&l.day<=today);
-      residence.tick({paused:scenePolicy.paused,focus:publicReminderState()?.active,mail,
-        away:powerMonitor.getSystemIdleTime()>=600||!chatWindow||chatWindow.isDestroyed()||!chatWindow.isVisible()});
-      broadcastHome();
-    }catch{console.warn('小屋状态未刷新，原存档已保留。')}
-  }
-  if(!automatedSmokeMode){
-    advanceHome();
-    const clock=setInterval(advanceHome,60000);
-    app.on('browser-window-focus',advanceHome);
-    app.once('before-quit',()=>{clearInterval(clock);app.off('browser-window-focus',advanceHome)});
-  }
   const updateJournal = () => { try {journal.tick()} catch {console.warn('日记暂时无法更新，原有内容已保留。')} };
   updateJournal();
   const journalClock=setInterval(updateJournal,15*60000);
@@ -548,7 +525,7 @@ function registerIpc() {
     return data.settings.deepseek.quietUntil || 0;
   });
   require('../life/living-ipc').registerLivingIpc({
-    residence,broadcastHome,journal,wallpaper:key=>desktopScenes.wallpaper(key),
+    journal,wallpaper:key=>desktopScenes.wallpaper(key),
     metrics:()=>app.getAppMetrics().map(({type,cpu,memory})=>({type,cpu:cpu.percentCPUUsage,mb:Math.round(memory.workingSetSize/1024)})),
     ipcMain, isChatSender: isChatAttachmentSender, data, saveMemory, assertProductDataWritable,
     dialog, getChatWindow: () => chatWindow, publicLifeState, modelGateway, getPolicy: () => scenePolicy
@@ -659,7 +636,6 @@ function createLlmDiagnostic(requestPurpose, caller) {
 }
 
 const chatPromptContext = createChatPromptContext({
-  residenceContext:query=>residence?.context(query),
   getMemoryState: () => data.memory,
   getSettings: () => data.settings,
   isDataWritable: productDataWritesAllowed,
@@ -945,7 +921,6 @@ windowManager = createWindowManager({
   setChatWindow: (window) => {
     chatAttachmentGateway.clear();
     chatWindow = window;
-    if(!window){try{residence?.stopMovie()}catch{console.warn("小屋暂不可用")}}
     window?.webContents.on('did-start-navigation', (details) => {
       if (details.isMainFrame && !details.isSameDocument) chatAttachmentGateway.clear();
     });

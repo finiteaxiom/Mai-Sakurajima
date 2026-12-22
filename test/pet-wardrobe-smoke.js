@@ -22,7 +22,7 @@ if (!process.versions.electron) {
   const { createWindowManager } = require('../src/app/window-manager');
   const root = process.env.MAI_WARDROBE_SMOKE_ROOT;
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(root));
-  if(!process.env.MAI_3D)app.disableHardwareAcceleration();
+  app.disableHardwareAcceleration();
   app.whenReady().then(async () => {
     const repo = path.resolve(__dirname, '..'), savedFile = path.join(root, 'settings.json');
     const output = process.env.MAI_WARDROBE_OUTPUT || path.join(repo, 'logs', 'wardrobe-smoke'); fs.mkdirSync(output, { recursive: true });
@@ -32,7 +32,7 @@ if (!process.versions.electron) {
     app.on('web-contents-created', (_event, contents) => contents.on('console-message', details => { if (details.level === 'error') errors.push(details.message); }));
     const noop = () => {};
     const desktopScenes=require('../src/app/desktop-scenes').createDesktopScenes({
-      app,BrowserWindow,screen,storage:{userDataDirectory:root},getPet:()=>pet,getPolicy:()=>({}),guard:noop
+      app,BrowserWindow,screen,storage:{userDataDirectory:root},getPolicy:()=>({}),guard:noop
     });
     const manager = createWindowManager({ desktopScenes,app, BrowserWindow, Menu, Tray, nativeImage, path, rootDirectory: repo, windowWidth: 310, windowHeight: 390,
       getMainWindow: () => pet, setMainWindow: v => { pet = v; }, getChatWindow: () => chat, setChatWindow: v => { chat = v; },
@@ -44,9 +44,6 @@ if (!process.versions.electron) {
     registerPetWardrobeIpc({ ipcMain, rootDirectory: repo, nativeImage, getSettings: () => { if(failRead) throw new Error('fixture read failure'); return settings; },
       saveSettings: () => { if (failSave) throw new Error('fixture disk failure'); fs.writeFileSync(savedFile, JSON.stringify(settings)); },
       openWardrobe: manager.openWardrobe, getWindows: () => [pet, chat, manager.getWardrobeWindow()] });
-    let miniTimer;
-    ipcMain.handle('timer:get-state',()=>({active:!!miniTimer}));
-    ipcMain.handle('timer:start',(_,input)=>{miniTimer=input});
     ipcMain.handle('pet:get-settings', () => settings);
     ipcMain.handle('pet:activity', () => ({ key: 'reading',mail:true, sky: 'rain', endsAt: new Date(Date.now() + 60000).toISOString() }));
     ipcMain.handle('pet:get-context', () => ({ cursor: { x: 0, y: 0 }, bounds: pet && !pet.isDestroyed() ? pet.getBounds() : { x: 40, y: 40, width: 310, height: 390 } }));
@@ -54,44 +51,16 @@ if (!process.versions.electron) {
     const waitFor = async (win, expression) => { for (let i = 0; i < 160; i++) { if (await run(win, expression)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw new Error('UI did not settle: ' + expression); };
     manager.createWindow();
     await new Promise(resolve => pet.webContents.once('did-finish-load', resolve));
-    await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study' && stage.dataset.sky === 'rain'");
-    const miniature = () => manager.buildMenu().items.find(x=>x.label==='状态与陪伴').submenu.items.find(x=>x.label==='海边小屋').submenu.items;
-    miniature()[3].click();
-    await waitFor(pet, "stage.dataset.mini === '3' && stage.style.backgroundImage.includes('rain.png')");
-    await new Promise(resolve=>setTimeout(resolve,500));
-    if(process.env.MAI_3D)await waitFor(pet,"!!document.querySelector('#stage .world')");
-    fs.writeFileSync(path.join(output,'mini.png'),(await pet.webContents.capturePage()).toPNG());
-    await run(pet,`(()=>{
-      const r=stage.getBoundingClientRect();
-      stage.dispatchEvent(new MouseEvent('dblclick',{clientX:r.left+r.width*.64,clientY:r.top+r.height*.44}))
-    })()`);
-    await new Promise(resolve=>setTimeout(resolve,250));
-    assert.equal(miniTimer?.minutes,25);
-    desktopScenes.configure({lock:true,pass:true});
-    await waitFor(pet,"lockedMini && stage.classList.contains('mail-waiting')");
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root,'mai-mini-room.json'))).size,3);
-    desktopScenes.configure({lock:false,pass:false});
+    await waitFor(pet, "spriteSheet.naturalWidth > 0 && scheduledAction === 'study' && stage.dataset.sky === 'rain' && stage.classList.contains('mail-waiting')");
+    assert.ok(!manager.buildMenu().items.find(x=>x.label==='状态与陪伴').submenu.items.some(x=>x.label.includes('小屋')));
     if(process.env.MAI_DESKTOP_CHECK){
       try{
         assert.equal(await desktopScenes.wallpaper('tea'),'tea');
         const wall=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('studio/wall.html'));
         await waitFor(wall,"document.querySelector('video').currentTime>0");
         console.log('Desktop layer attached and playing');
-        if(process.env.MAI_3D){
-          const {display}=await desktopScenes.wallpaper('screens');
-          assert.equal(await desktopScenes.wallpaper({name:'live',display,remember:true}),'live');
-          await desktopScenes.resume();
-          const live=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('wall.html?name=live'));
-          await waitFor(live,"document.querySelector('canvas.world')?.width>300");
-          await waitFor(live,"!!document.querySelector('.source').dataset.spriteFrame");
-          await new Promise(resolve=>setTimeout(resolve,500));
-          fs.writeFileSync(path.join(output,'live.png'),(await live.webContents.capturePage()).toPNG());
-          console.log('Live desktop restored');
-        }
       }finally{await desktopScenes.wallpaper('off')}
     }
-    miniature()[0].click();
-    await waitFor(pet, "!stage.dataset.mini");
     pet.webContents.send('timer:state', { active: true, mode: 'reading' });
     await waitFor(pet, "currentState === 'study'");
     pet.webContents.send('timer:state', { active: false });

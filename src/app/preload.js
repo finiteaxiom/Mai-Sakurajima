@@ -47,8 +47,6 @@ contextBridge.exposeInMainWorld('maiWardrobe', {
 contextBridge.exposeInMainWorld('maiPet', {
   getSettings: () => ipcRenderer.invoke('pet:get-settings'),
   getContext: () => ipcRenderer.invoke('pet:get-context'),
-  home:input=>ipcRenderer.invoke('living:home',input),
-  onHome:callback=>ipcRenderer.on('living:home-state',(_,value)=>callback(value)),
   draftNote:day=>ipcRenderer.invoke('living:draft',day),
   getScene: () => ipcRenderer.invoke('living:scene'),
   journal: input=>ipcRenderer.invoke('living:journal',input),
@@ -77,8 +75,6 @@ contextBridge.exposeInMainWorld('maiPet', {
   openAssistant: (tab) => ipcRenderer.send('pet:open-assistant', tab),
   setHovering: (hovered) => ipcRenderer.send('pet:hover-changed', hovered),
   setInvisibleMode: (enabled) => ipcRenderer.invoke('pet:set-invisible-mode', enabled),
-  onMiniOptions: callback=>ipcRenderer.on('pet:mini-options',(_,state)=>callback(state)),
-  onMiniature: callback => ipcRenderer.on('pet:miniature', (_, size) => callback(size)),
   onAction: (callback) => {
     ipcRenderer.on('pet:action', (_event, action) => callback(action));
   },

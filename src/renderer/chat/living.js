@@ -5,7 +5,6 @@
   const choices = $('#room-choices');
   const scenes = {
     ...window.maiSeasons.art,
-    house: ['海边小屋', '点一点屋里的物件。'],
     train: ['深夜列车', '等过了隧道，就能看到灯了。'],
     aquarium: ['蓝色水族馆', '那条鲸鲨好像又绕回来了。'],
     tea: ['清晨的红茶', '茶还热着，慢慢来。'],
@@ -119,11 +118,10 @@
       reduced.matches ||
       document.body.dataset.maiMotion !== 'full';
     document.body.classList.toggle('quiet-motion', !!quiet);
-    seasons.sync(key, Boolean(quiet || policy.generating || !choices.hidden), timer, policy, special);
     if (room.open) {
       $('[data-promise]').hidden = !policy.due || timer.active;
       $('[data-promise]').textContent = '有个约定到期了 · 查看';
-      room.querySelector('h2').textContent = key==='house'&&window.maiLifeRoom.settings().cafe?'湘南咖啡馆':scenes[key][0];
+      room.querySelector('h2').textContent = scenes[key][0];
       room.querySelector('.room-caption p').textContent =
         !manual && special ? '今天给你留了封信。要拆开看看吗？' : scenes[key][1];
       room.dataset.occasion = !manual && special ? special : '';
@@ -138,7 +136,7 @@
       ]
         .filter(Boolean)
         .join('　·　');
-      const place = key === 'house' && window.maiLifeRoom.settings().cafe ? 'cafe' : key;
+      const place = key;
       for (const button of choices.querySelectorAll('[data-key]')) {
         button.toggleAttribute('data-current', button.dataset.key === place);
         button.setAttribute('aria-pressed', button.dataset.key === (manual ? place : ''));
@@ -159,17 +157,15 @@
       }
     }
     window.maiSeaside.update(
-      room.open ? key : '',
-      policy,
-      timer,
+      room.open ? key : '', policy,
       quiet || policy.generating || next !== $('.room-view') || !choices.hidden
     );
     const home = !$('#mai-room').hidden;
-    const audible = !document.hidden && !policy.paused && !$('#mai-reel[open]') && $('#watch').paused;
+    const audible = !document.hidden && !policy.paused && !$('#mai-reel[open]');
     if (home) $('#mai-room').dispatchEvent(new CustomEvent('listening', {detail: glass && audible}));
     ambience(key, glass, audible);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (!host || key === 'house' || quiet || policy.generating || (!glass && !room.open && seasons.scenic(key))) {
+    if (!host || quiet || policy.generating || (!glass && !room.open && seasons.scenic(key))) {
       clearClip();
       return;
     }
@@ -266,20 +262,13 @@
     expand(false);
     $('[data-switch]').focus();
   });
-  for (const key of ['', ...Object.keys(scenes), 'cafe']) {
+  for (const key of ['', ...Object.keys(scenes)]) {
     const button = document.createElement('button');
     button.dataset.key = key;
-    button.textContent = key === 'cafe' ? '湘南咖啡馆' : key ? scenes[key][0].replace('湘南海边的', '') : '跟随时间';
-    if (key === 'cafe') button.style.backgroundImage = 'url("studio/cafe.png")';
-    else if (key) seasons.backdrop(button, key);
+    button.textContent = key ? scenes[key][0].replace('湘南海边的', '') : '跟随时间';
+    if (key) seasons.backdrop(button, key);
     button.onclick = () => {
-      if (key === 'cafe' || key === 'house') {
-        if (window.maiLifeRoom.settings().cafe !== (key === 'cafe')) {
-          $('#go-' + key).click();
-          return;
-        }
-        manual = 'house';
-      } else manual = key;
+      manual = key;
       expand(false);
       if (!document.body.classList.contains('quiet-motion')) {
         $('.room-view').animate([{opacity:0.72},{opacity:1}], {duration:230, easing:'ease-out'});
@@ -291,11 +280,9 @@
   function open(key = '') {
     const preferred = localStorage.getItem('mai.preferred-place');
     const selected = key || preferred;
-    manual = selected === 'cafe' ? 'house' : Object.hasOwn(scenes, selected) ? selected : '';
+    manual = Object.hasOwn(scenes, selected) ? selected : '';
     if (room.open) { expand(false); return; }
     room.showModal();
-    if (!key && manual === 'house' && window.maiLifeRoom.settings().cafe !== (selected === 'cafe'))
-      $('#go-' + selected).click();
     expand(false);
     tick();
     sync();
@@ -322,16 +309,11 @@
     room.close();
     window.maiPages.open('promises');
   };
-  $('[data-home]').onclick = () => {
-    if (window.maiLifeRoom.settings().cafe) { $('#go-house').click(); return; }
-    manual = 'house';
-    expand(false);
-  };
   $('#room-open').onclick = () => open();
   $('[data-switch]').onclick = () => expand(choices.hidden);
   $('[data-leave]').onclick = () => room.close();
   $('[data-talk]').onclick = () => {
-    window.maiComfort?.offerPlace(current === 'house' && window.maiLifeRoom.settings().cafe ? '湘南咖啡馆' : scenes[current][0]);
+    window.maiComfort?.offerPlace(scenes[current][0]);
     room.close();
     window.maiPages?.close();
     if ($('#moments-overlay:not(.overlay--hidden)')) $('#close-moments').click();
@@ -381,7 +363,6 @@
     try {
       const data = input ? await api.changeMailbox(input) : await api.getMailbox?.();
       if (!data || ticket !== mailVersion) return;
-      window.maiStudio.mail(data.letters.some(letter=>letter.due&&!letter.opened));
       window.maiSeaside.collect(data.keepsakes);
       days = data.days;
       special = data.special || '';
@@ -518,7 +499,7 @@
     }
   }
   window.maiLiving = {
-    scenes, open, currentPlace: () => current, go(key){manual=key;expand(false);sync()},postcard,
+    scenes, open, currentPlace: () => current, postcard,
     sync,
     respond(row, emotion) {
       document.body.dataset.replyTone = ['happy', 'shy', 'excited', 'warm'].includes(emotion)

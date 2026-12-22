@@ -62,6 +62,16 @@ body {
   pointer-events: none;
 }
 .stage[data-sky="snow"]::after { content: "❄"; color: #f5faff; }
+.stage.mail-waiting::before {
+  content: '✉';
+  position: absolute;
+  top: 19%;
+  left: 18%;
+  color: #fff2c9;
+  text-shadow: 0 1px 4px #562410;
+  font-size: 19px;
+  pointer-events: none;
+}
 .stage:active {
   cursor: grabbing;
 }
@@ -229,33 +239,4 @@ body {
 @keyframes focus-bob {
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50% { transform: translateX(-50%) translateY(-3px); }
-}
-
-#stage[data-mini] {
-  --mini: 266px;
-  width: var(--mini);
-  height: calc(var(--mini) * .78);
-  background: center / 138% auto no-repeat;
-  filter: drop-shadow(0 5px 4px #21162852);
-}
-#stage[data-mini="1"] { --mini: 214px; }
-#stage[data-mini="3"] { --mini: 306px; }
-#stage[data-mini] #sprite {
-  width: 24%;
-  height: auto;
-  left: 30%;
-  top: 40%;
-}
-#stage[data-mini].mini-cafe #sprite {
-  left: 26%;
-  top: 39%;
-}
-#stage[data-mini] :is(#prop,#head-glow,#effect-layer) { display:none; }
-#stage[data-mini].mail-waiting::after{
-  content:'✉';position:absolute;left:57%;top:54%;color:#fff2c9;text-shadow:0 1px 4px #562410;font-size:19px
-}
-#stage[data-mini].mini-lamp::before,
-#stage[data-mini].mini-focus::before {
-  content: ''; position:absolute; inset:12% 44% 45% 31%;
-  background:radial-gradient(#ffbf598c,transparent 70%);
 }

@@ -420,8 +420,8 @@ if (!process.versions.electron) {
     await run("byId('scene-more').click();byId('place-favorite').click();byId('scene-pause').click();byId('scene-hide').click()");
     assert.equal(await run("byId('quiet-room').classList.contains('only-landscape')"),true);
     await run("byId('quiet-room').click();document.querySelector('[data-switch]').click()");
-    assert.equal(await run("byId('room-choices').querySelectorAll('section').length"), 4);
-    assert.equal(await run("byId('room-choices').querySelectorAll('button').length"), 19);
+    assert.deepEqual(await run("Array.from(byId('room-choices').querySelectorAll('section'), s => s.getAttribute('aria-label'))"), ['我的收藏','四季风景','日常生活']);
+    assert.equal(await run("byId('room-choices').querySelectorAll('button').length"), 17);
     assert.equal(await run("byId('room-choices').querySelector('section [data-current]').dataset.key"), 'station');
     await run("byId('quiet-room').dispatchEvent(new Event('cancel',{cancelable:true}))");
     assert.ok(await run("byId('room-choices').hidden && byId('quiet-room').open"));

@@ -212,7 +212,6 @@ const AUTONOMOUS_ACTIONS = [
 
 let spriteSheet = new Image();
 let frameTimer;
-let miniHome, projection, suspendMini=false;
 let screenLocked = false;
 let focusMode = '';
 let scheduledAction = '';
@@ -237,19 +236,16 @@ let motionReceived = false;
 desktopApi.onReduceMotion?.(reduced => {
   motionReceived = true;
   userReducedOutfitMotion = reduced;
-  lightMiniature();
   refreshFrame();
 });
 let reducedOutfitMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
   reducedOutfitMotion = event.matches;
-  lightMiniature();
   refreshFrame();
 });
 document.addEventListener('visibilitychange', refreshFrame);
 desktopApi.onScreenLocked?.(locked => {
   screenLocked = locked;
-  lightMiniature();
   refreshFrame();
 });
 
@@ -477,11 +473,6 @@ function runAction(action) {
 
 function localStagePoint(event) {
   const bounds = stage.getBoundingClientRect();
-  if (stage.dataset.mini) {
-    const sprite = stage.querySelector('canvas').getBoundingClientRect();
-    return {x:10 + (event.clientX - sprite.left) * 240 / sprite.width,
-            y:3 + (event.clientY - sprite.top) * 260 / sprite.height};
-  }
   return {
     x: event.clientX - bounds.left,
     y: event.clientY - bounds.top
@@ -507,7 +498,6 @@ stage.addEventListener('pointermove', (event) => {
   }
 
   if (drag.moved) {
-    if(stage.dataset.mini&&lockedMini)return;
     const direction = outfitId === 'original' ? (dx >= drag.lastDx ? 'runRight' : 'runLeft') : 'lifted';
     if (currentState !== direction) {
       setState(direction);
@@ -517,17 +507,6 @@ stage.addEventListener('pointermove', (event) => {
   }
 });
 
-let lockedMini=false;
-desktopApi.onMiniOptions?.(state=>{lockedMini=state.locked});
-function miniPart(event){
-  if(!stage.dataset.mini)return '';
-  const r=stage.getBoundingClientRect();
-  const x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;
-  if(y>.13&&y<.31&&x>.37&&x<.78)return 'window';
-  if(y>.31&&y<.49&&x>.32&&x<.48)return 'lamp';
-  if(y>.31&&y<.56&&x>.48&&x<.76)return 'desk';
-  return '';
-}
 stage.addEventListener('pointerdown', async (event) => {
   if (event.button !== 0) {
     return;
@@ -539,7 +518,6 @@ stage.addEventListener('pointerdown', async (event) => {
     startScreenX: event.screenX,
     startScreenY: event.screenY,
     startPoint: localStagePoint(event),
-    part: miniPart(event),
     origin: null,
     lastDx: 0,
     moved: false
@@ -560,18 +538,8 @@ function finishPointer(event) {
   stage.classList.remove('head-hover');
 
   if (finishedDrag.moved) {
-    if(stage.dataset.mini&&lockedMini){
-      if(pendingOutfit)changeOutfit(pendingOutfit);
-      return;
-    }
     desktopApi.endDrag();
     setState(outfitId === 'original' ? 'jump' : 'land', { duration: 1000 });
-  } else if(finishedDrag.part && event.type==='pointerup'){
-    if(finishedDrag.part==='lamp'){stage.classList.toggle('mini-lamp');lightMiniature()}
-    if(finishedDrag.part==='window'){
-      stage.classList.toggle('mini-evening');
-      lightMiniature();
-    }
   } else if (isHeadPoint(finishedDrag.startPoint)) {
     petHead();
   } else {
@@ -584,16 +552,8 @@ stage.addEventListener('pointerup', finishPointer);
 stage.addEventListener('pointercancel', finishPointer);
 stage.addEventListener('pointerenter', () => desktopApi.setHovering(true));
 stage.addEventListener('pointerleave', () => desktopApi.setHovering(false));
-stage.addEventListener('dblclick', async event => {
+stage.addEventListener('dblclick', () => {
   registerInteraction();
-  const part=miniPart(event);
-  if(part==='desk'&&!focusMode){
-    try{
-      if((await desktopApi.getTimerState?.())?.active)return;
-      await desktopApi.startTimer({minutes:25,mode:'study',label:'一起专注'})}
-    catch{desktopApi.openChat()}
-  }
-  if(part)return;
   desktopApi.openChat();
 });
 
@@ -666,16 +626,14 @@ async function syncDailyActivity() {
   if (document.hidden || !desktopApi.getPetActivity) return;
   try {
     const activity = await desktopApi.getPetActivity();
-    if(activity.home)miniHome=activity.home;
     const actions = {
       sleeping: 'sleep', waking: 'wave', reading: 'study', dinner: 'snack', lunch: 'snack',
       'wind-down': 'sleep', 'late-night': 'lazy', 'morning-work': 'study', 'afternoon-work': 'work',
       'slow-morning': 'snack', 'weekend-rest': 'lazy', movie: 'lazy'
     };
     stage.dataset.sky = activity.sky || '';
-    stage.classList.toggle('mail-waiting',!!activity.mail);
-    lightMiniature();
-    scheduledAction = homeAction()||actions[activity.key] || (activity.sky ? 'lazy' : '');
+    stage.classList.toggle('mail-waiting', !!activity.mail);
+    scheduledAction = actions[activity.key] || (activity.sky ? 'lazy' : '');
     clearTimeout(activityTimer);
     activityTimer = setTimeout(syncDailyActivity, Math.min(300000, Math.max(1000, Date.parse(activity.endsAt) - Date.now())));
   } catch { scheduledAction = ''; }
@@ -687,7 +645,6 @@ function syncFocus(state) {
   const mode = state?.active ? state.mode || 'study' : '';
   if (mode === focusMode) return;
   focusMode = mode;
-  lightMiniature();
   if (drag) return;
   setState('idle');
   scheduleAutonomy();
@@ -754,36 +711,3 @@ desktopApi.onProactiveGreeting((payload) => showAiPayload(payload, true));
 desktopApi.onReminder((payload) => showAiPayload(payload, false));
 desktopApi.onSyndromeVisible((payload) => showAiPayload(payload, false));
 setState('idle');
-
-function homeAction(){return ({read:'study',tea:'snack',music:'lazy',write:'work',rest:'sleep',movie:'lazy',water:'wave',cafe:'snack'})[miniHome?.activity]}
-desktopApi.onHome?.(home=>{miniHome=home;scheduledAction=homeAction()||'';lightMiniature()});
-desktopApi.onScenePolicy?.(policy=>{
-  suspendMini=policy.paused||policy.limited||policy.generating;
-  lightMiniature();
-});
-document.addEventListener('visibilitychange',lightMiniature);
-function lightMiniature() {
-  if (!stage.dataset.mini) return;
-  const light = stage.classList.contains('mini-evening')?'dusk':window.seasideLight(stage.dataset.sky);
-  const cafe=miniHome?.decor.place==='cafe';
-  stage.classList.toggle('mini-cafe', cafe);
-  stage.style.backgroundImage = cafe?'url("studio/cafe.png")':'url("media/living/house/' + light + '.png")';
-  projection??=window.createMaiSatellite?.(stage,document.querySelector('#sprite'),true);
-  projection?.(document.hidden||screenLocked||suspendMini||reducedOutfitMotion||userReducedOutfitMotion?null:{
-    ...miniHome?.decor,spot:miniHome?.spot,cafe,rain:light==='rain',snow:light==='snow',focus:!!focusMode&&focusMode!=='rest',
-    seed:miniHome?.seed,stage:miniHome?.stage,evening:stage.classList.contains('mini-evening'),
-    lamp:stage.classList.contains('mini-lamp')?miniHome?.decor.lamp===false:miniHome?.decor.lamp!==false,delivery:miniHome?.delivery
-  });
-  stage.classList.toggle('mini-focus', Boolean(focusMode && focusMode !== 'rest'));
-}
-desktopApi.onMiniature?.(size => {
-  if ([1,2,3].includes(size)) {
-    stage.dataset.mini = size;
-    lightMiniature();
-  } else {
-    delete stage.dataset.mini;
-    projection?.(null);
-    stage.style.backgroundImage = '';
-    stage.classList.remove('mini-focus','mini-lamp','mini-evening','mini-cafe');
-  }
-});

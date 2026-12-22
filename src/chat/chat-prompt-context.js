@@ -304,8 +304,7 @@ function createChatPromptContext(options = {}) {
     const dynamicSections = [
       ['behavior_patterns', buildBehaviorPatternGuidance(behaviorPatterns)],
       ['world_state', [worldContext(nextWorldState, worldPromptAt),
-        threadContext(state, worldPromptAt, latestUserText, settings.deepseek.memoryEnabled === true,
-          settings.deepseek.memoryEnabled ? options.residenceContext?.(latestUserText) : '')
+        threadContext(state, worldPromptAt, latestUserText, settings.deepseek.memoryEnabled === true)
       ].filter(Boolean).join('\n')],
       ['external_reality', externalReality],
       ['mind_state', renderMindContext(state)],

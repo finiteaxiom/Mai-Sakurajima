@@ -18,47 +18,13 @@ function fixture(t) {
       () => memory,
       () => {},
       () => new Date(now),
-      () => 0
     );
   return { open, now, memory, root, home: open() };
 }
-test('home counts awake minutes only, persists books, delivers once, and waters on different days', (t) => {
-  const { open, now, home } = fixture(t);
-  home.tick();
-  home.act({ action: 'parcel' });
-  assert.throws(() => home.act({ action: 'parcel' }));
-  home.act({ action: 'activity', id: 'read' });
-  now.setMinutes(2);
-  home.tick();
-  assert.equal(home.read().page, 3);
-  home.act({ action: 'plant', seed: 'mint' });
-  home.act({ action: 'water' });
-  assert.throws(() => home.act({ action: 'water' }));
-  home.tick({ away: true });
-  now.setHours(16);
-  home.tick();
-  assert.ok(home.read().note);
-  home.act({ action: 'dismiss' });
-  home.act({ action: 'decor', key: 'place', value: 'cafe' });
-  home.act({ action: 'movie', playing: true });
-  assert.equal(home.read().activity, 'movie');
-  const next = open();
-  assert.notEqual(next.read().activity, 'movie');
-  assert.equal(next.read().page, 3);
-  assert.equal(next.read().decor.place, 'cafe');
-  for (let i = 11; i <= 13; i++) {
-    now.setDate(i);
-    now.setHours(18);
-    next.tick();
-  }
-  assert.equal(next.read().stage, 4);
-  assert.equal(next.read().watered, true);
-  assert.equal(next.read().delivery, '');
-  next.markOccasions([{ day: '2026-04-13' }]);
-  assert.equal(next.read().delivery, '2026-04-13');
-  assert.equal(next.context('普通消息'), '');
-  assert.match(next.context('读到第几页了'), /第3页/);
-  assert.throws(() => next.act({ action: 'decor', key: 'place', value: 'outside' }));
+test('fresh installs only persist the journal', (t) => {
+  const { home } = fixture(t);
+  assert.equal(home.snapshot().home, undefined);
+  assert.equal(fs.existsSync(home.paths.home), false);
 });
 test('late changes refresh only automatic entries, including after restart', (t) => {
   const { home, open, now, memory } = fixture(t),
@@ -81,10 +47,13 @@ test('late changes refresh only automatic entries, including after restart', (t)
 });
 test('complete backup restores both stores atomically and keeps them for legacy bundles', (t) => {
   const { root, home, open } = fixture(t);
-  home.act({ action: 'plant', seed: 'cosmos' });
+  const previous = { version: 1, first: '2026-04-10', decor: { place: 'cafe' },
+    energy: 78, activity: 'read', last: 0, absent: 0, pages: 0, minutes: 0,
+    gifts: [], waters: [], history: [], seed: 'cosmos' };
+  fs.writeFileSync(home.paths.home, JSON.stringify(previous));
   home.journal.run({ action: 'save', text: '旧日记' });
   const file = path.join(root, 'backup.json'),
-    values = home.snapshot();
+    values = open().snapshot();
   const item = (k) => path.join(root, k + '.json');
   function restore(residence) {
     const bundle = createBackupBundle({ residence });
@@ -110,18 +79,17 @@ test('complete backup restores both stores atomically and keeps them for legacy 
     });
   }
   home.journal.run({ action: 'save', text: '新日记' });
-  home.act({ action: 'plant', seed: 'mint' });
+  fs.writeFileSync(home.paths.home, JSON.stringify({...previous, seed: 'mint'}));
   restore();
   assert.equal(open().journal.run().text, '新日记');
   assert.throws(() => restore({ ...values, home: {} }));
-  assert.equal(open().read().seed, 'mint');
+  assert.equal(open().snapshot().home.seed, 'mint');
   restore(values);
   assert.equal(open().journal.run().text, '旧日记');
-  assert.equal(home.read().seed, 'cosmos');
-  assert.equal(open().read().seed, 'cosmos');
+  assert.equal(home.snapshot().home.seed, 'cosmos');
+  assert.equal(open().snapshot().home.seed, 'cosmos');
   fs.writeFileSync(home.paths.home, 'bad');
   const blocked = open();
-  assert.throws(() => blocked.act({ action: 'note' }));
   assert.throws(() => blocked.prepare(values));
   assert.equal(fs.readFileSync(home.paths.home, 'utf8'), 'bad');
 });

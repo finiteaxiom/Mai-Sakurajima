@@ -16,8 +16,6 @@ function registerLivingIpc({
   publicLifeState,
   modelGateway,
   journal,
-  residence,
-  broadcastHome,
   wallpaper,
   metrics,
   getPolicy
@@ -27,11 +25,6 @@ function registerLivingIpc({
       if (!isChatSender(event)) throw new Error('请在聊天窗口操作。');
       return action(input);
     });
-  handle('home', (input) => {
-    const view = residence.act(input);
-    if (input.action !== 'read') broadcastHome?.();
-    return view;
-  });
   handle('draft', async (day) => {
     const { facts } = journal.run({ day });
     if (!facts || !modelGateway?.configured()) throw Error('今天没有可用足迹，或内置模型暂不可用');
@@ -74,12 +67,10 @@ function registerLivingIpc({
   handle('scene', () => {
     const { weatherEnabled, weather } = publicLifeState();
     const { key, label, endsAt, detail, activity } = dailyThread(new Date());
-    const home = residence?.read();
     return {
       key,
-      home,
-      detail: home?.book || detail,
-      activity: home?.label || activity,
+      detail,
+      activity,
       due: duePromise(data?.memory || {}, Date.now())?.title || '',
       label,
       endsAt,
@@ -89,7 +80,6 @@ function registerLivingIpc({
   });
   function mailbox() {
     const view = publicSpace(data.memory);
-    if (residence?.markOccasions(view.cards)) broadcastHome?.();
     return view;
   }
   handle('mail', mailbox);

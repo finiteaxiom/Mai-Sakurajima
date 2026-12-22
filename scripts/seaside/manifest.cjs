@@ -37,11 +37,6 @@ for (const name of illustrations) {
   sizes[id] = frame;
   assert.deepEqual(dimensions('motion/' + id + '.mp4'), frame.map(n => n + n % 2), id);
 }
-sizes.house = dimensions('house/day.png');
-assert.deepEqual(dimensions('../../studio/cafe.png'), sizes.house);
-assert.ok(dimensions('../../studio/bay.png')[0] >= 1920);
-for (const light of ['night', 'dusk', 'sleep', 'rain'])
-  assert.deepEqual(dimensions('house/' + light + '.png'), sizes.house);
 for (const [id, [w, h]] of Object.entries(sizes)) assert.ok(w >= 1600 && h > 0, id);
 for (const key of ['birds', 'fireplace', 'rain', 'summer-night', 'train', 'waves', 'wind'])
   assert.equal(fs.readFileSync(path.join(dir, key + '.ogg')).toString('ascii', 0, 4), 'OggS');
@@ -51,5 +46,5 @@ else assert.equal(fs.readFileSync(file, 'utf8').replace(/\r/g, ''), js, '请使�
 console.log(
   'Verified',
   Object.keys(sizes).length,
-  'frames, matched videos, 5 room plates, cafe, panorama and 7 sound layers'
+  'frames, matched videos and 7 sound layers'
 );
