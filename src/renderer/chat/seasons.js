@@ -55,6 +55,8 @@
     layer.className = 'season-art';
     if (host !== view) backdrop(layer, key);
     host.prepend(layer);
+    // The companion films already contain their own weather and light.
+    if (host === view) return;
     const effect = ['station', 'campus', 'ginkgo', 'lights', 'snow'].includes(key) ? 'drift' : 'shine';
     for (let i = 0; i < (effect === 'drift' ? 25 : 16); i++) {
       const leaf = host.ownerDocument.createElement('i');

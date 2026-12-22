@@ -136,6 +136,8 @@
 }
 #mai-art[data-place=desk] .sheer {left:23%;width:15%;height:39%}
 #mai-art.still-season .glass-weather {display:none}
+/* Keep curtain movement, but avoid doubling the lighting and dust in the films. */
+#mai-art.scene-playing .glass-weather :is(.mote,.sunbeam,.lamplight) {display:none}
 @keyframes glass-sun {from {opacity:.24;transform:translateX(-9%)} to {opacity:.94;transform:translateX(9%)}}
 @keyframes glass-breeze {from {transform:skewX(-4deg)} to {transform:skewX(5deg)}}
 @keyframes glass-mote {0%,100% {opacity:0} 43% {opacity:.75} 100% {transform:translate(28px,-68px)}}

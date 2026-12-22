@@ -1,7 +1,6 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const room = $('#quiet-room'),
-    view = $('.room-view');
+  const room = $('#quiet-room');
   const shelf = document.createElement('details');
   shelf.className = 'keepsakes';
   const title = document.createElement('summary');
@@ -78,22 +77,8 @@
     localStorage.setItem(hiddenKey, [...hidden].join(','));
     collect(records);
   }
-  const weather = document.createElement('div');
-  weather.className = 'sea-weather';
-  view.append(weather);
-  for (let i = 0; i < 40; i++) {
-    const drop = document.createElement('i');
-    drop.style.left = ((17 * i) % 100) + '%';
-    drop.style.animationDelay = -(i * 1.57) + 's';
-    drop.style.animationDuration = 2 + (i % 5) + 's';
-    weather.append(drop);
-  }
-  function update(key, policy, paused) {
-    room.classList.toggle('quiet-art', !!paused);
-    const light = window.seasideLight(policy.weather);
-    document.body.dataset.daylight = light;
-    window.maiAir.paint(key, paused);
-    weather.dataset.effect = key;
+  function update(policy) {
+    document.body.dataset.daylight = window.seasideLight(policy.weather);
   }
   window.maiSeaside = { update, collect };
 })();

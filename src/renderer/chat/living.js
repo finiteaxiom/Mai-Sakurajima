@@ -156,10 +156,7 @@
         host.dataset.landscape = key;
       }
     }
-    window.maiSeaside.update(
-      room.open ? key : '', policy,
-      quiet || policy.generating || next !== $('.room-view') || !choices.hidden
-    );
+    window.maiSeaside.update(policy);
     const home = !$('#mai-room').hidden;
     const audible = !document.hidden && !policy.paused && !$('#mai-reel[open]');
     if (home) $('#mai-room').dispatchEvent(new CustomEvent('listening', {detail: glass && audible}));
@@ -195,7 +192,7 @@
     video.addEventListener('error', () => {
       if (video === clip) clearClip();
     });
-    // Keep the poster underneath and seasonal particles above the character.
+    // Leave the poster in place until the first video frame is ready.
     (host.querySelector('.season-art') || host).prepend(video);
     // Show the illustration immediately. Avoid allocating decoders for fleeting visits.
     const source = 'media/living/' + (glass || room.open ? 'motion/' : '') + key + '.mp4';

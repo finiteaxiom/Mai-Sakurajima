@@ -1,13 +1,3 @@
-.air-film {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.air-film {
-  pointer-events: none;
-  z-index: 1;
-}
 #quiet-room #studio {
   position: absolute;
   right: clamp(10px, 3vw, 48px);

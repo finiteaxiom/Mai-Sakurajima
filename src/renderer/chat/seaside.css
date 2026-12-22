@@ -18,65 +18,6 @@
 #quiet-room .keepsakes summary:hover {
   color: #ffce92;
 }
-.sea-weather {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
-}
-.sea-weather i {
-  display: none;
-}
-#quiet-room:not(.quiet-art)
-  .sea-weather[data-effect='rain']
-  i {
-  position: absolute;
-  display: block;
-  top: -6%;
-  width: 2px;
-  height: 5%;
-  background: linear-gradient(transparent, #effcff8c);
-  animation: sea-drop linear infinite;
-}
-#quiet-room:not(.quiet-art) .sea-weather[data-effect='rain']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 39%, #ffd59335, transparent 60%);
-  animation: sea-car 15s linear infinite;
-}
-#quiet-room:not(.quiet-art) .sea-weather[data-effect='coast']::after {
-  content: '';
-  position: absolute;
-  left: 72%;
-  top: 57%;
-  width: 5px;
-  height: 5px;
-  background: #fa876a;
-  box-shadow: 0 0 8px 3px #ff8855;
-  border-radius: 50%;
-  animation: sea-signal 2s infinite;
-}
-@keyframes sea-signal {
-  50% {
-    opacity: 0.12;
-  }
-}
-@keyframes sea-drop {
-  to {
-    transform: translate(-2cqw, 110cqh);
-  }
-}
-@keyframes sea-car {
-  0%,
-  70% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   body[data-mai-motion='full']:not(.quiet-motion) #quiet-room[open] .room-view {
     animation: sea-arrive 0.48s ease-out;

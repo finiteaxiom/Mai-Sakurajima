@@ -168,7 +168,7 @@ if (!process.versions.electron) {
         assert.equal(state.inlinePoster, '', info);
         assert.ok(state.clip?.playing && state.clip.visible && state.clip.loop && state.clip.muted, info);
         assert.equal(state.clip.count, 1, info);
-        assert.ok(Math.abs(state.clip.duration - 8) < 0.05, info);
+        assert.ok(Math.abs(state.clip.duration - 24) < 0.05, info);
         assert.ok(state.clip.src.endsWith('/media/living/motion/' + key + '.mp4'), info);
         assert.ok(state.url.endsWith('/media/living/seasons/' + key + '.png'), info);
       }
@@ -199,10 +199,47 @@ if (!process.versions.electron) {
       await click('#view-picker');
       await click('#visit-mai');
       await click('#mai-places');
-      await click('[data-scene="library"]');
+      await click('#mai-landscapes button[data-scene="library"]');
       await wait(650);
       assert.equal(await run("document.querySelector('#mai-art').dataset.place"), 'library');
+      assert.ok(await run(`(() => {
+        const clip = document.querySelector('#mai-art video');
+        return clip?.currentSrc.endsWith('/motion/library.mp4') && clip.currentTime > 0 &&
+          clip.loop && clip.muted && Math.abs(clip.duration - 24) < 0.05 &&
+          !document.querySelector('#mai-art .mote').checkVisibility();
+      })()`));
       await shot('glass-chat');
+      if (process.env.MAI_FILM_CHECK === '1') {
+        const keys = await run('Object.keys(maiLiving.scenes)');
+        assert.equal(keys.length, 16);
+        for (const key of keys) {
+          await click('#mai-places');
+          await click('#mai-landscapes button[data-scene="' + key + '"]');
+          const source = await run(`(async () => {
+            const film = document.querySelector('#mai-art video');
+            for (let i = 0; i < 80 && (!film.currentTime || film.paused); i++)
+              await new Promise(resolve => setTimeout(resolve, 50));
+            if (!film.loop || !film.muted || !film.checkVisibility({opacityProperty:true}) ||
+                document.querySelectorAll('video.living-clip').length !== 1) return '';
+            film.currentTime = 10;
+            for (let i = 0; i < 60 && (film.seeking || film.currentTime <= 10); i++)
+              await new Promise(resolve => setTimeout(resolve, 50));
+            return film.currentTime > 10 && !film.seeking ? film.currentSrc : '';
+          })()`);
+          assert.ok(source.endsWith('/motion/' + key + '.mp4'), key + ': ' + source);
+          await shot('film-' + key);
+          await run("document.querySelector('#mai-art video').currentTime = 23.8");
+          assert.ok(await run(`(async () => {
+            const film = document.querySelector('#mai-art video');
+            for (let i = 0; i < 80; i++) {
+              await new Promise(resolve => setTimeout(resolve, 50));
+              if (!film.seeking && !film.paused && film.currentTime > 0 && film.currentTime < 2) return true;
+            }
+            return false;
+          })()`), key + ' did not loop');
+        }
+        console.log('Verified all 16 glass chat films after 10s and across the loop.');
+      }
       await click('#mai-diary');
       assert.ok(await run("document.querySelector('#journal').open && !document.querySelector('#studio').hidden"));
       await click('#studio-close');
@@ -254,8 +291,7 @@ if (!process.versions.electron) {
         await click('[data-key="' + key + '"]');
         await wait(350);
         await inspectScene(key);
-        const animated = await run("document.querySelector('.room-view .season-art i').getAnimations().length > 0");
-        assert.equal(animated, key !== 'station');
+        assert.equal(await run("document.querySelectorAll('.room-view .season-art i').length"), 0);
       }
       await run("document.querySelector('.room-view video').dispatchEvent(new Event('error'))");
       assert.ok(await run("!document.querySelector('.room-view video') && getComputedStyle(document.querySelector('.room-view .season-art')).backgroundImage.includes('lights.png')"));
@@ -283,7 +319,7 @@ if (!process.versions.electron) {
       }
       window.webContents.send('living:policy', { limited: true });
       await wait(200);
-      assert.equal(await run("document.querySelector('.season-art i').getAnimations().length"), 0);
+      assert.ok(await run("document.querySelector('.room-view.still-season') && !document.querySelector('.room-view video')"));
       window.webContents.send('living:policy', { limited: false });
       await click('#scene-more');
       assert.ok(await run("document.querySelector('#studio-toggle').checkVisibility()"));
