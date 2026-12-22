@@ -9,8 +9,9 @@ function watchPetPower({ powerMonitor, root, getWindow, getMotion, releaseIdleMo
   const listeners = [];
   function sync() {
     const paused = locked || sleeping;
-    const limited = quiet || powerMonitor.isOnBatteryPower();
-    onPolicy?.({ paused, limited });
+    const batteryOnly = !quiet && powerMonitor.isOnBatteryPower();
+    const limited = quiet || batteryOnly;
+    onPolicy?.({ paused, limited, batteryOnly });
     const reduced = limited || getMotion() !== 'full';
     if (quiet || paused) releaseIdleModel();
     const window = getWindow();

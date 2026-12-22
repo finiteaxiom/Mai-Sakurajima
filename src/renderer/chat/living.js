@@ -109,11 +109,13 @@
         : next?.classList.contains('scene-coast')
           ? 'coast'
           : automatic(now));
+    // Battery alone limits ambient previews, not a scene the user explicitly opened.
+    const foregroundFilm = glass || room.open;
     const quiet =
       document.hidden || document.body.classList.contains('eco-session') ||
       (room.open && room.classList.contains('paused-scene')) ||
       policy.paused ||
-      policy.limited ||
+      (policy.limited && !(foregroundFilm && policy.batteryOnly)) ||
       (glass && next.hasAttribute('data-still')) ||
       reduced.matches ||
       document.body.dataset.maiMotion !== 'full';
@@ -195,7 +197,7 @@
     // Leave the poster in place until the first video frame is ready.
     (host.querySelector('.season-art') || host).prepend(video);
     // Show the illustration immediately. Avoid allocating decoders for fleeting visits.
-    const source = 'media/living/' + (glass || room.open ? 'motion/' : '') + key + '.mp4';
+    const source = 'media/living/' + (foregroundFilm ? 'motion/' : '') + key + '.mp4';
     clipStart = setTimeout(() => {
       if (clip !== video) return;
       video.src = source;
@@ -211,7 +213,9 @@
       if (ticket !== version) return;
       if (state) policy = state;
     } catch {
+      if (ticket !== version) return;
       policy.limited = true;
+      policy.batteryOnly = false;
     }
     sync();
     refresh = setTimeout(

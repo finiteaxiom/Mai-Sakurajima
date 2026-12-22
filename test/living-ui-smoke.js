@@ -196,6 +196,9 @@ if (!process.versions.electron) {
       await run("document.body.dataset.maiMotion='full';showWelcomeMessage()");
       await wait(500);
       await shot('welcome');
+      window.webContents.send('living:policy', { limited: true, batteryOnly: true });
+      await wait(150);
+      assert.equal(await run("document.querySelectorAll('video.living-clip').length"), 0);
       await click('#view-picker');
       await click('#visit-mai');
       await click('#mai-places');
@@ -209,6 +212,16 @@ if (!process.versions.electron) {
           !document.querySelector('#mai-art .mote').checkVisibility();
       })()`));
       await shot('glass-chat');
+      window.webContents.send('living:policy', { limited: true, batteryOnly: false });
+      await wait(150);
+      assert.equal(await run("document.querySelectorAll('#mai-art video').length"), 0);
+      window.webContents.send('living:policy', { limited: true, batteryOnly: true });
+      await wait(750);
+      assert.ok(await run("document.querySelector('#mai-art video')?.currentTime > 0"));
+      await click('#mai-motion');
+      assert.equal(await run("document.querySelectorAll('#mai-art video').length"), 0);
+      await click('#mai-motion');
+      window.webContents.send('living:policy', { limited: false, batteryOnly: false });
       if (process.env.MAI_FILM_CHECK === '1') {
         const keys = await run('Object.keys(maiLiving.scenes)');
         assert.equal(keys.length, 16);
@@ -286,6 +299,7 @@ if (!process.versions.electron) {
       await run("localStorage.removeItem('mai.preferred-place')");
       assert.equal(await run("document.querySelector('#quiet-room h2').textContent"), '窗外的雨');
       if (process.env.MAI_SPACE_HD) window.setContentSize(1140, 772);
+      window.webContents.send('living:policy', { limited: true, batteryOnly: true });
       for (const key of ['station', 'campus', 'beach', 'lanterns', 'ginkgo', 'library', 'snow', 'lights']) {
         await click('[data-switch]');
         await click('[data-key="' + key + '"]');
@@ -293,6 +307,7 @@ if (!process.versions.electron) {
         await inspectScene(key);
         assert.equal(await run("document.querySelectorAll('.room-view .season-art i').length"), 0);
       }
+      window.webContents.send('living:policy', { limited: false, batteryOnly: false });
       await run("document.querySelector('.room-view video').dispatchEvent(new Event('error'))");
       assert.ok(await run("!document.querySelector('.room-view video') && getComputedStyle(document.querySelector('.room-view .season-art')).backgroundImage.includes('lights.png')"));
       await run("maiLiving.sync()");
