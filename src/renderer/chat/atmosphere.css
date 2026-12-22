@@ -1,11 +1,7 @@
 /* The native caption shares the navigation row. Keep interactive surfaces out of the drag region. */
 .ui-chat .workspace-topbar {
-  position:relative; z-index:4; border:0; background:var(--mai-main-surface);
+  position:relative; z-index:4; border:0; background:transparent;
   backdrop-filter:none; padding-inline:14px 18px; gap:4px;
-}
-.ui-chat .workspace-topbar::before {
-  content:""; position:absolute; inset:0 auto 0 0; width:var(--companion-sidebar-width);
-  z-index:-1; background:var(--mai-sidebar-surface);
 }
 [data-caption] .ui-chat { --caption-space: max(142px, calc(100vw - env(titlebar-area-width, 100vw))); }
 [data-caption] .workspace-topbar {
@@ -21,7 +17,6 @@
 [data-caption] .ui-chat .overlay:not(#settings-overlay,#moments-overlay) {padding-top:max(52px, 4vh)}
 [data-caption] .ui-chat dialog:not(#quiet-room,#companion-page) {max-height:calc(100dvh - 104px)}
 .ui-chat #active-session-title {font-weight:500; font-size:calc(14px * var(--mai-ui-scale))}
-.ui-chat .chat-header {border:0;background:var(--mai-sidebar-surface);backdrop-filter:none;padding-top:4px}
 .ui-chat .header-actions #new-chat-button {border:0;box-shadow:none;background:var(--mai-surface-active);margin-bottom:4px}
 .ui-chat .header-actions #new-chat-button:hover {background:color-mix(in srgb,var(--mai-accent) 18%,var(--mai-surface))}
 .ui-chat .sidebar-group summary {list-style:none;display:flex;align-items:center;gap:12px}
@@ -54,10 +49,11 @@
   background:transparent;
   --over-art:1;
   &::after {
-    content:"";position:absolute;inset:0 0 auto var(--companion-sidebar-width);height:112px;z-index:-2;
+    content:"";position:absolute;inset:0 0 auto 0;height:112px;z-index:-2;
     pointer-events:none;
     background:radial-gradient(ellipse 225px 86px at top right,rgb(12 12 26 / 55%),transparent),
       linear-gradient(rgb(15 15 31 / 76%),rgb(15 15 31 / 53%) 38%,transparent);
+    mask-image:var(--rail-shade,linear-gradient(to right, transparent var(--companion-sidebar-width), black calc(var(--companion-sidebar-width) + 64px)));
   }
   & .workspace-topbar__actions > button {
     color:white; text-shadow:0 1px 3px #14142188;
@@ -98,8 +94,71 @@
 }
 .ui-chat .runtime-welcome__suggestions button::after {content:"↗";margin-left:7px;color:var(--mai-accent)}
 .ui-chat .runtime-welcome__suggestions button:hover {color:var(--mai-text-primary);background:var(--mai-surface-hover)}
-@media(max-width:800px){
-  .ui-chat .workspace-topbar::before {display:none}
-  .ui-chat .workspace-topbar {--companion-sidebar-width:0px}
+@media(max-width:780px){
+  .ui-chat .workspace-topbar {--rail-shade:none}
   .ui-chat .chat-app:has(.runtime-welcome):not(:has(#companion-page[open],#moments-overlay:not(.overlay--hidden),.visiting-mai)) :is(#active-session-title,#workspace-sidebar-toggle) {color:white}
+}
+
+/* The rail shares the scene with the welcome page. Only the artwork extends
+   below it, so the composer and text keep the normal conversation measure. */
+.ui-chat .chat-app {
+  --rail-gap: clamp(8px, 1vw, 14px);
+  --rail-tint: color-mix(in srgb, var(--mai-surface) clamp(69%, calc(43% + var(--mai-glass-opacity) * .40), 90%), transparent);
+  --rail-fill: linear-gradient(155deg, var(--rail-tint), color-mix(in srgb, var(--mai-sidebar-surface) 88%, transparent) 78%);
+}
+.ui-chat .chat-app .chat-header {
+  height:auto;
+  background:var(--rail-fill);
+  border:1px solid color-mix(in srgb, var(--mai-surface) 68%, var(--mai-border));
+  border-radius:20px;
+  backdrop-filter:var(--mai-blur-frame) saturate(1.15);
+  box-shadow:0 5px 22px rgb(37 26 53 / 7%),0 1px 3px rgb(37 26 53 / 5%);
+  --mai-text-secondary:color-mix(in srgb,var(--mai-text-primary) 24%,var(--mai-text-muted, currentColor));
+}
+.ui-chat .chat-header .sidebar-scroll,
+.ui-chat .chat-header .sidebar-tools {background:transparent}
+.ui-chat .chat-header :is(.sidebar-section,.sidebar-tools) {border-color:color-mix(in srgb,currentColor 10%,transparent)}
+.ui-chat .chat-header :is(.sidebar-group summary,.icon-button,.sidebar-collection-item) {border-radius:11px}
+.ui-chat #workspace-sidebar-toggle:focus:not(:focus-visible) {outline:none}
+@media(min-width:781px) {
+  .ui-chat .chat-app .chat-header {
+    position:relative; z-index:2; grid-row:1 / -1;
+    margin:var(--rail-gap) 0 var(--rail-gap) var(--rail-gap);
+    padding:48px 9px 10px;
+  }
+  .ui-chat .chat-app.sidebar-collapsed .chat-header {padding-inline:6px}
+  .ui-chat .chat-app:not(.sidebar-collapsed) .sidebar-identity {padding-inline:4px;gap:8px}
+  .ui-chat .sidebar-identity .identity h1 {white-space:normal;line-height:1.25}
+  .ui-chat .workspace-topbar {padding-left:calc(15px + var(--rail-gap) / 2);padding-top:var(--rail-gap)}
+  .ui-chat .chat-app:not(.sidebar-collapsed) .session-heading {
+    max-width:calc(var(--companion-sidebar-width) - 96px);
+    margin-inline:6px;
+  }
+  .ui-chat .conversation-workspace:not(.visiting-mai):has(.runtime-welcome) {
+    grid-column:1 / -1;
+    padding-left:var(--companion-sidebar-width);
+  }
+  .ui-chat .conversation-workspace:not(.visiting-mai) #messages:has(.runtime-welcome) {
+    margin-left:calc(-1 * var(--companion-sidebar-width));
+    width:auto;
+  }
+  .ui-chat .conversation-workspace:not(.visiting-mai) .runtime-welcome {
+    grid-template-columns:var(--companion-sidebar-width) minmax(0,1fr);
+  }
+  .ui-chat .runtime-welcome > * {grid-column:2}
+  .ui-chat .runtime-welcome > .scene-tea {grid-column:1 / -1}
+}
+@media(min-width:781px) and (max-width:1050px) {
+  .ui-chat .chat-app:not(.sidebar-collapsed) {--companion-sidebar-width:208px}
+}
+@media(max-width:780px) {
+  .ui-chat .chat-app.small-sidebar-open .chat-header {
+    left:var(--rail-gap); bottom:var(--rail-gap); height:auto;
+    background:var(--rail-fill);
+  }
+}
+@media(prefers-reduced-transparency:reduce), (forced-colors:active) {
+  .ui-chat .chat-app .chat-header, .ui-chat .chat-app.small-sidebar-open .chat-header {
+    background:var(--mai-sidebar-surface); backdrop-filter:none;
+  }
 }

@@ -59,6 +59,24 @@ if (!process.versions.electron) {
     await delay(80);
     assert.equal(await run('getSelection().toString()'), '');
     await run(`showWelcomeMessage()`);
+    await delay();
+    async function checkRail() {
+      assert.ok(await run(`(() => {
+        const rail = document.querySelector('.chat-header').getBoundingClientRect();
+        const art = document.querySelector('.runtime-welcome .scene-tea').getBoundingClientRect();
+        const input = document.querySelector('#composer').getBoundingClientRect();
+        return rail.left > 0 && rail.top > 0 && rail.bottom < innerHeight &&
+          art.left <= 1 && art.right >= innerWidth - 1 && input.left > rail.right &&
+          document.querySelector('#messages').scrollWidth <= document.querySelector('#messages').clientWidth;
+      })()`), 'floating rail must overlap only the scene');
+    }
+    await checkRail();
+    await run("workspaceSidebarToggle.click()");
+    await delay();
+    await checkRail();
+    fs.writeFileSync(path.join(output,'rail-compact.png'), (await window.webContents.capturePage()).toPNG());
+    await run("workspaceSidebarToggle.click()");
+    await delay();
     fs.writeFileSync(path.join(output,'companion-welcome.png'), (await window.webContents.capturePage()).toPNG());
     await run(`messageInput.value='这句话还没写完'; knowledgeButton.click()`);
     await delay(500);
