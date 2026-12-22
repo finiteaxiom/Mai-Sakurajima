@@ -74,15 +74,23 @@ if (!process.versions.electron) {
     await run("workspaceSidebarToggle.click()");
     await delay();
     await checkRail();
+    assert.ok(await run("!activeSessionTitle.getClientRects().length && document.getElementById('session-more').checkVisibility()"));
     fs.writeFileSync(path.join(output,'rail-compact.png'), (await window.webContents.capturePage()).toPNG());
+    await run("document.getElementById('session-more').click()");
+    assert.ok(await run(`document.getElementById('session-options').matches(':popover-open') &&
+      ['current-pin','current-rename','current-delete'].every(id => document.getElementById(id).hidden) &&
+      document.getElementById('temporary-open').checkVisibility()`));
     await run("workspaceSidebarToggle.click()");
     await delay();
+    assert.ok(await run("!document.getElementById('session-options').matches(':popover-open')"));
     fs.writeFileSync(path.join(output,'companion-welcome.png'), (await window.webContents.capturePage()).toPNG());
     await run(`messageInput.value='这句话还没写完'; knowledgeButton.click()`);
     await delay(500);
     fs.writeFileSync(path.join(output,'companion-library.png'), (await window.webContents.capturePage()).toPNG());
     assert.equal(BrowserWindow.getAllWindows().length, 1);
-    await run(`workspaceSidebarToggle.click();workspaceSidebarToggle.click()`);
+    await run(`workspaceSidebarToggle.click()`);
+    assert.ok(await run("!document.getElementById('session-more').getClientRects().length"));
+    await run(`workspaceSidebarToggle.click()`);
     assert.equal(await run(`document.getElementById('companion-page').open`), true);
     assert.equal(await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-panel').classList.contains('is-hidden')`), false);
     await run(`document.querySelector('#companion-page iframe').contentDocument.querySelector('#knowledge-search').value='笔记';document.getElementById('back-from-page').click();knowledgeButton.click()`);
@@ -342,6 +350,27 @@ if (!process.versions.electron) {
     await run(`runtimeSessions=[{id:activeChatSessionId(),title:'深色主题测试对话',messageCount:2,updatedAt:new Date().toISOString()}];renderRecentConversations()`);
     await checkContrast(['.sidebar-collection-item__meta']);
     await checkConversationMenu('.sidebar-collection-item[data-chat-session-id]', 'conversation-menu-dark');
+    await run("workspaceSidebarToggle.click()");
+    await delay();
+    for (const label of ['置顶对话','取消置顶']) {
+      await run("document.getElementById('session-more').click()");
+      await delay();
+      assert.equal(await run("document.activeElement.id"), 'current-pin');
+      assert.equal(await run("document.activeElement.textContent"), label);
+      assert.ok(await run(`(() => {
+        const menu = document.getElementById('session-options').getBoundingClientRect();
+        const trigger = document.getElementById('session-more').getBoundingClientRect();
+        return menu.top >= trigger.bottom && menu.right <= innerWidth && menu.left < trigger.right && menu.right >= trigger.left;
+      })()`));
+      if (label === '置顶对话') await capture('session-more-dark');
+      await run("document.getElementById('current-pin').click()");
+    }
+    await run("document.getElementById('session-more').click();document.getElementById('current-rename').click()");
+    await delay();
+    assert.equal(await run("document.getElementById('input-dialog-title').textContent"), '重命名对话');
+    await run("document.getElementById('input-dialog-cancel').click();workspaceSidebarToggle.click()");
+    await delay();
+    assert.ok(await run("activeSessionTitle.checkVisibility() && !document.getElementById('session-more').getClientRects().length"));
     await checkContrast(['.message--user .bubble','.message--assistant .bubble','.message-time','#send-button']);
     for (const [button,overlay,close] of [['settings-button','settings-overlay','close-settings'],['memory-button','memory-overlay','close-memory'],['shared-life-button','shared-life-overlay','close-shared-life'],['life-button','life-overlay','close-life'],['moments-button','moments-overlay','close-moments'],['history-button','history-sidebar','close-history']]) {
       await run(`document.getElementById('${button}').click()`); await delay();

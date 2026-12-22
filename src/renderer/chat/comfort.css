@@ -1,6 +1,18 @@
 /* 聊天、阅读和场景共用同一组文字与焦点颜色。 */
 #settings-mai-avatar {border-radius:50%;object-fit:cover}
 .ui-chat #active-session-title {cursor:pointer; border-radius:5px; padding:4px}
+.ui-chat #session-more {display:none}
+.ui-chat #session-options #current-delete {color:var(--mai-danger);border-top:1px solid var(--mai-border)}
+@media (min-width:781px) and (prefers-reduced-motion:no-preference) {
+  .ui-chat[data-mai-motion="full"] :is(#active-session-title,#session-more) {
+    transition: opacity 180ms ease-out, translate 180ms ease-out, display 180ms allow-discrete;
+    @starting-style {opacity:0;translate:0 -3px}
+  }
+  .ui-chat[data-mai-motion="full"] .sidebar-collapsed #active-session-title,
+  .ui-chat[data-mai-motion="full"] .chat-app:not(.sidebar-collapsed) #session-more {
+    opacity:0;translate:0 -3px;pointer-events:none;
+  }
+}
 #active-session-title::after {content:"  ▾";color:var(--mai-text-secondary)}
 #active-session-title.rest-hours::after {content:"  · 已暂停主动联系 ▾"}
 .ui-chat #view-picker {width:auto;padding-inline:9px;white-space:nowrap;font-size:14px}

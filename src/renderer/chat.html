@@ -34,6 +34,9 @@
         <h2 class="session-heading" id="page-heading" hidden></h2>
         <h2 id="active-session-title" class="session-heading">新对话</h2>
         <div class="workspace-topbar__actions">
+          <button id="session-more" class="workspace-chrome-button" type="button" aria-label="会话选项" title="会话选项" aria-expanded="false" aria-controls="session-options">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg>
+          </button>
           <button id="view-picker" type="button" class="workspace-chrome-button" popovertarget="view-options">视图 ▾</button>
           <div id="view-options" class="comfort-menu" popover>
           <button id="plain-chat" type="button" aria-pressed="true"><span class="layout-preview" aria-hidden="true"></span>简洁聊天</button>
@@ -41,12 +44,15 @@
           <button id="low-power" type="button" aria-pressed="false">本次降低动效</button>
           </div>
           <div id="session-options" class="comfort-menu" popover>
+            <button type="button" id="current-pin" hidden>置顶对话</button>
+            <button type="button" id="current-rename" hidden>重命名</button>
             <button type="button" id="show-info">陪伴信息</button>
             <button type="button" id="temporary-open">临时聊聊</button>
             <button type="button" id="toggle-quiet">安静到明早 8 点</button>
             <button type="button" id="mark-place">下次从这里读</button>
             <button type="button" id="jump-place">回到书签</button>
             <button type="button" id="unmark-place">移除书签</button>
+            <button type="button" id="current-delete" hidden>删除对话</button>
           </div>
           <button id="room-open" class="workspace-chrome-button" type="button" title="陪我一会儿" aria-label="陪我一会儿">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 1 1 16 0v9zM2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="10" r="1.4"/></svg>

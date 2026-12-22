@@ -45,33 +45,50 @@
     save('mai.pins', pins);
   }
   window.maiComfort.forget = forgetSession;
-  $('session-pin').onclick = () => {
-    if (!conversationContextSessionId) return;
-    toggle(pins, conversationContextSessionId);
+  function togglePin(id) {
+    if (!id) return;
+    toggle(pins, id);
     save('mai.pins', pins);
     closeConversationContextMenu();
     renderHistory();
     renderRecentConversations();
-  };
+  }
+  $('session-pin').onclick = () => togglePin(conversationContextSessionId);
   const title = $('active-session-title');
+  const more = $('session-more');
+  const currentSession = () => runtimeSessions.find(row => row.id === activeChatSessionId() && row.messageCount > 0);
+  $('current-pin').onclick = () => togglePin(currentSession()?.id);
+  $('current-rename').onclick = () => renameConversationSession(currentSession());
+  $('current-delete').onclick = () => deleteConversationSession(currentSession());
+  const compact = matchMedia('(max-width: 780px)');
+  compact.addEventListener('change', () => sessionMenu.hidePopover());
+  workspaceSidebarToggle.addEventListener('click', () => sessionMenu.hidePopover());
   title.tabIndex = 0;
   title.setAttribute('role', 'button');
   title.setAttribute('aria-controls', sessionMenu.id);
   title.title = '会话选项、临时聊聊与主动联系';
-  title.onclick = () => {
-    sessionMenu.togglePopover();
-    if (sessionMenu.matches(':popover-open')) sessionMenu.querySelector('button').focus();
+  title.onclick = more.onclick = event => {
+    if (sessionMenu.togglePopover({ source: event.currentTarget }))
+      sessionMenu.querySelector('button:not([hidden])').focus();
   };
   title.onkeydown = event => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); title.click(); }
   };
-  for (const [menu, anchor] of [[sessionMenu,title],[$('view-options'),$('view-picker')],[tools,$('scene-more')]]) {
+  for (const [menu, trigger] of [[sessionMenu,title],[$('view-options'),$('view-picker')],[tools,$('scene-more')]]) {
     menu.addEventListener('beforetoggle', e => {
+      const anchor = menu === sessionMenu && !compact.matches && chatApp.classList.contains('sidebar-collapsed') ? more : trigger;
+      if (menu === sessionMenu) {
+        const session = currentSession();
+        $('current-pin').hidden = $('current-rename').hidden = $('current-delete').hidden = !session;
+        $('current-pin').textContent = pins.has(session?.id) ? '取消置顶' : '置顶对话';
+        title.setAttribute('aria-expanded', 'false');
+        more.setAttribute('aria-expanded', 'false');
+      }
       anchor.setAttribute('aria-expanded', String(e.newState === 'open'));
       if (e.newState !== 'open') return;
       const box = anchor.getBoundingClientRect();
       menu.style.maxHeight = Math.max(90, innerHeight - box.bottom - 20) + 'px';
-      menu.style.left = Math.max(8, Math.min(innerWidth - 236, box.left)) + 'px';
+      menu.style.left = Math.max(8, Math.min(innerWidth - 236, anchor === more ? box.right - 220 : box.left)) + 'px';
       menu.style.top = box.bottom + 6 + 'px';
     });
     menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidePopover(); });
