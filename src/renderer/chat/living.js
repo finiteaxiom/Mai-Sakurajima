@@ -81,8 +81,14 @@
       });
     } else video.pause();
   });
-  let clipStart;
+  let clipStart, actor, queuedReaction;
+  let visit = 0;
+  function chatScene() {
+    return host?.id === 'mai-art' && !document.body.classList.contains('quiet-motion') ? visit : null;
+  }
   function clearClip() {
+    actor?.dispose();
+    actor = null;
     clearTimeout(clipStart);
     clearTimeout(restart);
     restart = null;
@@ -144,6 +150,10 @@
         button.setAttribute('aria-pressed', button.dataset.key === (manual ? place : ''));
       }
     }
+    if (next !== host || current !== key || quiet) {
+      visit++;
+      queuedReaction = null;
+    }
     if (next !== host || current !== key) {
       clearClip();
       host?.classList.add('still-season');
@@ -176,7 +186,13 @@
     video.loop = glass || room.open || !['coast', 'festival'].includes(key);
     video.setAttribute('aria-hidden', 'true');
     video.addEventListener('playing', () => {
-      if (video === clip) host.classList.add('scene-playing');
+      if (video !== clip) return;
+      host.classList.add('scene-playing');
+      if (foregroundFilm && !actor) {
+        actor = window.MaiActing.attach(video, key, () => timer.active && timer.mode !== 'rest');
+        if (queuedReaction && performance.now() < queuedReaction.until) actor.react(queuedReaction.action);
+        queuedReaction = null;
+      }
     }, { once: true });
     video.addEventListener('ended', () => {
       if (video !== clip || video.loop) return;
@@ -501,8 +517,13 @@
   }
   window.maiLiving = {
     scenes, open, currentPlace: () => current, postcard,
-    sync,
-    respond(row, emotion) {
+    sync, chatScene,
+    respond(row, emotion, content, sentVisit) {
+      if (sentVisit != null && sentVisit === chatScene()) {
+        const action = window.MaiActing.response(current, content, emotion);
+        if (actor) actor.react(action);
+        else queuedReaction = { action, until: performance.now() + 8000 };
+      }
       document.body.dataset.replyTone = ['happy', 'shy', 'excited', 'warm'].includes(emotion)
         ? 'warm'
         : ['sleepy', 'tired'].includes(emotion)

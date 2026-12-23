@@ -349,3 +349,4 @@
     transform: translateY(-3px) scale(1.08);
   }
 }
+.scene-acting { position: absolute; z-index: 1; pointer-events: none; }
