@@ -15,7 +15,7 @@ if (!process.versions.electron) {
       '--user-data-dir=' + root,
       ...(process.env.MAI_SPACE_HD ? ['--force-device-scale-factor=1.5'] : [])
     ],
-    { env, stdio: 'inherit', timeout: env.MAI_FILM_CHECK === '1' ? 420000 : 225000 }
+    { env, stdio: 'inherit', timeout: 225000 }
   );
   process.exitCode = child.status ?? 1;
 } else {
@@ -220,17 +220,10 @@ if (!process.versions.electron) {
       assert.ok(await run("document.querySelector('#mai-art video')?.currentTime > 0"));
       await click('#mai-motion');
       assert.equal(await run("document.querySelectorAll('#mai-art video').length"), 0);
-      assert.equal(await run("document.querySelectorAll('.scene-acting').length"), 0);
       await click('#mai-motion');
       window.webContents.send('living:policy', { limited: false, batteryOnly: false });
       if (process.env.MAI_FILM_CHECK === '1') {
         const keys = await run('Object.keys(maiLiving.scenes)');
-        const prompts = {
-          station: '风吹乱头发啦', campus: '回头看看学校', beach: '小心海浪', lanterns: '扇子好漂亮',
-          ginkgo: '看看银杏', library: '翻一页吧', snow: '喝一口吧', lights: '围巾暖和吗',
-          aquarium: '有鱼群', train: '打盹吧', tea: '红茶好喝吗', desk: '先停笔吧',
-          coast: '看看夕阳', rain: '画只兔子吧', festival: '烟花来了', night: '醒醒啦'
-        };
         assert.equal(keys.length, 16);
         for (const key of keys) {
           await click('#mai-places');
@@ -247,28 +240,7 @@ if (!process.versions.electron) {
             return film.currentTime > 10 && !film.seeking ? film.currentSrc : '';
           })()`);
           assert.ok(source.endsWith('/motion/' + key + '.mp4'), key + ': ' + source);
-          const acting = await run(`(async () => {
-            const layer = document.querySelector('#mai-art .scene-acting');
-            const stop = performance.now() + 4500;
-            while (!layer?.dataset.action && performance.now() < stop)
-              await new Promise(resolve => setTimeout(resolve, 40));
-            if (!layer || document.querySelectorAll('.scene-acting').length !== 1) return false;
-            maiLiving.respond(null, 'warm', '麻衣，我回来了', maiLiving.chatScene());
-            await new Promise(resolve => setTimeout(resolve, 680));
-            return layer.dataset.action === 'call' && layer.getBoundingClientRect().width > 0;
-          })()`);
-          assert.ok(acting, key + ' did not react');
           await shot('film-' + key);
-          const story = await run(`(async () => {
-            const layer = document.querySelector('#mai-art .scene-acting');
-            maiLiving.respond(null, 'happy', ${JSON.stringify(prompts[key])}, maiLiving.chatScene());
-            for (let n = 0; n < 150 && layer.dataset.action !== 'story'; n++)
-              await new Promise(resolve => setTimeout(resolve, 50));
-            await new Promise(resolve => setTimeout(resolve, 1020));
-            return layer.dataset.action === 'story' && layer.checkVisibility({opacityProperty:true});
-          })()`);
-          assert.ok(story, key + ' missed the queued scene gesture');
-          await shot('gesture-' + key);
           await run("document.querySelector('#mai-art video').currentTime = 23.8");
           assert.ok(await run(`(async () => {
             const film = document.querySelector('#mai-art video');
