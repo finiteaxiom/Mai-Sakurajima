@@ -11,19 +11,31 @@ function errorText(error) {
   return (error?.message || String(error) || '发生了未知错误。').replace(/^Error invoking remote method '[^']+': Error:\s*/, '');
 }
 
+let noticeTimer;
 function notice(message, isError = false) {
+  clearTimeout(noticeTimer);
+  if (message && !isError) noticeTimer = setTimeout(() => notice(''), 2000);
   q('#notice').textContent = message || '';
   q('#notice').classList.toggle('is-error', isError);
+  if (isError && message) {
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = '关闭';
+    dismiss.onclick = () => notice('');
+    q('#notice').append(dismiss);
+  }
 }
 
-function closeKnowledgeMoveDialog(result = null) {
+function closeKnowledgeMoveDialog(result = null, restoreFocus = true) {
   const resolve = knowledgeMoveResolve;
   knowledgeMoveResolve = null;
   q('#knowledge-move-dialog').classList.add('input-dialog-overlay--hidden');
   q('#knowledge-move-dialog').inert = true;
   q('.app-shell').inert = false;
   const opener = knowledgeMoveOpener;
-  setTimeout(() => { if (opener?.isConnected && q('#knowledge-move-dialog').inert) opener.focus(); }, 0);
+  if (restoreFocus) setTimeout(() => {
+    if (opener?.isConnected && q('#knowledge-move-dialog').inert) opener.focus();
+  }, 0);
   knowledgeMoveOpener = null;
   q('#knowledge-move-error').textContent = '';
   if (resolve) resolve(result);
@@ -98,7 +110,13 @@ function card(title, body, meta = '') {
   return article;
 }
 
+const secondaryDesk = q('#study-desk').cloneNode(true);
+secondaryDesk.removeAttribute('id');
+secondaryDesk.className = 'study-desk';
+
 function selectTab(tab) {
+  // The main sidebar can change tabs even while this frame has a dialog open.
+  if (knowledgeMoveResolve) closeKnowledgeMoveDialog(null, false);
   const selected = ['today', 'calendar', 'focus', 'promises', 'usage', 'knowledge', 'settings'].includes(tab) ? tab : 'today';
   qa('.tab').forEach((item) => {
     item.classList.toggle('is-active', item.dataset.tab === selected);
@@ -106,9 +124,12 @@ function selectTab(tab) {
     else item.removeAttribute('aria-current');
   });
   qa('.panel').forEach((item) => item.classList.toggle('is-hidden', item.id !== `${selected}-panel`));
-  if (['today', 'calendar', 'focus', 'promises'].includes(selected)) {
-    q(`#${selected}-panel`).prepend(q('#study-desk'));
-  }
+  if (['calendar', 'focus', 'promises'].includes(selected)) {
+    q('#'+selected+'-panel').prepend(secondaryDesk);
+  } else secondaryDesk.remove();
+  notice('');
+  window.scrollTo(0, 0);
+  document.dispatchEvent(new CustomEvent('mai-tab', {detail:selected}));
   if (selected === 'knowledge') api.refreshKnowledge().catch(() => {});
 }
 
@@ -119,6 +140,10 @@ function renderBriefs() {
     ...(assistant.briefings || []).map((item) => ({ ...item, kind: '晨间简报' })),
     ...(assistant.eveningReviews || []).map((item) => ({ ...item, kind: '晚间复盘' }))
   ].sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt))).slice(0, 8);
+  const journal = q('#today-journal');
+  const latest = entries.find(item => new Date(item.createdAt).toDateString() === new Date().toDateString());
+  journal.textContent = latest?.content || '';
+  journal.hidden = !journal.textContent;
   if (!entries.length) return list.appendChild(empty('今天还没有生成简报或复盘。'));
   entries.forEach((item) => list.appendChild(card(item.title, item.content, `${item.kind} · 完全在本机整理`)));
 }
@@ -131,14 +156,31 @@ function renderCalendar() {
   const today = new Date().toDateString();
   const due = items.filter(item => !item.completed && new Date(item.effectiveDueAt || item.dueAt).toDateString() === today);
   agenda.replaceChildren();
-  if (due.length) {
-    const heading = document.createElement('h3');
-    heading.textContent = '今天的安排';
-    agenda.append(heading);
-    for (const item of due.sort((a,b) => new Date(a.effectiveDueAt || a.dueAt) - new Date(b.effectiveDueAt || b.dueAt))) {
-      const time = new Date(item.effectiveDueAt || item.dueAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-      agenda.append(button(time + '　' + item.title, () => selectTab('calendar')));
-    }
+  if (!due.length) agenda.append(empty('今天没有待办了，留点时间给自己吧。'));
+  for (const item of due.sort((a,b) => new Date(a.effectiveDueAt || a.dueAt) - new Date(b.effectiveDueAt || b.dueAt))) {
+    const row = document.createElement('div');
+    const time = document.createElement('time');
+    time.textContent = new Date(item.effectiveDueAt || item.dueAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.setAttribute('aria-label','完成' + item.title);
+    check.onchange = async () => {
+      check.disabled = true;
+      try {
+        await api.toggleLifeItem(item.id, true);
+        assistant = await api.getAssistantState();
+        renderAll();
+        (agenda.querySelector('input') || q('#all-schedule')).focus({preventScroll:true});
+      } catch (error) {
+        check.checked = false;
+        check.disabled = false;
+        notice(errorText(error), true);
+      }
+    };
+    const label = document.createElement('small');
+    label.textContent = ({appointment:'约定',anniversary:'纪念日'})[item.kind] || '待办';
+    row.append(time,check,button(item.title, () => selectTab('calendar')),label);
+    agenda.append(row);
   }
   if (!items.length) return list.appendChild(empty('还没有日历或待办事项。'));
   const recurringLabels = { none: '单次', daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' };
@@ -172,7 +214,9 @@ function renderFocus() {
   const start = q('#focus-form button');
   start.disabled = Boolean(assistant.currentFocus);
   start.textContent = start.disabled ? '正在专注' : '开始专注';
-  q('#study-desk').classList.toggle('focus-running', assistant.currentFocus?.status === 'active');
+  for (const desk of [q('#study-desk'),secondaryDesk]) desk.classList.toggle('focus-running', assistant.currentFocus?.status === 'active');
+  q('#quick-focus').disabled = startingFocus;
+  q('#quick-focus span').textContent = assistant.currentFocus ? '查看专注' : '专注 25 分钟';
   const today = assistant.today?.focus || { minutes: 0, studyMinutes: 0, sessions: [] };
   q('#focus-summary').textContent = `今天完成 ${today.sessions.length} 次专注，共 ${today.minutes} 分钟；学习与阅读 ${today.studyMinutes} 分钟。`;
   q('#today-focus').textContent = `专注 ${today.minutes} 分钟`;
@@ -233,10 +277,13 @@ function renderUsage() {
 
 function privacyLabel(mode) { return mode === 'chat' ? '允许参与聊天' : mode === 'locked' ? '锁定' : '仅本地检索'; }
 
+// A note draft must keep its own privacy boundary while importing other files.
+const destinations = new Map();
+let editorMode = '';
 function showLibraryAccess() {
-  const library = knowledge.libraries?.find(item => item.id === q('#knowledge-library-select').value);
+  const library = knowledge?.libraries?.find(item => item.id === q('#knowledge-library-select').value);
   const hints = { chat: '相关内容可用于麻衣的回复。', local: '资料仅供本地搜索。', locked: '此分库已锁定，资料暂停检索和聊天引用。' };
-  q('#library-access').textContent = library ? hints[library.privacy] || '' : '';
+  q('#library-access').textContent = library ? hints[library.privacy] || '' : '请先选择分库。';
 }
 q('#knowledge-library-select').addEventListener('change', showLibraryAccess);
 
@@ -249,28 +296,55 @@ q('.document-filters').addEventListener('click', event => {
   renderKnowledge();
 });
 
+function matchesCurrentLibrary(hit) {
+  const doc = knowledge?.documents?.find(item => item.id === hit.documentId);
+  const library = knowledge?.libraries?.find(item => item.id === hit.libraryId);
+  return doc?.status === 'ready' && doc.libraryId === hit.libraryId &&
+    library && library.privacy !== 'locked' && library.privacy === hit.privacy;
+}
+
 function renderKnowledge() {
+  // A move, deletion or lock invalidates excerpts even when the query did not change.
+  const matches = q('#knowledge-results');
+  if ([...matches.children].some(row => row.dataset.documentId && !matchesCurrentLibrary(row.dataset))) {
+    matches.replaceChildren();
+  }
   const selector = q('#knowledge-library-select');
   const current = selector.value;
   selector.innerHTML = '';
   (knowledge.libraries || []).forEach((library) => {
     const option = document.createElement('option'); option.value = library.id; option.textContent = library.name; selector.appendChild(option);
   });
-  if ([...selector.options].some((item) => item.value === current)) selector.value = current;
+  if (current || destinations.has(editorMode)) selector.value = current || destinations.get(editorMode);
   showLibraryAccess();
-  const docs = q('#document-list'); docs.innerHTML = '';
+  const docs = q('#document-list');
+  const expanded = new Set(qa('#document-list details[open]').map(row => row.dataset.documentId));
+  docs.replaceChildren();
   q('#knowledge-panel').classList.toggle('has-documents', Boolean(knowledge.documents?.length));
   if (!knowledge.documents?.length) docs.appendChild(empty('还没有资料。导入一份文件，或新建一篇笔记。'));
-  q('.document-filters').hidden = !knowledge.documents?.length;
+  for (const button of qa('[data-filter]')) button.hidden = !knowledge.documents?.length;
   if (!knowledge.documents?.length) documentFilter = 'all';
   qa('[data-filter]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.filter === documentFilter)));
   (knowledge.documents || []).forEach((entry) => {
     const library = knowledge.libraries.find((item) => item.id === entry.libraryId);
     if (documentFilter === 'notes' && entry.sourcePath) return;
     if (documentFilter === 'pdf' && !/\.pdf$/i.test(entry.sourcePath)) return;
-    if (['locked', 'local'].includes(documentFilter) && library?.privacy !== documentFilter) return;
-    const node = card(entry.title, entry.sourcePath || '应用内笔记', `${library?.name || '知识库'} · ${privacyLabel(library?.privacy)} · ${entry.characterCount || 0} 字 · ${indexLabels[entry.status] || '等待索引'}`);
+    if (['locked', 'local', 'chat'].includes(documentFilter) && library?.privacy !== documentFilter) return;
+    const node = document.createElement('details');
     node.dataset.documentId = entry.id;
+    node.className = 'item-card';
+    node.open = expanded.has(entry.id);
+    const summary = document.createElement('summary');
+    const title = document.createElement('span');
+    title.textContent = entry.title;
+    const meta = document.createElement('small');
+    meta.className = 'item-meta';
+    const kind = entry.sourcePath ? entry.sourcePath.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase() || '文件' : '笔记';
+    meta.textContent = [privacyLabel(library?.privacy), kind, indexLabels[entry.status] || '等待索引'].join(' · ');
+    summary.append(title,meta);
+    const info = document.createElement('p');
+    info.textContent = [library?.name, entry.sourcePath || '应用内笔记', (entry.characterCount || 0) + ' 字'].filter(Boolean).join(' · ');
+    node.append(summary,info);
     const actions = document.createElement('div'); actions.className = 'item-actions';
     actions.append(button('移动资料', async (trigger) => {
       const destinationId = await chooseKnowledgeLibrary(entry.libraryId, trigger);
@@ -289,7 +363,11 @@ function renderKnowledge() {
     }), button('删除索引', async () => { if (confirm(`删除“${entry.title}”的本地索引？原文件不会删除。`)) { knowledge = await api.deleteKnowledgeDocument(entry.id); renderKnowledge(); } }, true));
     node.appendChild(actions); docs.appendChild(node);
   });
-  if (!docs.childElementCount) docs.appendChild(empty('这个分类还没有资料。'));
+  if (!docs.childElementCount) {
+    const blank = empty('这个分类还没有资料。');
+    blank.append(button('查看全部', () => q('[data-filter="all"]').click()));
+    docs.append(blank);
+  }
   q('#hero-summary').textContent = `${knowledge.summary?.documents || 0} 份资料 · ${knowledge.summary?.libraries || 0} 个隐私分库 · 本地索引`;
 }
 
@@ -306,6 +384,8 @@ function renderSettings() {
 
 function renderAll() {
   if (!assistant || !knowledge) return;
+  const today = new Date();
+  q('#today-date').textContent = today.toLocaleDateString('zh-CN', {month:'long',day:'numeric'}) + '，' + today.toLocaleDateString('zh-CN',{weekday:'long'});
   q('#mai-activity').textContent = assistant.mai?.currentActivity || '安排自己的生活';
   q('#mai-detail').textContent = `${assistant.mai?.location || '家里'} · 下一项：${assistant.mai?.nextActivity || '留一点自由时间'}`;
   q('#mai-mood').textContent = MIND_MOOD_LABELS[assistant.mai?.mood] || '平静';
@@ -314,9 +394,65 @@ function renderAll() {
 }
 
 qa('.tab').forEach((item) => item.addEventListener('click', () => selectTab(item.dataset.tab)));
+q('#all-schedule').onclick = () => {
+  if (window.parent.maiPages) window.parent.maiPages.openSchedule();
+  else selectTab('calendar');
+};
+q('#relationship').hidden = !window.parent.maiPages;
+q('#relationship').onclick = () => window.parent.maiPages.openSchedule(true);
+let startingFocus = false;
+q('#quick-focus').onclick = async event => {
+  const start = event.currentTarget;
+  if (assistant.currentFocus) return api.openTimer();
+  startingFocus = true;
+  start.disabled = true;
+  try {
+    assistant = await api.startFocusSession({label:'一起专注',mode:'study',minutes:25});
+    renderAll();
+    notice('已开始 25 分钟专注。');
+  } catch (error) { notice(errorText(error),true); }
+  finally { startingFocus = false; start.disabled = false; }
+};
+
+q('#library-manage').onclick = event => {
+  const tools = q('#library-tools');
+  tools.hidden = !tools.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!tools.hidden));
+};
+function showEditor(mode) {
+  const selector = q('#knowledge-library-select');
+  if (editorMode && selector.value) destinations.set(editorMode, selector.value);
+  editorMode = mode;
+  if (mode) {
+    selector.value = destinations.get(mode) ?? selector.options[0]?.value ?? '';
+    showLibraryAccess();
+  }
+  const destination = q('#library-destination');
+  const note = mode === 'note';
+  q('#library-note').setAttribute('aria-expanded',String(note));
+  q('#library-import').setAttribute('aria-expanded',String(mode === 'import'));
+  destination.hidden = !mode;
+  q('#note-form').hidden = !note;
+  q('#import-files').hidden = mode !== 'import';
+  if (mode) q(note ? '#note-title' : '#knowledge-library-select').focus();
+}
+for (const mode of ['note','import']) {
+  const trigger = q('#library-'+mode);
+  trigger.onclick = () => showEditor(trigger.getAttribute('aria-expanded') === 'true' ? '' : mode);
+}
 q('#open-timer').addEventListener('click', () => api.openTimer());
-q('#create-morning').addEventListener('click', async () => { await api.createAssistantBriefing('morning'); assistant = await api.getAssistantState(); renderAll(); notice('今日晨报已经在本机生成。'); });
-q('#create-review').addEventListener('click', async () => { await api.createAssistantBriefing('review'); assistant = await api.getAssistantState(); renderAll(); notice('晚间复盘已经根据真实记录生成。'); });
+async function createBrief(kind, trigger) {
+  trigger.disabled = true;
+  try {
+    await api.createAssistantBriefing(kind);
+    assistant = await api.getAssistantState();
+    renderAll();
+    notice(kind === 'morning' ? '今日晨报已经在本机生成。' : '晚间复盘已经根据真实记录生成。');
+  } catch (error) { notice(errorText(error), true); }
+  finally { trigger.disabled = false; }
+}
+q('#create-morning').onclick = event => createBrief('morning',event.currentTarget);
+q('#create-review').onclick = event => createBrief('review',event.currentTarget);
 q('#calendar-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
@@ -330,15 +466,18 @@ q('#focus-form').addEventListener('submit', async (event) => {
   catch (error) { notice(errorText(error), true); }
 });
 q('#import-files').addEventListener('click', async () => {
-  try { const result = await api.importKnowledgeFiles({ libraryId: q('#knowledge-library-select').value }); knowledge = result; renderKnowledge(); notice(`导入完成：${result.imported || 0} 份成功${result.errors?.length ? `，${result.errors.length} 份失败` : ''}。`, Boolean(result.errors?.length)); }
+  const libraryId = q('#knowledge-library-select').value;
+  if (!libraryId) return notice('请先选择分库。', true);
+  try { const result = await api.importKnowledgeFiles({ libraryId }); knowledge = result; renderKnowledge(); notice(`导入完成：${result.imported || 0} 份成功${result.errors?.length ? `，${result.errors.length} 份失败` : ''}。`, Boolean(result.errors?.length)); }
   catch (error) { notice(errorText(error), true); }
 });
 q('#refresh-knowledge').addEventListener('click', async () => { try { const result = await api.refreshKnowledge(); knowledge = result.state; renderKnowledge(); notice(`增量检查完成，更新 ${result.updated || 0} 份资料。`); } catch (error) { notice(errorText(error), true); } });
+q('#knowledge-search').addEventListener('input', () => q('#knowledge-results').replaceChildren());
 q('#knowledge-search-form').addEventListener('submit', async (event) => {
   event.preventDefault(); const query = q('#knowledge-search').value.trim(); if (!query) return;
   try {
     const results = await api.searchKnowledge({ query, limit: 50 }); const list = q('#knowledge-results');
-    if (q('#knowledge-search').value.trim() !== query) return;
+    if (q('#knowledge-search').value.trim() !== query || !results.every(matchesCurrentLibrary)) return;
     list.replaceChildren();
     if (!results.length) {
       const blank = empty('没有找到相关资料。');
@@ -351,11 +490,42 @@ q('#knowledge-search-form').addEventListener('submit', async (event) => {
       }));
       list.append(blank);
     }
-    results.forEach((item) => list.appendChild(card(`${item.title}${item.page ? ` · 第 ${item.page} 页` : ''}`, item.excerpt, `${item.citation} · ${privacyLabel(item.privacy)}`)));
+    for (const item of results) {
+      const row = card(`${item.title}${item.page ? ` · 第 ${item.page} 页` : ''}`, item.excerpt, `${item.citation} · ${privacyLabel(item.privacy)}`);
+      const { documentId, libraryId, privacy } = item;
+      Object.assign(row.dataset, { documentId, libraryId, privacy });
+      list.appendChild(row);
+    }
     notice(`本机找到 ${results.length} 条结果。`);
   } catch (error) { notice(errorText(error), true); }
 });
-q('#note-form').addEventListener('submit', async (event) => { event.preventDefault(); try { knowledge = await api.addKnowledgeNote({ libraryId: q('#knowledge-library-select').value, title: q('#note-title').value, text: q('#note-content').value }); q('#note-title').value = ''; q('#note-content').value = ''; renderKnowledge(); notice('笔记已保存并建立本地索引。'); } catch (error) { notice(errorText(error), true); } });
+q('#note-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector('button');
+  if (submit.disabled) return;
+  const title = q('#note-title').value;
+  const text = q('#note-content').value;
+  const libraryId = q('#knowledge-library-select').value;
+  if (!libraryId) return notice('请先选择分库。', true);
+  submit.disabled = true;
+  try {
+    knowledge = await api.addKnowledgeNote({libraryId, title, text});
+    // Saving can finish after the user switches editor or starts a new draft.
+    if (q('#note-title').value === title && q('#note-content').value === text &&
+        (editorMode === 'note' ? q('#knowledge-library-select').value : destinations.get('note')) === libraryId) {
+      q('#note-title').value = '';
+      q('#note-content').value = '';
+      if (!q('#note-form').hidden) {
+        const focused = q('#note-form').contains(document.activeElement);
+        showEditor('');
+        if (focused) q('#library-note').focus({preventScroll:true});
+      }
+    }
+    renderKnowledge();
+    notice('笔记已保存并建立本地索引。');
+  } catch (error) { notice(errorText(error), true); }
+  finally { submit.disabled = false; }
+});
 q('#library-form').addEventListener('submit', async (event) => { event.preventDefault(); try { knowledge = await api.addKnowledgeLibrary({ name: q('#library-name').value, privacy: q('#library-privacy').value }); q('#library-name').value = ''; renderKnowledge(); notice('知识库已建立。'); } catch (error) { notice(errorText(error), true); } });
 q('#assistant-settings-form').addEventListener('submit', async (event) => {
   event.preventDefault();

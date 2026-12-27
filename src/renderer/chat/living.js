@@ -62,11 +62,12 @@
   function target() {
     if ($('#mai-reel[open],#mai-mail[open]')) return null;
     if (room.open) return $('.room-view');
-    if ($('.overlay:not(.overlay--hidden):not(#moments-overlay),#image-region[open]')) return null;
-    if ($('#moments-overlay:not(.overlay--hidden)')) return $('.scene-coast');
+    if ($('.overlay:not(.overlay--hidden,.folio-host),#image-region[open]')) return null;
+    const page = $('.folio-host:not(.overlay--hidden)');
+    if (page) return page.querySelector('.folio-art');
     if ($('#companion-page[open]')) {
       return $('#companion-page iframe:not([hidden])')?.contentDocument?.querySelector(
-        '.panel:not(.is-hidden) #study-desk'
+        '.panel:not(.is-hidden) :is(.folio-art,.study-desk)'
       );
     }
     return $('#mai-room').hidden ? $('.runtime-welcome .scene-tea') : $('#mai-art');
@@ -101,7 +102,9 @@
     const now = new Date();
     const next = target();
     const glass = next?.id === 'mai-art';
+    const illustration = next?.dataset.art;
     const key =
+      (illustration === 'window' ? 'train' : illustration) ||
       (glass && next.dataset.place) ||
       (room.open && manual) ||
       (next?.id === 'study-desk'
@@ -120,6 +123,9 @@
       reduced.matches ||
       document.body.dataset.maiMotion !== 'full';
     document.body.classList.toggle('quiet-motion', !!quiet);
+    if (next && next.ownerDocument !== document) {
+      next.ownerDocument.body.classList.toggle('quiet-motion', !!quiet);
+    }
     if (room.open) {
       $('[data-promise]').hidden = !policy.due || timer.active;
       $('[data-promise]').textContent = '有个约定到期了 · 查看';
@@ -154,7 +160,8 @@
           seasons.backdrop(host, key);
           const [width, height] = window.MaiSceneSizes[key];
           host.style.setProperty('--ratio', width / height);
-        } else seasons.landscape(host, key);
+        } else if (illustration) seasons.backdrop(host, key);
+        else seasons.landscape(host, key);
         host.dataset.landscape = key;
       }
     }
@@ -164,7 +171,7 @@
     if (home) $('#mai-room').dispatchEvent(new CustomEvent('listening', {detail: glass && audible}));
     ambience(key, glass, audible);
     if (host) host.classList.toggle('still-season', Boolean(quiet || policy.generating));
-    if (!host || quiet || policy.generating || (!glass && !room.open && seasons.scenic(key))) {
+    if (!host || quiet || policy.generating || (!illustration && !glass && !room.open && seasons.scenic(key))) {
       clearClip();
       return;
     }
@@ -197,7 +204,7 @@
     // Leave the poster in place until the first video frame is ready.
     (host.querySelector('.season-art') || host).prepend(video);
     // Show the illustration immediately. Avoid allocating decoders for fleeting visits.
-    const source = 'media/living/' + (foregroundFilm ? 'motion/' : '') + key + '.mp4';
+    const source = 'media/living/' + (foregroundFilm || illustration ? 'motion/' : '') + key + '.mp4';
     clipStart = setTimeout(() => {
       if (clip !== video) return;
       video.src = source;
@@ -317,7 +324,6 @@
     window.maiComfort?.offerPlace(scenes[current][0]);
     room.close();
     window.maiPages?.close();
-    if ($('#moments-overlay:not(.overlay--hidden)')) $('#close-moments').click();
     $('#message-input').focus();
   };
   $('[data-sound]').onclick = () => {
@@ -459,7 +465,7 @@
   function like(button) {
     const liked = hearts.has(button.dataset.id);
     button.setAttribute('aria-pressed', liked);
-    button.textContent = liked ? '♥' : '♡';
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 4 13C-2 6 7 0 12 6c5-6 14 0 8 7Z"/></svg>';
   }
   function postcard(article, moment) {
     const heart = document.createElement('button');
@@ -527,8 +533,7 @@
     'load',
     (event) => {
       if (event.target.tagName !== 'IFRAME') return;
-      const panel = event.target.contentDocument?.querySelector('#study-desk')?.closest('.panel');
-      if (panel) observer.observe(panel, { attributes: true, attributeFilter: ['class'] });
+      event.target.contentDocument?.addEventListener('mai-tab', sync);
       sync();
     },
     true

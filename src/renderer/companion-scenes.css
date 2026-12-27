@@ -77,17 +77,6 @@
   [data-mai-motion="full"] .focus-running .desk-clock::after { animation: desk-clock-tick 60s steps(60) infinite; }
   .page-in-background .focus-running .desk-clock::after { animation-play-state: paused; }
 }
-.ui-chat .chat-app > #moments-overlay:not(.overlay--hidden) {
-  grid-area: conversation; position: relative; inset: auto; z-index: 2;
-  display: block; min-height: 0; overflow: auto; padding: 0;
-  background: var(--mai-main-surface); backdrop-filter: none;
-}
-.ui-chat #moments-overlay .moments-card {
-  width: min(100%, 712px); max-width: none; height: auto; max-height: none;
-  margin: 0 auto; padding: clamp(16px, 3vw, 36px); box-sizing: border-box;
-  border: 0; border-radius: 0; box-shadow: none; background: transparent;
-}
-.chat-app:has(#moments-overlay:not(.overlay--hidden)) .conversation-workspace { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .companion-scene::after { animation: none; opacity: 0; } }
 .ui-assistant.embedded-page .app-shell { display: block; width: min(100%, 820px); min-height: 100vh; margin-inline: auto; background: transparent; }
 .ui-assistant.embedded-page { background: var(--mai-main-surface); }
@@ -113,7 +102,7 @@
 #companion-page iframe:not([hidden]) { grid-area: 2/1; }
 
 .page-in-background .companion-scene::after,
-.chat-app:has(#companion-page[open], #moments-overlay:not(.overlay--hidden)) .scene-tea::after { animation-play-state: paused; }
+.chat-app:has(#companion-page[open], .folio-host:not(.overlay--hidden)) .scene-tea::after { animation-play-state: paused; }
 
 .ui-assistant.embedded-page .panel { background: transparent; padding-top: var(--mai-space-2); }
 .ui-assistant.embedded-page .tab { border-color: transparent; background: transparent; }
@@ -155,7 +144,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-mai-motion="full"] :is(#companion-page[open] iframe:not([hidden]), .panel:not(.is-hidden), #moments-overlay:not(.overlay--hidden) .moments-card, #image-region[open]) {
+  [data-mai-motion="full"] :is(#companion-page[open] iframe:not([hidden]), .panel:not(.is-hidden), #image-region[open]) {
     animation: mai-page-enter var(--mai-motion-slow) var(--mai-ease);
   }
 }

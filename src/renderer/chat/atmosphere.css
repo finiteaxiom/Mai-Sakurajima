@@ -9,12 +9,12 @@
   align-items:center;
 }
 [data-caption] .workspace-topbar :is(button, [role=button], [popover]),
-[data-caption] .ui-chat:has(dialog:modal,.overlay:not(.overlay--hidden,#moments-overlay),.history-sidebar:not(.history-sidebar--closed),.input-dialog-overlay:not(.input-dialog-overlay--hidden)) .workspace-topbar { -webkit-app-region:no-drag; }
+[data-caption] .ui-chat:has(dialog:modal,.overlay:not(.overlay--hidden,.folio-host),.history-sidebar:not(.history-sidebar--closed),.input-dialog-overlay:not(.input-dialog-overlay--hidden)) .workspace-topbar { -webkit-app-region:no-drag; }
 [data-caption] .ui-chat #settings-overlay .settings-title-row {padding-right:calc(var(--caption-space) + 20px); -webkit-app-region:drag}
 [data-caption] .settings-title-row button { -webkit-app-region:no-drag }
 [data-caption] .ui-chat #quiet-room header {padding-right:calc(var(--caption-space) + 18px)}
 [data-caption] .ui-chat .history-sidebar {padding-top:52px}
-[data-caption] .ui-chat .overlay:not(#settings-overlay,#moments-overlay) {padding-top:max(52px, 4vh)}
+[data-caption] .ui-chat .overlay:not(#settings-overlay,.folio-host) {padding-top:max(52px, 4vh)}
 [data-caption] .ui-chat dialog:not(#quiet-room,#companion-page) {max-height:calc(100dvh - 104px)}
 .ui-chat #active-session-title {font-weight:500; font-size:calc(14px * var(--mai-ui-scale))}
 .ui-chat .header-actions #new-chat-button {border:0;box-shadow:none;background:var(--mai-surface-active);margin-bottom:4px}
@@ -45,7 +45,7 @@
 @media(max-width:980px) {
   .ui-chat .sidebar-identity h1 {font-size:calc(13px * var(--mai-ui-scale))}
 }
-.ui-chat .chat-app:has(.conversation-workspace:not(.visiting-mai) .runtime-welcome):not(:has(#companion-page[open],#moments-overlay:not(.overlay--hidden))) .workspace-topbar {
+.ui-chat .chat-app:has(.conversation-workspace:not(.visiting-mai) .runtime-welcome):not(:has(#companion-page[open],.folio-host:not(.overlay--hidden))) .workspace-topbar {
   background:transparent;
   --over-art:1;
   &::after {
@@ -94,7 +94,7 @@
 .ui-chat .runtime-welcome__suggestions button:hover {color:var(--mai-text-primary);background:var(--mai-surface-hover)}
 @media(max-width:780px){
   .ui-chat .workspace-topbar {--rail-shade:none}
-  .ui-chat .chat-app:has(.runtime-welcome):not(:has(#companion-page[open],#moments-overlay:not(.overlay--hidden),.visiting-mai)) :is(#active-session-title,#workspace-sidebar-toggle) {color:white}
+  .ui-chat .chat-app:has(.runtime-welcome):not(:has(#companion-page[open],.folio-host:not(.overlay--hidden),.visiting-mai)) :is(#active-session-title,#workspace-sidebar-toggle) {color:white}
 }
 
 /* The rail shares the scene with the welcome page. Only the artwork extends

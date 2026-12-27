@@ -120,6 +120,78 @@ if (!process.versions.electron) {
     fs.writeFileSync(path.join(output,'companion-life-cards-dark.png'), (await window.webContents.capturePage()).toPNG());
     window.setContentSize(1180,820);
     await run(`document.getElementById('back-from-page').click();maiAppearance.apply({theme:'light'})`);
+    // Switch between the embedded assistant and the three native Chat pages.
+    // Each page must keep the sidebar usable and leave drafts intact.
+    await run(`messageInput.value='聊天草稿';window.maiAppearance.apply({theme:'light',motion:'off',uiScale:120});`);
+    window.setContentSize(900,640);
+    for (const id of ['assistant','life','memory','knowledge','moments']) {
+      await run(`document.getElementById('${id}-button').click()`);
+      await delay();
+      assert.equal(await run(`(() => {
+        const nav=document.getElementById('${id}-button');
+        const frame=document.querySelector('#companion-page[open] iframe:not([hidden])');
+        const host=frame?.contentDocument.documentElement || document.querySelector('.folio-host:not(.overlay--hidden)');
+        const page=host.querySelector('.folio-page:not(.is-hidden)');
+        return nav.getAttribute('aria-current')==='page' && !nav.closest('[inert]') &&
+          document.querySelectorAll('.chat-header [aria-current="page"]').length===1 &&
+          !activeSessionTitle.getClientRects().length && page.querySelector('.folio-primary').offsetWidth>40 &&
+          page.querySelector('.folio-art') && !page.querySelector('video') &&
+          host.scrollWidth <= host.clientWidth+1;
+      })()`),true, id+' navigation, static poster and narrow layout');
+      if (id === 'life') {
+        assert.equal(await run(`(() => {
+          const week=document.getElementById('agenda-week');
+          const days=()=>[...week.children].map(day=>day.getAttribute('aria-label')).join(',');
+          const first=days();
+          document.getElementById('week-next').click();
+          const changed=days()!==first;
+          document.getElementById('week-prev').click();
+          document.getElementById('agenda-new').click();
+          lifeTitleInput.value='稍后填写';
+          return changed && days()===first && week.children.length===7 &&
+            week.querySelector('[aria-current="date"]').getAttribute('aria-pressed')==='true' &&
+            document.activeElement===lifeTitleInput;
+        })()`),true,'week navigation uses local dates');
+      }
+      if (id === 'memory') {
+        assert.equal(await run(`(() => {
+          const search=document.getElementById('memory-search');
+          search.value='no-match-869';search.dispatchEvent(new Event('input'));
+          const empty=!document.getElementById('memory-no-match').hidden;
+          document.getElementById('memory-reset').click();
+          document.querySelector('#memory-filters [data-category="preference"]').click();
+          const detail=memoryList.querySelector('details');
+          detail.querySelector('summary').click();
+          return empty && detail.open && detail.querySelector('details')!==null && !!detail.querySelector('.memory-delete');
+        })()`),true,'filter, reset and expand memory with scope controls');
+      }
+      if (id === 'knowledge') {
+        assert.equal(await run(`(() => {
+          const doc=document.querySelector('#companion-page iframe').contentDocument;
+          doc.getElementById('library-note').click();
+          doc.getElementById('note-content').value='笔记草稿';
+          doc.getElementById('library-import').click();
+          return doc.getElementById('note-form').hidden && !doc.getElementById('library-destination').hidden &&
+            doc.getElementById('library-access').getClientRects().length>0;
+        })()`),true,'the destination and privacy hint are shown before import');
+      }
+    }
+    await run(`document.querySelector('.moment-comment-toggle').click();
+      var replyDraft=document.querySelector('.moment-reply-form textarea');
+      replyDraft.value='评论草稿';replyDraft.dispatchEvent(new Event('input'));
+      lifeButton.click();`);
+    await delay();
+    assert.equal(await run("lifeTitleInput.value"),'稍后填写');
+    await run("lifeTitleInput.value='';document.getElementById('agenda-new').click();knowledgeButton.click()");
+    await delay();
+    assert.equal(await run("document.querySelector('#companion-page iframe').contentDocument.getElementById('note-content').value"),'笔记草稿');
+    await run("momentsButton.click()");
+    await delay();
+    assert.equal(await run("document.querySelector('.moment-reply-form:not([hidden]) textarea').value"),'评论草稿');
+    await run("document.getElementById('folio-back').click()");
+    assert.equal(await run('messageInput.value'),'聊天草稿');
+    await run("messageInput.value='';maiAppearance.apply({theme:'light'})");
+    window.setContentSize(1180,820);
     const brokenReply = '{"reply":"我在。","memories":["private-metadata"],"mind":';
     await run(`loadHistory([{role:'assistant',content:${JSON.stringify(brokenReply)}},{role:'user',content:${JSON.stringify(brokenReply)}}]);`);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('.bubble')).map(el => el.textContent)`), ['我在。', brokenReply]);
@@ -377,6 +449,8 @@ if (!process.versions.electron) {
       assert.equal(await run(`document.getElementById('${overlay}').contains(document.activeElement)`),true,overlay);
       assert.equal(await run(`document.documentElement.dataset.maiTheme`),'dark');
       if (overlay === 'life-overlay') {
+        await run("document.getElementById('agenda-info').click()");
+        await delay(250);
         await checkContrast(['#mind-mood','.mind-meter span','#intimacy-value']);
         assert.equal(await run(`(() => {
           const el=document.getElementById('refresh-weather'), range=document.createRange();

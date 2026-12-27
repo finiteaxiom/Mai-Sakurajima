@@ -21,7 +21,7 @@ const knowledgeFixture={libraries:[{id:'local',name:'本地资料',privacy:'loca
 contextBridge.exposeInMainWorld('consistencyTest',{failTimer:()=>{failTimer=true;},timerCalls:()=>timerCalls});
 contextBridge.exposeInMainWorld('maiDiagnostics',{snapshot:async()=>({version:'fixture',memoryMB:1,directory:'isolated',maxFiles:5,maxFileBytes:2097152,retentionDays:14,counts:{completed:0,failed:0,cancelled:0},records:[]}),reportError:()=>{},openFolder:async()=>{},export:async()=>({cancelled:true})});
 const now =`);
-    source=source.replace('getKnowledgeState: async () => ({ libraries: [], documents: [], stats: {} }),', 'getKnowledgeState: async () => knowledgeFixture, refreshKnowledge:async()=>({state:knowledgeFixture}), updateKnowledgeDocument:async(id,patch)=>{await new Promise(r=>setTimeout(r,80));Object.assign(knowledgeFixture.documents.find(d=>d.id===id),patch);return knowledgeFixture;},');
+    source=source.replace('getKnowledgeState: async () => ({ libraries: [], documents: [], stats: {} }),', 'getKnowledgeState: async () => knowledgeFixture, searchKnowledge:async()=>[{documentId:"doc",libraryId:"local",privacy:"local",title:"笔记",excerpt:"摘要内容",citation:"本机"}], refreshKnowledge:async()=>({state:knowledgeFixture}), updateKnowledgeDocument:async(id,patch)=>{await new Promise(r=>setTimeout(r,80));Object.assign(knowledgeFixture.documents.find(d=>d.id===id),patch);return knowledgeFixture;},');
     source=source.replace("getTimerState: async () => ({ active: false, remainingMs: 0, label: '番茄钟', mode: 'study' }),", `getTimerState:async()=>timerFixture,
 startTimer:async payload=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(failTimer){failTimer=false;throw new Error('测试计时失败');}return timerFixture={active:true,endAt:Date.now()+payload.minutes*60000,label:payload.label,mode:payload.mode};},
 cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(failTimer){failTimer=false;throw new Error('测试取消失败');}return timerFixture={active:false,endAt:0};},`);
@@ -47,9 +47,9 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
       const pages=[['memory-button','memory-overlay','close-memory'],['life-button','life-overlay','close-life'],['shared-life-button','shared-life-overlay','close-shared-life'],['moments-button','moments-overlay','close-moments']];
       for(const [button,overlay,close] of pages){
         await run(chat,`document.getElementById('${button}').focus();document.getElementById('${button}').click()`);await wait(150);
-        const embedded = overlay === 'moments-overlay';
+        const embedded = overlay !== 'shared-life-overlay';
         await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && chatApp.inert === ${!embedded}`);
-        if (embedded) await check(chat, `${t} timeline keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '私人朋友圈'`);
+        if (embedded) await check(chat, `${t} ${overlay} keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '${({'memory-overlay':'长期记忆','life-overlay':'日程与待办','moments-overlay':'私人朋友圈'})[overlay]}'`);
         await capture(chat,`${overlay}-${t}`);
         await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);await wait(40);
         await check(chat,`${t} ${overlay} restores opener`,`!document.getElementById('${overlay}').getClientRects().length && document.activeElement===document.getElementById('${button}')`);
@@ -77,13 +77,37 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
       for (const width of [680, 1180]) {
         assistant.setContentSize(width, 760);
         await wait(100);
-        await check(assistant, `${t} knowledge fits ${width}px`, `document.documentElement.scrollWidth <= innerWidth && document.querySelector('#knowledge-panel h2').getBoundingClientRect().top < 240`);
+        await check(assistant, `${t} knowledge fits ${width}px`, `document.documentElement.scrollWidth <= innerWidth && document.querySelector('#knowledge-panel h1').getBoundingClientRect().top < 240`);
         await check(assistant, `${t} import library privacy at ${width}px`, `(()=>{const select=document.getElementById('knowledge-library-select');select.value='locked';select.dispatchEvent(new Event('change'));return document.getElementById('library-access').textContent.includes('锁定')})()`);
         await capture(assistant,`knowledge-${width}-${t}`);
       }
       await contrast(assistant,`${t} assistant primary contrast`,'#assistant-settings-form .button--primary');
       await check(assistant,`${t} knowledge text uses theme colors`,`(()=>{const meta=getComputedStyle(document.querySelector('#document-list .item-meta')), summary=getComputedStyle(document.querySelector('.editor-details summary')); const probe=document.createElement('span');document.body.appendChild(probe);probe.style.color='var(--mai-text-secondary)';const secondary=getComputedStyle(probe).color;probe.style.color='var(--mai-accent)';const accent=getComputedStyle(probe).color;probe.remove();return meta.color===secondary && summary.color===accent;})()`);
-      await run(assistant,`selectTab('knowledge');document.querySelector('#document-list button').focus();document.querySelector('#document-list button').click()`);await wait(60);
+      await run(assistant,`selectTab('knowledge');document.querySelector('#document-list details').open=true;document.querySelector('#document-list button').focus();document.querySelector('#document-list button').click()`);await wait(60);
+      await check(assistant,'navigation dismisses the move prompt in '+t,`(() => {
+        selectTab('today');
+        return document.querySelector('#knowledge-move-dialog').inert && !document.querySelector('.app-shell').inert;
+      })()`);
+      await wait(70);
+      await check(assistant,'editor destinations are independent in '+t,`(() => {
+        selectTab('knowledge');
+        const select = document.getElementById('knowledge-library-select');
+        document.getElementById('library-note').click();
+        select.value = 'locked';
+        document.getElementById('library-import').click();
+        select.value = 'local';
+        document.getElementById('library-note').click();
+        const preserved = select.value === 'locked' && document.getElementById('library-access').textContent.includes('锁定');
+        document.getElementById('library-note').click();
+        return preserved;
+      })()`);
+      await run(assistant,`document.querySelector('#knowledge-search').value='笔记';
+        document.querySelector('#knowledge-search-form').requestSubmit()`);
+      await wait(100);
+      await check(assistant,'only current sources return excerpts in '+t,
+        `document.querySelector('#knowledge-results').textContent.includes('摘要内容') === (document.querySelector('#document-list .item-meta').textContent.includes('仅本地'))`);
+      await run(assistant,`document.querySelector('#document-list button').click()`);
+      await wait(60);
       await check(assistant,`${t} real knowledge item opens modal`,`document.querySelectorAll('#document-list .item-card').length===1 && document.querySelector('.app-shell').inert && !document.getElementById('knowledge-move-dialog').inert`);
       await run(assistant,`document.querySelector('#knowledge-move-form button[type="submit"]').focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))`);
       await check(assistant,`${t} move dialog Tab wraps`,`document.activeElement.id==='knowledge-move-close'`);
@@ -97,6 +121,8 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
       await run(assistant,`document.querySelector('#document-list button').click()`);await wait(60);
       await run(assistant,`var select=document.getElementById('knowledge-move-select');select.value=select.value==='local'?'locked':'local';document.querySelector('#knowledge-move-form button[type="submit"]').click()`);await wait(200);
       await check(assistant,`${t} successful move restores rebuilt button`,`document.getElementById('knowledge-move-dialog').inert && document.activeElement===document.querySelector('#document-list button') && !document.activeElement.disabled`);
+      await check(assistant,'no stale excerpt after a move in '+t,
+        "document.querySelector('#knowledge-results').textContent==='' && document.querySelector('#knowledge-search').value==='笔记'");
     }
     const timer=await make('timer',520,700);
     for(const t of ['light','dark']){await theme(timer,t);await contrast(timer,`${t} timer primary contrast`,'#start-button');await capture(timer,`timer-idle-${t}`);}

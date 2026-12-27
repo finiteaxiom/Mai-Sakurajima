@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="chat/comfort.css">
     <link rel="stylesheet" href="chat/atmosphere.css">
     <link rel="stylesheet" href="chat/mai-room.css">
+    <link rel="stylesheet" href="folio.css">
+    <link rel="stylesheet" href="chat/folio-pages.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -30,6 +32,9 @@
       <div class="workspace-topbar">
         <button id="workspace-sidebar-toggle" class="workspace-chrome-button" type="button" aria-label="收起或展开侧边栏" title="收起或展开侧边栏">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"></rect><path d="M9 4v16"></path></svg>
+        </button>
+        <button id="folio-back" class="workspace-chrome-button" type="button" aria-label="回到聊天" title="回到聊天" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
         </button>
         <h2 class="session-heading" id="page-heading" hidden></h2>
         <h2 id="active-session-title" class="session-heading">新对话</h2>
@@ -192,26 +197,27 @@
         <button id="open-companion-center-button" class="companion-center-button" type="button">打开生活陪伴 <span>↗</span></button>
       </aside>
       <div id="companion-inspector-scrim" class="history-scrim companion-inspector-scrim history-scrim--hidden" aria-hidden="true"></div>
-    <div id="moments-overlay" class="overlay overlay--hidden">
-      <section class="settings-card moments-card" role="region" aria-labelledby="moments-title">
-        <div class="settings-title-row moments-title-row">
-          <div>
-            <h2 id="moments-title">麻衣的私人朋友圈</h2>
-            <p>这里只有你和她，所有内容都只保存在这台电脑上。</p>
+    <div id="moments-overlay" class="overlay folio-host overlay--hidden">
+      <section class="settings-card moments-card folio-page" role="region" aria-labelledby="moments-title">
+        <button id="close-moments" type="button" hidden>回到聊天</button>
+        <header class="folio-hero">
+          <div class="folio-art" data-art="coast" aria-hidden="true"></div>
+          <div class="folio-intro">
+            <h1 id="moments-title" tabindex="-1">私人朋友圈</h1>
+            <p>只有你和麻衣能看到，动态留在这台电脑上。</p>
+            <div class="folio-actions">
+              <button id="generate-moment" class="folio-primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/></svg>让麻衣发一条</button>
+              <button id="moments-options" type="button" class="folio-link" aria-label="自动更新设置" title="自动更新设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+            </div>
+            <small id="moments-auto-status" class="moments-auto-status"></small>
           </div>
-          <button id="close-moments" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
+        </header>
+        <div class="folio-content">
+          <div id="moments-status" class="settings-status moments-status" role="status"></div>
+          <div id="moments-list" class="moments-list"></div>
+          <div id="moments-empty" class="memory-empty">这里还没有动态。可以先让麻衣发一条。</div>
+          <p class="memory-privacy moments-privacy">评论可能成为聊天上下文和长期记忆。</p>
         </div>
-
-        <div class="companion-scene scene-coast" aria-hidden="true"></div>
-        <div class="moments-toolbar">
-          <span id="moments-auto-status" class="moments-auto-status">自动更新已开启</span>
-          <button id="generate-moment" class="button button--secondary" type="button">让麻衣发一条</button>
-        </div>
-
-        <div id="moments-status" class="settings-status moments-status" role="status"></div>
-        <div id="moments-list" class="moments-list"></div>
-        <div id="moments-empty" class="memory-empty">这里还没有动态。可以先让麻衣发一条。</div>
-        <p class="memory-privacy moments-privacy">评论可能成为聊天上下文和长期记忆。</p>
       </section>
     </div>
 
@@ -651,50 +657,67 @@
  </section>
 </div>
 
-    <div id="memory-overlay" class="overlay overlay--hidden">
-      <section class="settings-card memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-title">
-        <div class="settings-title-row">
-          <div>
-            <h2 id="memory-title">麻衣记得的事</h2>
-            <p id="memory-summary">长期记忆只保存在这台电脑上。</p>
+    <div id="memory-overlay" class="overlay folio-host overlay--hidden">
+      <section class="settings-card memory-card folio-page" role="region" aria-labelledby="memory-title">
+        <button id="close-memory" type="button" hidden>回到聊天</button>
+        <header class="folio-hero">
+          <div class="folio-art" data-art="window" aria-hidden="true"></div>
+          <div class="folio-intro">
+            <h1 id="memory-title" tabindex="-1">麻衣记得的事</h1>
+            <p id="memory-summary">记忆只保存在本机。</p>
+            <button id="memory-new" type="button" class="folio-primary" aria-controls="memory-form" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>记一件事</button>
           </div>
-          <button id="close-memory" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
-        </div>
+        </header>
+        <div class="folio-content">
+          <div class="memory-add" id="memory-form" hidden>
+            <input aria-label="想让麻衣记住的内容" id="memory-text" type="text" maxlength="360" placeholder="手动告诉麻衣一件想长期记住的事">
+            <select id="memory-category" aria-label="记忆分类">
+              <option value="preference">喜好</option>
+              <option value="identity">身份资料</option>
+              <option value="relationship">关系与称呼</option>
+              <option value="goal">长期目标</option>
+              <option value="routine">习惯</option>
+              <option value="experience">重要经历</option>
+              <option value="boundary">边界</option>
+              <option value="other">其他</option>
+            </select>
+            <select id="memory-importance" aria-label="重要度">
+              <option value="3">重要度 3</option>
+              <option value="4">重要度 4</option>
+              <option value="5">重要度 5</option>
+              <option value="2">重要度 2</option>
+              <option value="1">重要度 1</option>
+            </select>
+            <button id="add-memory" class="button button--secondary" type="button">添加</button>
+          </div>
 
-        <div class="memory-add">
-          <input id="memory-text" type="text" maxlength="360" placeholder="手动告诉麻衣一件想长期记住的事">
-          <select id="memory-category" aria-label="记忆分类">
-            <option value="preference">喜好</option>
-            <option value="identity">身份资料</option>
-            <option value="relationship">关系与称呼</option>
-            <option value="goal">长期目标</option>
-            <option value="routine">习惯</option>
-            <option value="experience">重要经历</option>
-            <option value="boundary">边界</option>
-            <option value="other">其他</option>
-          </select>
-          <select id="memory-importance" aria-label="重要度">
-            <option value="3">重要度 3</option>
-            <option value="4">重要度 4</option>
-            <option value="5">重要度 5</option>
-            <option value="2">重要度 2</option>
-            <option value="1">重要度 1</option>
-          </select>
-          <button id="add-memory" class="button button--secondary" type="button">添加</button>
-        </div>
-
-        <div id="memory-undo" role="status" hidden></div>
-        <div id="memory-list" class="memory-list"></div>
-        <div id="memory-empty" class="memory-empty">
-          还没有长期记忆。聊到你的喜好、习惯或长期目标时，麻衣会逐渐记住。<button id="empty-memory-add" class="button button--secondary empty-action" type="button">手动记下一件事</button>
-        </div>
-
-        <p class="memory-privacy">点 ☆ 可将重要内容设为核心记忆。聊天提取会显示可信度与原话证据；不会记住 API Key、密码、验证码、身份证号码或支付信息。</p>
-        <div class="settings-actions">
-          <button id="clear-memory" class="button button--danger" type="button">仅清空长期记忆</button>
-          <button id="rebuild-memory" class="button button--secondary" type="button">从历史修复记忆</button>
-          <span class="actions-spacer"></span>
-          <button id="done-memory" class="button button--primary" type="button">完成</button>
+          <label class="folio-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+            <input type="search" id="memory-search" placeholder="搜索记忆" aria-label="搜索记忆">
+          </label>
+          <div class="folio-filters" id="memory-filters" role="group" aria-label="筛选记忆">
+            <button type="button" data-category="all" aria-pressed="true">全部</button>
+            <button type="button" data-category="core" aria-pressed="false">核心</button>
+            <button type="button" data-category="preference" aria-pressed="false">喜好</button>
+            <button type="button" data-category="routine" aria-pressed="false">习惯</button>
+            <select id="memory-more" aria-label="更多分类"><option value="">更多分类</option></select>
+            <button id="memory-manage" type="button" aria-label="管理记忆" title="管理记忆" aria-controls="memory-tools" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+          </div>
+          <div id="memory-tools" class="folio-extra" hidden>
+          <p class="memory-privacy">点 ☆ 可将重要内容设为核心记忆。聊天提取会显示可信度与原话证据；不会记住 API Key、密码、验证码、身份证号码或支付信息。</p>
+          <div class="settings-actions">
+            <button id="clear-memory" class="button button--danger" type="button">仅清空长期记忆</button>
+            <button id="rebuild-memory" class="button button--secondary" type="button">从历史修复记忆</button>
+            <span class="actions-spacer"></span>
+            <button id="done-memory" hidden class="button button--primary" type="button">完成</button>
+          </div>
+          </div>
+          <div id="memory-no-match" hidden>没有匹配的记忆。<button type="button" class="folio-link" id="memory-reset">查看全部</button></div>
+          <div id="memory-undo" role="status" hidden></div>
+          <div id="memory-list" class="memory-list"></div>
+          <div id="memory-empty" class="memory-empty">
+            还没有长期记忆。聊到你的喜好、习惯或长期目标时，麻衣会逐渐记住。<button id="empty-memory-add" class="button button--secondary empty-action" type="button">手动记下一件事</button>
+          </div>
         </div>
       </section>
     </div>
@@ -862,79 +885,90 @@
       </section>
     </div>
 
-    <div id="life-overlay" class="overlay overlay--hidden">
-      <section class="settings-card life-card" role="dialog" aria-modal="true" aria-labelledby="life-title">
-        <div class="settings-title-row">
-          <div>
-            <h2 id="life-title">麻衣的心与生活</h2>
-            <p>持续状态、关系成长、待办、约定与纪念日</p>
+    <div id="life-overlay" class="overlay folio-host overlay--hidden">
+      <section class="settings-card life-card folio-page" role="region" aria-labelledby="life-title">
+        <button id="close-life" type="button" hidden>回到聊天</button>
+        <header class="folio-hero">
+          <div class="folio-art" data-art="tea" aria-hidden="true"></div>
+          <div class="folio-intro">
+            <h1 id="life-title" tabindex="-1">日程与待办</h1>
+            <p id="agenda-summary">待办、约定与纪念日</p>
+            <button type="button" class="folio-primary" id="agenda-new" aria-expanded="false" aria-controls="agenda-form"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>添加安排</button>
           </div>
-          <button id="close-life" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
-        </div>
+        </header>
+        <div class="folio-content">
+          <div class="folio-extra" id="agenda-details" hidden>
+            <section class="mind-panel">
+              <div class="mind-panel__headline">
+                <div>
+                  <small>关系阶段</small>
+                  <strong id="relationship-stage">熟悉</strong>
+                </div>
+                <span id="mind-mood" class="mind-mood">平静</span>
+              </div>
+              <div class="mind-meter">
+                <span>亲密度</span>
+                <div><i id="intimacy-bar"></i></div>
+                <b id="intimacy-value">0</b>
+              </div>
+              <div class="mind-meter">
+                <span>信任度</span>
+                <div><i id="trust-bar"></i></div>
+                <b id="trust-value">0</b>
+              </div>
+              <div class="mind-meter">
+                <span>精力</span>
+                <div><i id="energy-bar"></i></div>
+                <b id="energy-value">0</b>
+              </div>
+              <p id="active-topic" class="mind-note">当前没有持续关注的话题。</p>
+              <p id="pending-question" class="mind-note">没有等待回答的问题。</p>
+            </section>
 
-        <section class="mind-panel">
-          <div class="mind-panel__headline">
-            <div>
-              <small>关系阶段</small>
-              <strong id="relationship-stage">熟悉</strong>
+            <section class="weather-panel">
+              <div>
+                <small>现实天气</small>
+                <strong id="weather-summary">未开启</strong>
+                <p id="weather-detail">可以在 陪伴偏好中填写城市并开启。</p>
+              </div>
+              <button id="refresh-weather" class="button button--secondary" type="button">刷新</button>
+            </section>
+
+            <div class="settings-actions life-actions">
+              <button id="reset-mind" class="button button--danger" type="button">重置关系状态</button>
+              <span class="actions-spacer"></span>
+              <button id="done-life" hidden class="button button--primary" type="button">完成</button>
             </div>
-            <span id="mind-mood" class="mind-mood">平静</span>
           </div>
-          <div class="mind-meter">
-            <span>亲密度</span>
-            <div><i id="intimacy-bar"></i></div>
-            <b id="intimacy-value">0</b>
+          <div class="life-add" id="agenda-form" hidden>
+            <input aria-label="安排内容" id="life-title-input" type="text" maxlength="100" placeholder="例如：提交报告">
+            <select id="life-kind" aria-label="事项类型">
+              <option value="todo">待办</option>
+              <option value="appointment">约定</option>
+              <option value="anniversary">纪念日</option>
+            </select>
+            <input id="life-due-at" type="datetime-local" aria-label="日期时间">
+            <select id="life-recurring" aria-label="重复">
+              <option value="none">不重复</option>
+              <option value="yearly">每年重复</option>
+            </select>
+            <button id="add-life-item" class="button button--secondary" type="button">添加</button>
           </div>
-          <div class="mind-meter">
-            <span>信任度</span>
-            <div><i id="trust-bar"></i></div>
-            <b id="trust-value">0</b>
+
+          <div class="folio-actions week-bar">
+            <h2 id="agenda-month"></h2>
+            <button id="week-prev" class="folio-link" type="button" aria-label="上一周"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button id="week-next" class="folio-link" type="button" aria-label="下一周"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            <button id="week-now" class="folio-link" type="button">回到今天</button>
           </div>
-          <div class="mind-meter">
-            <span>精力</span>
-            <div><i id="energy-bar"></i></div>
-            <b id="energy-value">0</b>
+          <div id="agenda-week" role="group" aria-label="选择日期"></div>
+          <div class="folio-actions week-bar">
+            <h2 id="agenda-label"></h2>
+            <button type="button" id="agenda-all" class="folio-link">全部日程</button>
+            <button type="button" id="agenda-info" class="folio-link" aria-controls="agenda-details" aria-expanded="false">关系与天气</button>
           </div>
-          <p id="active-topic" class="mind-note">当前没有持续关注的话题。</p>
-          <p id="pending-question" class="mind-note">没有等待回答的问题。</p>
-        </section>
-
-        <section class="weather-panel">
-          <div>
-            <small>现实天气</small>
-            <strong id="weather-summary">未开启</strong>
-            <p id="weather-detail">可以在 陪伴偏好中填写城市并开启。</p>
-          </div>
-          <button id="refresh-weather" class="button button--secondary" type="button">刷新</button>
-        </section>
-
-        <div class="life-divider">
-          <strong>待办、约定与纪念日</strong>
-          <small>聊天中明确说出的带时间安排也可以自动加入</small>
-        </div>
-
-        <div class="life-add">
-          <input id="life-title-input" type="text" maxlength="100" placeholder="例如：提交报告">
-          <select id="life-kind" aria-label="事项类型">
-            <option value="todo">待办</option>
-            <option value="appointment">约定</option>
-            <option value="anniversary">纪念日</option>
-          </select>
-          <input id="life-due-at" type="datetime-local" aria-label="日期时间">
-          <select id="life-recurring" aria-label="重复">
-            <option value="none">不重复</option>
-            <option value="yearly">每年重复</option>
-          </select>
-          <button id="add-life-item" class="button button--secondary" type="button">添加</button>
-        </div>
-
-        <div id="life-list" class="life-list"></div>
-        <div id="life-empty" class="memory-empty">还没有生活事项。可以手动添加，也可以在聊天中告诉麻衣带具体时间的计划。<button id="empty-life-add" class="button button--secondary empty-action" type="button">添加第一件事项</button></div>
-
-        <div class="settings-actions life-actions">
-          <button id="reset-mind" class="button button--danger" type="button">重置关系状态</button>
-          <span class="actions-spacer"></span>
-          <button id="done-life" class="button button--primary" type="button">完成</button>
+          <div id="life-list" class="life-list"></div>
+          <div id="life-empty" class="memory-empty">还没有生活事项。可以手动添加，也可以在聊天中告诉麻衣带具体时间的计划。<button id="empty-life-add" class="button button--secondary empty-action" type="button">添加第一件事项</button></div>
         </div>
       </section>
     </div>

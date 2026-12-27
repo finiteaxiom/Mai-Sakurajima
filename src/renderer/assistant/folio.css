@@ -1,0 +1,105 @@
+.ui-assistant.embedded-page .app-shell {
+  display:flex; flex-direction:column; padding:0; max-width:none; width:100%;
+}
+.ui-assistant.embedded-page .panel:not(.folio-page),
+.ui-assistant.embedded-page .tabs {
+  width:min(100%,960px); margin-inline:auto; box-sizing:border-box;
+}
+.ui-assistant.embedded-page .app-shell:has(#today-panel:not(.is-hidden)) .tabs {
+  position:static; order:2; grid-template-columns:repeat(auto-fit,minmax(113px,1fr)); gap:6px;
+  width:min(88%,920px); margin-block:0 24px; border-top:1px solid var(--mai-border);
+  padding:14px 0 0;
+}
+.ui-assistant.embedded-page .tabs button.tab { min-height:44px; font-size:calc(13px * var(--mai-ui-scale)); padding:6px; }
+.ui-assistant .app-shell .panel.folio-page:not(.is-hidden) {
+  width:100%; min-width:0; max-width:none; padding:0; display:block; background:var(--mai-main-surface);
+}
+.ui-assistant #today-panel .folio-hero { min-height:clamp(250px,31cqw,352px); }
+.ui-assistant #study-desk:not(.focus-running) .desk-clock { display:none; }
+.ui-assistant .folio-page :is(.feature-card,.item-card,.empty,.editor-details) {
+  padding:0; border:none; background:none; box-shadow:none; border-radius:0;
+}
+.ui-assistant .folio-page .empty {
+  padding:24px 0; font-size:var(--folio-body); color:var(--mai-text-secondary); text-align:left;
+}
+.ui-assistant #today-agenda { border-bottom:var(--folio-rule); }
+.ui-assistant #today-agenda > div:not(.empty) {
+  display:grid; align-items:center; grid-template-columns:auto auto minmax(0,1fr) auto;
+  gap:clamp(10px,2cqw,22px); padding:14px 0;
+}
+#today-agenda > div+div { border-top:var(--folio-rule); }
+.ui-assistant #today-agenda button {
+  padding:4px 0; text-align:left; justify-content:start; border:none; color:var(--mai-text-primary); background:none;
+  font-size:var(--folio-body); min-width:0; white-space:normal; overflow-wrap:anywhere;
+}
+.ui-assistant #today-agenda button:hover { color:var(--mai-accent); }
+.ui-assistant #today-agenda :is(time,small) { color:var(--mai-text-secondary); font-size:var(--folio-small); }
+.ui-assistant #today-panel .dashboard-grid {
+  display:grid; grid-template-columns:1fr 1fr; gap:32px; padding:26px 0; margin:0 0 22px; border-bottom:var(--folio-rule);
+}
+.ui-assistant #today-panel .feature-card { display:flex; flex-direction:column; align-items:start; gap:5px; min-width:0; }
+.ui-assistant #today-panel .card-label {
+  color:var(--mai-text-primary); font-weight:620; letter-spacing:0; font-size:calc(18px * var(--mai-ui-scale));
+}
+.ui-assistant #today-panel .feature-card h2 { font-size:var(--folio-body); font-weight:500; margin:2px 0; }
+.ui-assistant #today-panel .feature-card :is(p,.metric-row span) {
+  color:var(--mai-text-secondary); font-size:var(--folio-small); padding:0; margin:0; border:0; background:none;
+}
+.ui-assistant #today-panel .feature-card .metric-row { margin:0; flex-wrap:wrap; }
+.ui-assistant #today-panel .feature-card .folio-link { margin:auto 0 -6px -8px; }
+.ui-assistant .folio-page .section-heading { margin:0; }
+.ui-assistant .folio-page .action-row { margin:10px 0 0; }
+.ui-assistant .folio-page .card-list { display:block; margin:0; padding:0; }
+.ui-assistant .folio-page .item-card { padding:18px 0; border-bottom:var(--folio-rule); }
+.ui-assistant .folio-page .item-card h3 { font-size:var(--folio-body); font-weight:560; overflow-wrap:anywhere; }
+.ui-assistant .folio-page .item-card p { overflow-wrap:anywhere; font-size:var(--folio-small); color:var(--mai-text-secondary); }
+.ui-assistant .folio-page :is(.item-actions,.action-row) .button {
+  font-size:var(--folio-small); min-height:34px; padding:5px 10px; border-color:var(--mai-border);
+}
+.ui-assistant #knowledge-panel .knowledge-toolbar { display:flex; flex-wrap:wrap; gap:10px; margin:0; }
+.ui-assistant #knowledge-panel .knowledge-toolbar select { flex:1 1 190px; min-width:0; }
+.ui-assistant #knowledge-panel .library-actions { margin:8px 0; justify-content:space-between; }
+.ui-assistant #knowledge-panel .editor-details { margin:0; border:0; background:none; }
+.ui-assistant #knowledge-panel .editor-details[open] { width:100%; }
+.ui-assistant #knowledge-panel .editor-details summary {
+  font-size:var(--folio-small); padding:6px 2px; color:var(--mai-accent); cursor:pointer;
+}
+.ui-assistant #knowledge-panel .folio-extra :is(.library-label,#library-access) {
+  display:block; margin:6px 0; color:var(--mai-text-secondary); font-size:var(--folio-small);
+}
+.ui-assistant #knowledge-panel .folio-extra #note-form { margin-top:16px; }
+@container (max-width:560px) {
+  .ui-assistant #today-panel .dashboard-grid { grid-template-columns:minmax(0,1fr); gap:20px; }
+  .ui-assistant #knowledge-panel #library-form { grid-template-columns:1fr; }
+}
+
+.ui-assistant #knowledge-panel .editor-details summary { min-height:32px; }
+#library-manage { margin-left:auto; padding-inline:10px; }
+#library-manage svg { fill:currentColor; }
+.ui-assistant #knowledge-panel .document-filters { margin:8px 0 0; gap:2px clamp(10px,2cqw,24px); }
+.ui-assistant #today-journal { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.ui-assistant #today-panel .feature-card .folio-actions { margin-top:auto; }
+.ui-assistant #today-panel .feature-card .folio-actions .folio-link { margin-bottom:-6px; }
+.ui-assistant #knowledge-panel #note-form textarea { resize:vertical; min-height:110px; height:clamp(115px,18vh,185px); }
+.ui-assistant #knowledge-panel #note-form button { justify-self:end; }
+
+.ui-assistant #document-list .item-card {
+  display:block; margin:0; padding:0; border-radius:0; background:none;
+}
+.ui-assistant #document-list summary {
+  display:grid; position:relative; gap:6px; cursor:pointer; list-style:none;
+  padding:18px 35px; color:var(--mai-text-primary); font-size:var(--folio-body);
+}
+.ui-assistant #document-list summary::before {
+  content:""; position:absolute; left:5px; top:50%; transform:translateY(-50%);
+  width:12px; height:16px; border:1.5px solid currentColor; border-radius:2px;
+  background:linear-gradient(currentColor,currentColor) center 6px/7px 1px no-repeat,
+    linear-gradient(currentColor,currentColor) center 10px/7px 1px no-repeat;
+}
+.ui-assistant #document-list summary::after {
+  content:""; position:absolute; top:44%; right:14px; width:7px; height:7px;
+  transform:rotate(45deg); border:solid var(--mai-text-secondary); border-width:1.5px 1.5px 0 0;
+}
+.ui-assistant #document-list details[open] summary::after { transform:rotate(135deg); }
+.ui-assistant #document-list .item-meta { font-size:var(--folio-small); color:var(--mai-text-secondary); }
+.ui-assistant #document-list :is(p,.item-actions) { margin:0 0 12px 35px; }

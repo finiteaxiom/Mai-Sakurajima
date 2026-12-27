@@ -569,6 +569,7 @@ function applyAvatarSelections() {
 }
 
 function openAvatarPicker(target) {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   if (!['mai', 'user'].includes(target)) return;
   for (const overlay of [settingsOverlay, memoryOverlay, sharedLifeOverlay, lifeOverlay, momentsOverlay]) {
     overlay.classList.add('overlay--hidden');
@@ -706,6 +707,7 @@ function updateAppearancePreview() {
 }
 
 function openSettings(section) {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   memoryOverlay.classList.add('overlay--hidden');
   lifeOverlay.classList.add('overlay--hidden');
   sharedLifeOverlay.classList.add('overlay--hidden');
@@ -731,6 +733,7 @@ function closeSettings() {
 }
 
 async function openMemory() {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   lifeOverlay.classList.add('overlay--hidden');
   sharedLifeOverlay.classList.add('overlay--hidden');
@@ -742,10 +745,11 @@ async function openMemory() {
 
 function closeMemory() {
   memoryOverlay.classList.add('overlay--hidden');
-  messageInput.focus();
+  window.maiPages.restoreFocus(memoryButton);
 }
 
 async function openSharedLife() {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   memoryOverlay.classList.add('overlay--hidden');
   lifeOverlay.classList.add('overlay--hidden');
@@ -778,6 +782,7 @@ function prepareLifeForm() {
 }
 
 async function openLife() {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   memoryOverlay.classList.add('overlay--hidden');
   sharedLifeOverlay.classList.add('overlay--hidden');
@@ -785,12 +790,13 @@ async function openLife() {
   closeHistory();
   lifeOverlay.classList.remove('overlay--hidden');
   prepareLifeForm();
+  agendaView.enter();
   await refreshLifeState();
 }
 
 function closeLife() {
   lifeOverlay.classList.add('overlay--hidden');
-  messageInput.focus();
+  window.maiPages.restoreFocus(lifeButton);
 }
 
 function renderOperationResultCards(results) {
@@ -998,11 +1004,6 @@ assistantButton.addEventListener('click', () => window.maiPages.open('today'));
 knowledgeButton.addEventListener('click', () => window.maiPages.open('knowledge'));
 lifeButton.addEventListener('click', openLife);
 sharedLifeButton.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
-document.querySelector('.chat-header').addEventListener('click', event => {
-  if (event.target.closest('button') && !event.target.closest('#room-open') && !momentsButton.contains(event.target)) {
-    momentsOverlay.classList.add('overlay--hidden');
-  }
-}, true);
 momentsButton.addEventListener('click', openMoments);
 historyButton.addEventListener('click', openHistory);
 workspaceSearchButton.addEventListener('click', openHistory);
@@ -1046,7 +1047,8 @@ doneSharedLifeButton.addEventListener('click', closeSharedLife);
 closeLifeButton.addEventListener('click', closeLife);
 doneLifeButton.addEventListener('click', closeLife);
 closeMomentsButton.addEventListener('click', closeMoments);
-for (const [overlay, close] of [[avatarPickerOverlay, closeAvatarPicker], [settingsOverlay, closeSettings], [memoryOverlay, closeMemory], [sharedLifeOverlay, closeSharedLife], [lifeOverlay, closeLife], [momentsOverlay, closeMoments]]) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
+document.getElementById('moments-options').onclick = () => openSettings('companion');
+for (const [overlay, close] of [[avatarPickerOverlay, closeAvatarPicker], [settingsOverlay, closeSettings], [memoryOverlay, closeMemory], [sharedLifeOverlay, closeSharedLife], [lifeOverlay, closeLife], [momentsOverlay, closeMoments]]) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay && !overlay.classList.contains('folio-host')) close(); });
 inputDialogForm.addEventListener('submit', (event) => { event.preventDefault(); submitInputDialog(); });
 inputDialogClose.addEventListener('click', () => closeInputDialog(null));
 inputDialogCancel.addEventListener('click', () => closeInputDialog(null));
@@ -1067,7 +1069,7 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener('blur', closeConversationContextMenu);
 window.addEventListener('resize', () => { closeConversationContextMenu(); syncCompanionInspectorDrawer(); });
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
+  if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal, :popover-open')) return;
   if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
   else if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden')) closeConversationContextMenu();
   else if (!avatarPickerOverlay.classList.contains('overlay--hidden')) closeAvatarPicker();
@@ -1202,8 +1204,8 @@ const settingsVisibilityObserver = new MutationObserver(() => {
 settingsVisibilityObserver.observe(settingsOverlay, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('pagehide', () => settingsVisibilityObserver.disconnect(), { once: true });
 
-document.getElementById('empty-life-add').addEventListener('click', () => lifeTitleInput.focus());
-document.getElementById('empty-memory-add').addEventListener('click', () => memoryTextInput.focus());
+document.getElementById('empty-life-add').addEventListener('click', () => agendaView.add());
+document.getElementById('empty-memory-add').addEventListener('click', () => memoryView.add());
 
 // A compact group opens the full navigation before exposing its child entries.
 document.querySelectorAll('.sidebar-group').forEach(group => {

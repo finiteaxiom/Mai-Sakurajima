@@ -20,7 +20,97 @@ function lifeDate(value) {
       });
 }
 
-function renderLifeState() {
+// Calendar dates are local civil dates. Moving a week must also work over DST and year boundaries.
+const agendaView = (() => {
+  const get = id => document.getElementById(id);
+  const form = get('agenda-form');
+  const week = get('agenda-week');
+  let day = new Date();
+  let all = false;
+  const dateOf = item => new Date(item.effectiveDueAt || item.dueAt);
+  const same = (a,b) => a.toDateString() === b.toDateString();
+  function offset(date,n) { return new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12); }
+  function select(next) {
+    day = next;
+    all = false;
+    renderLifeState();
+  }
+  function toggle(id,open) {
+    const trigger = get(id);
+    trigger.setAttribute('aria-expanded', String(open));
+    get(trigger.getAttribute('aria-controls')).hidden = !open;
+  }
+  function add() {
+    if (form.hidden && !lifeTitleInput.value) {
+      const due = new Date(Date.now() + 3600000);
+      if (!all && !same(day,new Date())) due.setFullYear(day.getFullYear(),day.getMonth(),day.getDate());
+      lifeDueAtInput.value = localDateTimeInputValue(due);
+    }
+    toggle('agenda-new',true);
+    lifeTitleInput.focus();
+  }
+  function showInfo() {
+    toggle('agenda-info',true);
+    get('agenda-details').scrollIntoView({block:'nearest'});
+  }
+  get('agenda-new').onclick = () => form.hidden ? add() : toggle('agenda-new',false);
+  get('agenda-info').onclick = () => get('agenda-details').hidden ? showInfo() : toggle('agenda-info',false);
+  get('week-prev').onclick = () => select(offset(day,-7));
+  get('week-next').onclick = () => select(offset(day,7));
+  get('week-now').onclick = () => select(new Date());
+  get('agenda-all').onclick = () => { all = !all; renderLifeState(); };
+  function render(items) {
+    const start = offset(day,-((day.getDay()+6)%7));
+    const today = new Date();
+    const first = new Date(start).setHours(0,0,0,0);
+    const end = offset(start,7).setHours(0,0,0,0);
+    const pending = items.filter(item => {
+      const time = dateOf(item).getTime();
+      return !item.completed && (all || (time >= first && time < end));
+    });
+    get('agenda-month').textContent = day.toLocaleDateString('zh-CN',{year:'numeric',month:'long'});
+    get('agenda-label').textContent = all ? '全部日程' : same(day,today) ? '今天' :
+      day.toLocaleDateString('zh-CN',{month:'long',day:'numeric'});
+    get('agenda-all').textContent = all ? '按天查看' : '全部日程';
+    get('agenda-summary').textContent = items.length
+      ? (all ? '全部日程' : '这一周') + (pending.length ? '还有 ' + pending.length + ' 件事待完成。' : '没有待办了。')
+      : '待办、约定与纪念日，都可以记在这里。';
+    week.replaceChildren();
+    for (let i=0;i<7;i++) {
+      const date = offset(start,i);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '周'+'一二三四五六日'[i];
+      const number = document.createElement('span');
+      number.textContent = date.getDate();
+      btn.append(number);
+      const hasItems = items.some(item => same(date,dateOf(item)) && !item.completed);
+      btn.classList.toggle('has-items',hasItems);
+      btn.setAttribute('aria-label',date.toLocaleDateString('zh-CN',{dateStyle:'full'}) + (hasItems ? '，有待办' : ''));
+      btn.setAttribute('aria-pressed',!all && same(day,date));
+      if (same(date,today)) btn.setAttribute('aria-current','date');
+      btn.onclick = () => { select(date); week.children[i].focus({preventScroll:true}); };
+      week.append(btn);
+    }
+    return all ? items : items.filter(item=>same(dateOf(item),day)).sort((a,b)=>dateOf(a)-dateOf(b));
+  }
+  return {
+    render, add, showInfo,
+    showAll() { all = true; renderLifeState(); },
+    enter() {
+      if (form.hidden) day = new Date();
+      all = false;
+    },
+    saved(date) {
+      day = Number.isFinite(date.getTime()) ? date : new Date();
+      all = false;
+      toggle('agenda-new',false);
+      if (!lifeOverlay.classList.contains('overlay--hidden')) get('agenda-new').focus({preventScroll:true});
+    }
+  };
+})();
+
+function renderLifeState(changedId) {
   const mind = lifeState.mind || {};
   relationshipStage.textContent = mind.relationshipStageLabel || '熟悉';
   mindMood.textContent = MIND_MOOD_LABELS[mind.mood] || '平静';
@@ -47,9 +137,11 @@ function renderLifeState() {
   }
   refreshWeatherButton.disabled = !lifeState.weatherEnabled;
 
-  const items = Array.isArray(lifeState.items) ? lifeState.items : [];
+  const items = agendaView.render(Array.isArray(lifeState.items) ? lifeState.items : []);
   lifeList.innerHTML = '';
   lifeEmpty.classList.toggle('memory-empty--hidden', items.length > 0);
+  lifeEmpty.firstChild.textContent = lifeState.items?.length ? '这一天还没有安排。' : '还没有日程。可以手动添加，也可以在聊天里告诉麻衣。';
+  document.getElementById('empty-life-add').textContent = '添加安排';
   for (const item of items) {
     const article = document.createElement('article');
     article.className = 'life-item';
@@ -60,14 +152,17 @@ function renderLifeState() {
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = item.completed === true;
+    checkbox.setAttribute('aria-label', item.title);
     checkbox.title = item.completed ? '标记为未完成' : '标记为已完成';
     checkbox.addEventListener('change', async () => {
       checkbox.disabled = true;
       try {
         lifeState = await api.toggleLifeItem(item.id, checkbox.checked);
-        renderLifeState();
+        renderLifeState(item.id);
       } catch (error) {
-        showNotice(errorText(error));
+        checkbox.checked = item.completed === true;
+        checkbox.disabled = false;
+        window.maiPages.notify(errorText(error),true);
       }
     });
 
@@ -76,7 +171,10 @@ function renderLifeState() {
     const title = document.createElement('p');
     title.textContent = item.title;
     const meta = document.createElement('small');
-    meta.textContent = `${LIFE_KIND_LABELS[item.kind] || '待办'} · ${lifeDate(item.effectiveDueAt || item.dueAt)}${item.recurring === 'yearly' ? ' · 每年' : ''}${item.source === 'conversation' ? ' · 聊天识别' : ''}`;
+    const due = new Date(item.effectiveDueAt || item.dueAt);
+    const date = Number.isFinite(due.getTime()) ? due.toLocaleDateString('zh-CN') : '未定';
+    meta.textContent = [LIFE_KIND_LABELS[item.kind] || '待办', date,
+      item.recurring === 'yearly' && '每年', item.source === 'conversation' && '聊天识别'].filter(Boolean).join(' · ');
     content.append(title, meta);
 
     const deleteButton = document.createElement('button');
@@ -85,16 +183,25 @@ function renderLifeState() {
     deleteButton.textContent = '×';
     deleteButton.title = '删除';
     deleteButton.addEventListener('click', async () => {
+      if (!confirm('删除这条安排？')) return;
       deleteButton.disabled = true;
       try {
         lifeState = await api.deleteLifeItem(item.id);
         renderLifeState();
       } catch (error) {
-        showNotice(errorText(error));
+        deleteButton.disabled = false;
+        window.maiPages.notify(errorText(error),true);
       }
     });
-    article.append(checkbox, content, deleteButton);
+    const time = document.createElement('time');
+    time.textContent = Number.isFinite(due.getTime()) ? due.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : '未定';
+    deleteButton.setAttribute('aria-label','删除安排');
+    article.append(time, checkbox, content, deleteButton);
     lifeList.appendChild(article);
+    if (changedId && item.id === changedId) {
+      article.classList.add('just-changed');
+      checkbox.focus({preventScroll:true});
+    }
   }
   renderCompanionContext();
 }
@@ -106,30 +213,33 @@ async function refreshLifeState(isCurrent = () => true) {
     lifeState = nextState;
     renderLifeState();
   } catch (error) {
-    if (!chatTurnCoordinator.getState().disposed && isCurrent()) showNotice(errorText(error));
+    if (!chatTurnCoordinator.getState().disposed && isCurrent()) window.maiPages.notify(errorText(error),true);
   }
 }
 
 async function addLifeItem() {
+  if (addLifeItemButton.disabled) return;
   const title = lifeTitleInput.value.trim();
   if (!title) {
     lifeTitleInput.focus();
     return;
   }
+  const kind = lifeKindSelect.value;
+  const dueAt = lifeDueAtInput.value;
+  const recurring = lifeRecurringSelect.value;
   addLifeItemButton.disabled = true;
   try {
-    lifeState = await api.addLifeItem({
-      title,
-      kind: lifeKindSelect.value,
-      dueAt: lifeDueAtInput.value,
-      recurring: lifeRecurringSelect.value
-    });
-    lifeTitleInput.value = '';
-    lifeDueAtInput.value = '';
-    prepareLifeForm();
+    lifeState = await api.addLifeItem({ title, kind, dueAt, recurring });
+    if (title === lifeTitleInput.value.trim() && kind === lifeKindSelect.value &&
+        dueAt === lifeDueAtInput.value && recurring === lifeRecurringSelect.value) {
+      agendaView.saved(new Date(dueAt));
+      lifeTitleInput.value = '';
+      lifeDueAtInput.value = '';
+      prepareLifeForm();
+    }
     renderLifeState();
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error),true);
   } finally {
     addLifeItemButton.disabled = false;
   }
@@ -157,7 +267,7 @@ async function resetMind() {
     lifeState = await api.resetMind();
     renderLifeState();
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error),true);
   } finally {
     resetMindButton.disabled = false;
   }

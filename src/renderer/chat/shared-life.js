@@ -39,7 +39,7 @@ function miniAction(label, title, onClick, danger = false) {
     try {
       await onClick();
     } catch (error) {
-      showNotice(errorText(error));
+      window.maiPages.notify(errorText(error),true);
     } finally {
       button.disabled = false;
     }
@@ -65,7 +65,7 @@ async function locateOriginalSource(source = {}) {
     evidence: source.evidence
   });
   if (!result?.found) {
-    showNotice('这条内容对应的历史对话可能已经被删除，暂时无法定位原话。');
+    window.maiPages.notify('这条内容对应的历史对话可能已经被删除，暂时无法定位原话。',true);
     return;
   }
   applyChatState(result);

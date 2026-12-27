@@ -42,20 +42,75 @@ async function changeMemory(id, action, input) {
   undoMemoryTimer = setTimeout(hideMemoryUndo, 30000);
 }
 
+const memoryView = (() => {
+  const get = id => document.getElementById(id);
+  const search = get('memory-search');
+  const more = get('memory-more');
+  const form = get('memory-form');
+  const filters = get('memory-filters');
+  let category = 'all';
+  for (const [value,label] of Object.entries(MEMORY_CATEGORY_LABELS)) {
+    if (!filters.querySelector('[data-category="' + value + '"]')) more.add(new Option(label,value));
+  }
+  function filter(next) {
+    category = next;
+    for(const tab of filters.querySelectorAll('[data-category]')) {
+      tab.setAttribute('aria-pressed',String(category === tab.dataset.category));
+    }
+    more.value = [...more.options].some(o=>o.value === category) ? category : '';
+    renderMemories();
+  }
+  function toggle(id,open) {
+    const button = get(id);
+    button.setAttribute('aria-expanded',String(open));
+    get(button.getAttribute('aria-controls')).hidden = !open;
+  }
+  function add() {
+    toggle('memory-new',true);
+    memoryTextInput.focus();
+  }
+  function reset(){ search.value = ''; filter('all'); }
+  get('memory-new').onclick = () => form.hidden ? add() : toggle('memory-new',false);
+  get('memory-reset').onclick = reset;
+  get('memory-manage').onclick = () => toggle('memory-manage',get('memory-tools').hidden);
+  search.oninput = () => renderMemories();
+  filters.onclick = event => {
+    const tab = event.target.closest('[data-category]');
+    if(tab) filter(tab.dataset.category);
+  };
+  more.onchange = () => filter(more.value || 'all');
+  return {add, saved() {
+    toggle('memory-new',false);
+    reset();
+    get('memory-new').focus({preventScroll:true});
+  }, results(items) {
+    const term = search.value.trim().toLocaleLowerCase();
+    const rows = items.filter(m => (category === 'all' || (category === 'core' ? m.pinned : m.category === category))
+      && String(m.text).toLocaleLowerCase().includes(term));
+    get('memory-no-match').hidden = !items.length || !!rows.length;
+    return rows;
+  }};
+})();
+
 function renderMemories() {
+  const opened = new Set([...memoryList.querySelectorAll('details[open]')].map(d=>d.dataset.key));
   memoryList.innerHTML = '';
   memorySummary.textContent = memories.length
-    ? '本机保存了 ' + memories.length + ' 条记忆。展开一条记忆可调整使用范围或恢复旧版本。'
+    ? '本机有 ' + memories.length + ' 条记忆，' + memories.filter(m=>m.pinned).length + ' 条标为核心。\n如果我记错了，点开就能改。'
     : '想让麻衣记住什么？可以直接写下来，也可以从聊天里提取。';
   memoryEmpty.classList.toggle('memory-empty--hidden', memories.length > 0);
   clearMemoryButton.disabled = memories.length === 0;
 
-  for (const memory of memories) {
+  for (const memory of memoryView.results(memories)) {
     const item = document.createElement('article');
     item.className = `memory-item${memory.pinned ? ' memory-item--pinned' : ''}`;
     const content = document.createElement('div');
     content.className = 'memory-item__content';
-    const text = document.createElement('p');
+    const disclosure = document.createElement('details');
+    disclosure.dataset.key = String(memory.id);
+    disclosure.open = opened.has(disclosure.dataset.key);
+    const summary = document.createElement('summary');
+    const text = document.createElement('span');
     text.textContent = memory.text;
     const meta = document.createElement('small');
     const confidence = Math.round(Math.max(0, Math.min(1, Number(memory.confidence) || 0)) * 100);
@@ -68,12 +123,13 @@ function renderMemories() {
     if (memory.evidence) {
       item.title = `用户原话：${memory.evidence}`;
     }
-    content.append(text, meta);
+    summary.append(text, meta);
+    disclosure.append(summary);
     if (memory.cause || memory.effect) {
       const causal = document.createElement('small');
       causal.className = 'memory-item__causal';
       causal.textContent = [memory.cause ? `原因：${memory.cause}` : '', memory.effect ? `结果：${memory.effect}` : ''].filter(Boolean).join(' · ');
-      content.appendChild(causal);
+      disclosure.appendChild(causal);
     }
     const correctionActions = document.createElement('div');
     correctionActions.className = 'memory-correction-actions';
@@ -105,10 +161,12 @@ function renderMemories() {
         if (!window.confirm('确定这是麻衣的误会吗？这条记忆会被删除，并阻止相同错误再次被自动写入。')) return;
         await changeMemory(memory.id, 'reject', {});
         renderMemories();
-        showNotice('已经记下这是误会，以后不会再把同一内容当成事实。');
+        window.maiPages.notify('已经记下这是误会，以后不会再把同一内容当成事实。');
       }, true)
     );
     const details = document.createElement('details');
+    details.dataset.key = 'scope:'+memory.id;
+    details.open = opened.has(details.dataset.key);
     const label = document.createElement('summary');
     label.textContent = ['使用范围与修订', memory.excludeReply && '回答停用', memory.excludeReel && '短片隐藏',
       memory.quietUntil > Date.now() && '暂停至 ' + new Date(memory.quietUntil).toLocaleString('zh-CN')].filter(Boolean).join(' · ');
@@ -159,14 +217,16 @@ function renderMemories() {
       }));
       details.append(entry);
     }
-    content.append(correctionActions, details);
+    content.append(disclosure);
     const actions = document.createElement('div');
     actions.className = 'memory-item__actions';
     const pinButton = document.createElement('button');
     pinButton.className = `memory-pin${memory.pinned ? ' memory-pin--active' : ''}`;
     pinButton.type = 'button';
-    pinButton.textContent = memory.pinned ? '★' : '☆';
+    pinButton.setAttribute('aria-pressed', String(!!memory.pinned));
+    pinButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7l2.9 6 6.6.9-4.8 4.6 1.2 6.6-5.9-3.1-5.9 3.1 1.2-6.6-4.8-4.6 6.6-.9Z"/></svg>';
     pinButton.title = memory.pinned ? '取消核心记忆' : '设为核心记忆';
+    pinButton.setAttribute('aria-label',pinButton.title);
     pinButton.addEventListener('click', async () => {
       pinButton.disabled = true;
       try {
@@ -181,13 +241,13 @@ function renderMemories() {
         renderMemories();
       } catch (error) {
         pinButton.disabled = false;
-        showNotice(errorText(error));
+        window.maiPages.notify(errorText(error),true);
       }
     });
     const deleteButton = document.createElement('button');
     deleteButton.className = 'memory-delete';
     deleteButton.type = 'button';
-    deleteButton.textContent = '×';
+    deleteButton.textContent = '删除';
     deleteButton.title = '删除这条记忆';
     deleteButton.addEventListener('click', async () => {
       if (!window.confirm('删除此记忆并阻止相同内容自动写回？原聊天和已有备份保留。')) return;
@@ -196,34 +256,39 @@ function renderMemories() {
         await changeMemory(memory.id, 'delete', { note: '用户删除，禁止自动提取。' });
         renderMemories();
       } catch (error) {
-        showNotice(errorText(error));
+        window.maiPages.notify(errorText(error),true);
       }
     });
-    actions.append(pinButton, deleteButton);
-    item.append(content, actions);
+    disclosure.append(correctionActions, details, deleteButton);
+    actions.append(pinButton);
+    item.append(actions, content);
     memoryList.appendChild(item);
   }
   renderCompanionContext();
 }
 
 async function addManualMemory() {
+  if (addMemoryButton.disabled) return;
   const text = memoryTextInput.value.trim();
   if (!text) {
     memoryTextInput.focus();
     return;
   }
+  const category = memoryCategorySelect.value;
+  const importance = Number(memoryImportanceSelect.value);
   addMemoryButton.disabled = true;
   try {
-    memories = await api.addMemory({
-      text,
-      category: memoryCategorySelect.value,
-      importance: Number(memoryImportanceSelect.value)
-    });
+    memories = await api.addMemory({ text, category, importance });
     hideMemoryUndo();
-    memoryTextInput.value = '';
-    renderMemories();
+    if (text === memoryTextInput.value.trim() && category === memoryCategorySelect.value &&
+        importance === Number(memoryImportanceSelect.value)) {
+      memoryTextInput.value = '';
+      memoryView.saved();
+    } else {
+      renderMemories();
+    }
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error),true);
   } finally {
     addMemoryButton.disabled = false;
   }
@@ -240,7 +305,7 @@ async function refreshMemories(isCurrent = () => true) {
     memoryDiagnostics = nextDiagnostics;
     renderMemories();
   } catch (error) {
-    if (!chatTurnCoordinator.getState().disposed && isCurrent()) showNotice(errorText(error));
+    if (!chatTurnCoordinator.getState().disposed && isCurrent()) window.maiPages.notify(errorText(error),true);
   }
 }
 
@@ -256,9 +321,9 @@ async function rebuildMemoriesFromHistory() {
     memoryDiagnostics = result?.diagnostics || memoryDiagnostics;
     renderMemories();
     const stats = result?.stats || {};
-    showNotice(`历史记忆修复完成：扫描 ${stats.messages || 0} 条用户消息，新增 ${stats.added || 0} 条，更新 ${stats.updated || 0} 条。`);
+    window.maiPages.notify(`历史记忆修复完成：扫描 ${stats.messages || 0} 条用户消息，新增 ${stats.added || 0} 条，更新 ${stats.updated || 0} 条。`);
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error),true);
   } finally {
     rebuildMemoryButton.disabled = false;
   }
@@ -274,9 +339,9 @@ async function clearAllMemory() {
     hideMemoryUndo();
     memories = [];
     renderMemories();
-    showNotice('长期记忆已清空，历史对话和当前上下文仍然保留。');
+    window.maiPages.notify('长期记忆已清空，历史对话和当前上下文仍然保留。');
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error),true);
   } finally {
     clearMemoryButton.disabled = memories.length === 0;
   }

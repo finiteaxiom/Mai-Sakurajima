@@ -21,8 +21,8 @@
 
   // Modal ownership is only focus/presentation. Existing close buttons retain business semantics.
   const pairs = [
-    ['settings-overlay', 'close-settings'], ['memory-overlay', 'close-memory'],
-    ['shared-life-overlay', 'close-shared-life'], ['life-overlay', 'close-life'],
+    ['settings-overlay', 'close-settings'],
+    ['shared-life-overlay', 'close-shared-life'],
     ['avatar-picker-overlay', 'close-avatar-picker'],
     ['input-dialog-overlay', 'input-dialog-close'],
     ['history-sidebar', 'close-history'], ['companion-context', 'close-companion-inspector']

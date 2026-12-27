@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="mai-design.css">
     <link rel="stylesheet" href="typography.css">
     <link rel="stylesheet" href="companion-scenes.css">
+    <link rel="stylesheet" href="folio.css">
+    <link rel="stylesheet" href="assistant/folio.css">
   </head>
   <body class="ui-assistant">
     <main class="app-shell">
@@ -36,31 +38,49 @@
 
       <p id="notice" class="notice" role="status"></p>
 
-      <section id="today-panel" class="panel">
-        <div id="study-desk" class="study-desk" aria-hidden="true">
-          <span class="desk-clock"></span>
+      <section id="today-panel" class="panel folio-page">
+        <header class="folio-hero">
+          <div id="study-desk" class="folio-art" data-art="desk" aria-hidden="true"><span class="desk-clock"></span></div>
+          <div class="folio-intro">
+            <h1>今天</h1>
+            <p><span id="today-date"></span><br>要一起坐会儿吗？</p>
+            <button id="quick-focus" class="folio-primary" type="button" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-3"/></svg>
+              <span>专注 25 分钟</span>
+            </button>
+          </div>
+        </header>
+        <div class="folio-content">
+          <div class="folio-actions">
+            <h2>今天的安排</h2>
+            <button class="folio-link" type="button" id="all-schedule">全部日程 →</button>
+          </div>
+          <div id="today-agenda"></div>
+          <div class="dashboard-grid">
+            <article class="feature-card feature-card--accent">
+              <span class="card-label">麻衣此刻</span>
+              <h2 id="mai-activity">正在同步现实时间…</h2>
+              <p id="mai-detail"></p>
+              <div class="metric-row"><span id="mai-mood"></span><span id="mai-plan"></span></div>
+              <button type="button" id="relationship" class="folio-link" hidden>看看我们的近况 →</button>
+            </article>
+            <article class="feature-card">
+              <span class="card-label">今天的手记</span>
+              <p id="today-journal" hidden></p>
+              <h2 id="today-focus">专注 0 分钟</h2>
+              <p id="today-usage">应用感知尚未开启</p>
+              <div class="folio-actions">
+                <button id="create-review" class="folio-link" type="button">晚间复盘 →</button>
+                <button id="open-timer" class="folio-link" type="button">打开计时器 →</button>
+              </div>
+            </article>
+          </div>
+          <div class="section-heading"><div><h2>简报与复盘</h2></div></div>
+          <div class="action-row">
+            <button id="create-morning" class="button button--secondary" type="button">生成今日晨报</button>
+          </div>
+          <div id="brief-list" class="card-list"></div>
         </div>
-        <div class="dashboard-grid">
-          <article class="feature-card feature-card--accent">
-            <span class="card-label">麻衣此刻</span>
-            <h2 id="mai-activity">正在同步现实时间…</h2>
-            <p id="mai-detail"></p>
-            <div class="metric-row"><span id="mai-mood"></span><span id="mai-plan"></span></div>
-          </article>
-          <article class="feature-card">
-            <span class="card-label">今天的节奏</span>
-            <h2 id="today-focus">专注 0 分钟</h2>
-            <p id="today-usage">应用感知尚未开启</p>
-            <button id="open-timer" class="button button--primary" type="button">开始一段专注</button>
-          </article>
-        </div>
-        <div id="today-agenda"></div>
-        <div class="section-heading"><div><h2>简报与复盘</h2></div></div>
-        <div class="action-row">
-          <button id="create-morning" class="button button--secondary" type="button">生成今日晨报</button>
-          <button id="create-review" class="button button--secondary" type="button">生成晚间复盘</button>
-        </div>
-        <div id="brief-list" class="card-list"></div>
       </section>
 
       <section id="calendar-panel" class="panel is-hidden">
@@ -106,45 +126,62 @@
         <div id="usage-list" class="usage-list"></div>
       </section>
 
-      <section id="knowledge-panel" class="panel is-hidden">
-        <h2 class="library-title">我的资料</h2>
-        <div class="companion-scene scene-journal" aria-hidden="true"></div>
-        <form id="knowledge-search-form" class="search-row">
-          <input id="knowledge-search" type="search" maxlength="300" aria-label="搜索资料" placeholder="搜索可检索的资料">
-          <button class="button button--secondary" type="submit">搜索</button>
-        </form>
-        <div id="knowledge-results" class="card-list"></div>
-        <label class="library-label" for="knowledge-library-select">导入到</label>
-        <div class="knowledge-toolbar">
-          <select id="knowledge-library-select" aria-describedby="library-access"></select>
-          <button id="import-files" class="button button--primary" type="button">导入文件</button>
-          <button id="refresh-knowledge" class="button button--secondary" type="button">检查文件更新</button>
-        </div>
-        <p id="library-access" aria-live="polite"></p>
-        <details class="editor-details">
-          <summary>新建本地笔记</summary>
-          <form id="note-form" class="note-form">
-            <input id="note-title" maxlength="180" placeholder="笔记标题">
-            <textarea id="note-content" maxlength="2000000" placeholder="笔记内容"></textarea>
-            <button class="button button--primary" type="submit">保存并建立索引</button>
+      <section id="knowledge-panel" class="panel folio-page is-hidden">
+        <header class="folio-hero">
+          <div class="folio-art" data-art="library" aria-hidden="true"></div>
+          <div class="folio-intro">
+            <h1>个人资料库</h1>
+            <p>资料都留在本机。<br>哪些可以用于聊天，由你决定。</p>
+            <div class="folio-actions">
+              <button type="button" id="library-import" class="folio-primary" aria-controls="library-destination" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>导入文件
+              </button>
+              <button type="button" id="library-note" class="folio-link" aria-controls="note-form" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/></svg>写笔记</button>
+            </div>
+          </div>
+        </header>
+        <div class="folio-content">
+          <div class="folio-extra" id="library-destination" hidden>
+            <label class="library-label" for="knowledge-library-select">导入到</label>
+            <div class="knowledge-toolbar">
+              <select id="knowledge-library-select" aria-describedby="library-access"></select>
+              <button id="import-files" class="button button--primary" type="button">选择文件</button>
+            </div>
+            <p id="library-access" aria-live="polite"></p>
+            <form id="note-form" class="note-form" hidden>
+              <input id="note-title" aria-label="笔记标题" maxlength="180" placeholder="笔记标题">
+              <textarea id="note-content" aria-label="笔记内容" maxlength="2000000" placeholder="笔记内容"></textarea>
+              <button class="button button--primary" type="submit">保存并建立索引</button>
+            </form>
+          </div>
+          <form id="knowledge-search-form" class="folio-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="knowledge-search" type="search" maxlength="300" aria-label="搜索资料" placeholder="搜索可检索的资料">
+            <button type="submit" class="folio-link">搜索</button>
           </form>
-        </details>
-        <details class="editor-details">
-          <summary>新建分库</summary>
-          <form id="library-form" class="editor-grid">
-            <input id="library-name" maxlength="80" placeholder="知识库名称">
-            <select id="library-privacy"><option value="local">仅本地检索</option><option value="chat">允许参与聊天</option><option value="locked">锁定</option></select>
-            <button class="button button--secondary" type="submit">新建知识库</button>
-          </form>
-        </details>
-        <div class="document-filters" role="group" aria-label="筛选资料" hidden>
-          <button type="button" data-filter="all" aria-pressed="true">全部</button>
-          <button type="button" data-filter="notes" aria-pressed="false">笔记</button>
-          <button type="button" data-filter="pdf" aria-pressed="false">PDF</button>
-          <button type="button" data-filter="local" aria-pressed="false">仅本地</button>
-          <button type="button" data-filter="locked" aria-pressed="false">锁定</button>
+          <div id="knowledge-results" class="card-list"></div>
+          <div class="document-filters folio-filters" role="group" aria-label="筛选资料">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="notes" aria-pressed="false">笔记</button>
+            <button type="button" data-filter="pdf" aria-pressed="false">PDF</button>
+            <button type="button" data-filter="chat" aria-pressed="false">可参与聊天</button>
+            <button type="button" data-filter="local" aria-pressed="false">仅本地</button>
+            <button type="button" data-filter="locked" aria-pressed="false">锁定</button>
+            <button id="library-manage" type="button" aria-label="管理资料" title="管理资料" aria-controls="library-tools" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+          </div>
+          <div class="folio-actions library-actions" id="library-tools" hidden>
+            <details class="editor-details">
+              <summary>新建分库</summary>
+              <form id="library-form" class="editor-grid">
+                <input id="library-name" aria-label="知识库名称" maxlength="80" placeholder="知识库名称">
+                <select id="library-privacy" aria-label="新分库的使用范围"><option value="local">仅本地检索</option><option value="chat">允许参与聊天</option><option value="locked">锁定</option></select>
+                <button class="button button--secondary" type="submit">新建知识库</button>
+              </form>
+            </details>
+            <button id="refresh-knowledge" class="folio-link" type="button">检查文件更新</button>
+          </div>
+          <div id="document-list" class="card-list"></div>
         </div>
-        <div id="document-list" class="card-list"></div>
       </section>
 
       <section id="settings-panel" class="panel is-hidden">

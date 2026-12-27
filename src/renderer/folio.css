@@ -1,0 +1,159 @@
+/* One reading surface for the chat panels and the embedded life pages. */
+.folio-page {
+  --folio-inset: clamp(22px, 6%, 90px);
+  --folio-width: min(920px, 100% - 2 * var(--folio-inset));
+  --folio-small: calc(13px * var(--mai-ui-scale));
+  --folio-body: calc(15px * var(--mai-ui-scale));
+  --folio-rule: 1px solid var(--mai-border);
+  color: var(--mai-text-primary);
+  container-type: inline-size;
+  font-size: var(--folio-body);
+  line-height: 1.75;
+  text-align: start;
+}
+.folio-page [hidden] { display:none !important; }
+.folio-page svg, #folio-back svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65;
+  stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+.ui-assistant.embedded-page .notice:not(:empty), .folio-notice {
+  position:fixed; z-index:6; bottom:22px; left:50%; top:auto; transform:translateX(-50%);
+  width:max-content; max-width:min(500px,70%); padding:10px 15px; margin:0;
+  font-size:calc(13px * var(--mai-ui-scale)); line-height:1.6; overflow-wrap:anywhere;
+  color:var(--mai-text-primary); background:var(--mai-floating-surface);
+  border:1px solid var(--mai-border); border-radius:12px; box-shadow:0 6px 24px #21192614;
+}
+.ui-assistant.embedded-page .notice.is-error:not(:empty), .folio-notice.is-error { color:var(--mai-danger); }
+:is(.folio-notice,.ui-assistant.embedded-page .notice) button {
+  color:inherit; background:none; border:none; padding:4px 8px; margin-left:8px;
+}
+.folio-page .folio-hero {
+  position: relative; display: flex; align-items: center;
+  min-height: clamp(228px, 25cqw, 304px); padding-block: 32px;
+  isolation: isolate; box-sizing: border-box;
+}
+.folio-page .folio-art {
+  position: absolute; inset: 0 0 -30px; z-index: -1; pointer-events: none;
+  background-size: cover; background-position: var(--crop); overflow: hidden;
+  mask-image: linear-gradient(to right, transparent 18%, #0002 33%, black 68%),
+    linear-gradient(transparent, #000b 9%, black 20%, black 56%,transparent);
+  mask-composite: intersect;
+}
+.folio-art[data-art="desk"] { --crop: 62% 3%; background-image:url(media/living/seasons/desk.png); }
+.folio-art[data-art="library"] { --crop: 60% 60%; background-image:url(media/living/seasons/library.png); }
+.folio-art[data-art="window"] { --crop: 60% 36%; background-image:url(media/living/seasons/train.png); }
+.folio-art[data-art="coast"] { --crop: 60% 32%; background-image:url(media/living/seasons/coast.png); }
+.folio-art[data-art="tea"] { --crop: 60% 4%; background-image:url(media/living/seasons/tea.png); }
+.folio-art .living-clip { object-position: var(--crop); opacity: 0; }
+.folio-art.scene-playing .living-clip { opacity: 1; }
+[data-scene="dawn"] .folio-art { filter: brightness(1.05) saturate(.95); }
+[data-scene="dusk"] .folio-art { filter: sepia(.12) saturate(1.07); }
+[data-scene="night"] .folio-art { filter: brightness(.89) saturate(.85); }
+[data-mai-theme="dark"] .folio-art { opacity: .87; }
+.folio-page :is(.folio-intro, .folio-content) {
+  position: relative; width: var(--folio-width); margin-inline: auto; min-width: 0;
+}
+.folio-page .folio-content { padding-bottom: 40px; overflow-wrap: anywhere; }
+.folio-page .folio-intro h1 {
+  margin:0; font-size:calc(clamp(26px, 3.4cqw, 34px) * var(--mai-ui-scale));
+  line-height:1.35; font-weight:650; letter-spacing:-.035em; color:var(--mai-text-primary);
+}
+.folio-intro h1:focus { outline: none; }
+.folio-page .folio-intro p {
+  font-size: calc(14px * var(--mai-ui-scale)); line-height:1.9; color:var(--mai-text-secondary);
+  margin: 10px 0 19px; max-width: min(38%, 22em); white-space: pre-line;
+}
+.folio-page .folio-content h2 {
+  color: var(--mai-text-primary); font-size: calc(19px * var(--mai-ui-scale));
+  margin: 0; line-height: 1.5; font-weight: 620; letter-spacing: -.02em;
+}
+.folio-page .folio-actions { display: flex; align-items: center; gap: 10px; flex-wrap:wrap; }
+.folio-actions > h2:first-child { margin-right:auto; }
+:is(.ui-chat,.ui-assistant) .folio-page :is(.folio-primary,.folio-link,.folio-filters button) {
+  display:inline-flex; align-items:center; justify-content:center; width:auto; gap:8px;
+  border: none; box-shadow:none; background:transparent; color:var(--mai-accent);
+  font-size:var(--folio-small); line-height:1.45; min-height:36px;
+  font-weight:500; padding:6px 9px; border-radius:9px; white-space:nowrap;
+}
+:is(.ui-chat,.ui-assistant) .folio-page button.folio-primary {
+  padding: 9px 18px; min-height:40px; color:white; background:#70578e;
+  font-size:calc(14px * var(--mai-ui-scale));
+}
+:is(.ui-chat,.ui-assistant) .folio-page button.folio-primary:hover { background:#614780; }
+:is(.ui-chat,.ui-assistant) .folio-page button.folio-link:hover { background:var(--mai-surface-hover); }
+.folio-page button:disabled { opacity:.6; cursor:default; }
+.folio-page .folio-search {
+  box-sizing:border-box; display:flex; align-items:center; gap:10px; width:100%;
+  padding: 3px 14px; margin: 0; color:var(--mai-text-secondary);
+  background:var(--mai-floating-surface); border:var(--folio-rule); border-radius:12px;
+}
+.folio-page .folio-search:focus-within { border-color: var(--mai-accent); }
+:is(.ui-assistant,.ui-chat) .folio-page .folio-search input[type="search"] {
+  flex:1; width:0; min-width:0; height:auto; min-height:38px; padding:4px 0;
+  font-size:calc(14px * var(--mai-ui-scale)); border:0; outline:0;
+  box-shadow:none; background:transparent; color:var(--mai-text-primary);
+}
+.folio-page .folio-filters {
+  display:flex; flex-wrap:wrap; align-items:center; gap: 2px clamp(10px,2cqw,24px);
+  margin:8px 0 0; border-bottom:var(--folio-rule);
+}
+:is(.ui-chat,.ui-assistant) .folio-page .folio-filters button {
+  padding: 10px 2px; min-height:44px; color:var(--mai-text-secondary);
+  border-radius:0; border-bottom:2px solid transparent;
+}
+:is(.ui-chat,.ui-assistant) .folio-page .folio-filters button:hover { color:var(--mai-accent); }
+:is(.ui-chat,.ui-assistant) .folio-page .folio-filters button[aria-pressed="true"] {
+  border-color:var(--mai-accent); color:var(--mai-accent); font-weight:620;
+}
+.folio-page :is(.folio-extra,.life-add,.memory-add) {
+  padding:16px; margin:0 0 20px; border-radius:14px; background:var(--mai-floating-surface);
+  border:var(--folio-rule); min-width:0;
+}
+.folio-page input[type="checkbox"] {
+  appearance:none; border:1px solid var(--mai-control-border); border-radius:50%; width:19px;
+  height:19px; min-width:19px; min-height:19px; padding:0; margin:0;
+  background:transparent; cursor:pointer; display:grid; place-content:center;
+}
+.folio-page input[type="checkbox"]:checked { background:#70578e; border-color:#70578e; }
+.folio-page input[type="checkbox"]:checked::after {
+  content:""; width:8px; height:4px; margin-bottom:2px;
+  transform:rotate(-45deg); border:solid white; border-width:0 0 2px 2px;
+}
+@container (min-width: 1280px) {
+  .folio-page .folio-art { left:calc(50% - 640px); }
+}
+@container (max-width: 690px) {
+  .folio-page .folio-art { mask-image:linear-gradient(to right,transparent 20%,#0002 44%,black 84%), linear-gradient(transparent, black 18%, black 56%,transparent); }
+  .folio-page .folio-intro p { max-width:54%; }
+}
+@container (max-width: 460px) {
+  .folio-page .folio-art { opacity:.3; }
+  .folio-page .folio-intro p { max-width:76%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mai-motion="full"]:not(.eco-session,.quiet-motion) .folio-page :is(.folio-intro,.folio-content,.folio-extra,.memory-add,.life-add,details[open] > :not(summary)) {
+    animation:folio-enter 190ms cubic-bezier(.22,.65,.3,1);
+  }
+  [data-mai-motion="full"]:not(.eco-session,.quiet-motion) .folio-page :is(.just-changed input, #today-agenda input:checked) {
+    animation:folio-check 220ms ease-out;
+  }
+  @supports (animation-timeline: scroll()) {
+    [data-mai-motion="full"]:not(.eco-session,.quiet-motion) .folio-art {
+      animation:folio-scroll linear both; animation-timeline:scroll(nearest); animation-range:0 260px;
+    }
+  }
+}
+@keyframes folio-scroll { to { opacity:.15; transform:translateY(-16px); } }
+@keyframes folio-enter { from { opacity:0; transform:translateY(4px); } }
+@keyframes folio-check { 45% { transform:scale(1.16); } }
+
+
+.folio-page :is(button,summary) { user-select:none; cursor:pointer; }
+.folio-page :is(.folio-extra,.life-add,.memory-add) :is(input,select,textarea):focus-visible {
+  outline:none; border-color:var(--mai-accent);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--mai-accent) 26%,transparent);
+}
+@media (forced-colors:active) {
+  .folio-page input[type="checkbox"] { appearance:auto; }
+  .folio-page .folio-art { display:none; }
+}

@@ -1,4 +1,7 @@
-function setMomentsStatus(message, isError = false) {
+let momentFeedbackTimer;
+function setMomentsStatus(message, isError = false, transient = false) {
+  clearTimeout(momentFeedbackTimer);
+  if (transient) momentFeedbackTimer = setTimeout(() => setMomentsStatus(''),2000);
   momentsStatus.textContent = message;
   momentsStatus.classList.toggle('settings-status--error', isError);
 }
@@ -71,7 +74,7 @@ function renderMoments() {
     const header = document.createElement('header');
     header.className = 'moment-card__header';
     const avatar = document.createElement('img');
-    avatar.src = '../../assets/mai-profile.png';
+    avatar.src = avatarPath('mai');
     avatar.alt = '';
     avatar.className = 'moment-avatar';
     const author = document.createElement('div');
@@ -141,6 +144,21 @@ function renderMoments() {
     if (comments.childElementCount) {
       article.appendChild(comments);
     }
+    const reply = document.createElement('button');
+    reply.className = 'moment-comment-toggle';
+    reply.type = 'button';
+    reply.setAttribute('aria-label', '写评论');
+    reply.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a9 8.2 0 0 1-12 7.8L4 21l1-4.5A9 8.2 0 1 1 21 11.5Z"/></svg>';
+    function disclosure(open) {
+      form.hidden = !open;
+      reply.setAttribute('aria-expanded', String(open));
+    }
+    disclosure(Boolean(input.value || input.disabled));
+    reply.onclick = () => {
+      disclosure(form.hidden);
+      if (!form.hidden) input.focus();
+    };
+    header.append(reply);
     article.appendChild(form);
     momentsList.appendChild(article);
   }
@@ -156,6 +174,7 @@ async function refreshMoments() {
 }
 
 async function openMoments() {
+  if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   memoryOverlay.classList.add('overlay--hidden');
   lifeOverlay.classList.add('overlay--hidden');
@@ -163,13 +182,13 @@ async function openMoments() {
   closeHistory();
   setMomentsStatus('');
   momentsOverlay.classList.remove('overlay--hidden');
-  closeMomentsButton.focus({ preventScroll: true });
+
   await refreshMoments();
 }
 
 function closeMoments() {
   momentsOverlay.classList.add('overlay--hidden');
-  momentsButton.focus({ preventScroll: true });
+  window.maiPages.restoreFocus(momentsButton);
 }
 
 async function generateMoment() {
@@ -178,7 +197,7 @@ async function generateMoment() {
   try {
     momentsState = await api.generateMoment();
     renderMoments();
-    setMomentsStatus('新动态已经发好了。');
+    setMomentsStatus('新动态已经发好了。',false,true);
   } catch (error) {
     setMomentsStatus(errorText(error), true);
   } finally {
@@ -197,7 +216,7 @@ async function sendMomentComment(postId, rawContent) {
   try {
     momentsState = await api.commentOnMoment({ postId, content });
     momentDrafts.delete(postId);
-    setMomentsStatus('麻衣回复了你的评论。');
+    setMomentsStatus('麻衣回复了你的评论。',false,true);
   } catch (error) {
     setMomentsStatus(errorText(error), true);
   } finally {
