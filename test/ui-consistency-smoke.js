@@ -47,9 +47,8 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
       const pages=[['memory-button','memory-overlay','close-memory'],['life-button','life-overlay','close-life'],['shared-life-button','shared-life-overlay','close-shared-life'],['moments-button','moments-overlay','close-moments']];
       for(const [button,overlay,close] of pages){
         await run(chat,`document.getElementById('${button}').focus();document.getElementById('${button}').click()`);await wait(150);
-        const embedded = overlay !== 'shared-life-overlay';
-        await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && chatApp.inert === ${!embedded}`);
-        if (embedded) await check(chat, `${t} ${overlay} keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '${({'memory-overlay':'长期记忆','life-overlay':'日程与待办','moments-overlay':'私人朋友圈'})[overlay]}'`);
+        await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && !chatApp.inert`);
+        await check(chat, `${t} ${overlay} keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '${({'memory-overlay':'长期记忆','life-overlay':'日程与待办','shared-life-overlay':'共同计划','moments-overlay':'私人朋友圈'})[overlay]}'`);
         await capture(chat,`${overlay}-${t}`);
         await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);await wait(40);
         await check(chat,`${t} ${overlay} restores opener`,`!document.getElementById('${overlay}').getClientRects().length && document.activeElement===document.getElementById('${button}')`);

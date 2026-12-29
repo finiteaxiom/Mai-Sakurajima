@@ -450,48 +450,6 @@
 
 .ui-chat .send-button--stop { border-color: var(--codex-text); background: var(--codex-text); }
 
-/* The right context behaves like Codex's inspector: informational, quiet and
-   visually subordinate to the conversation. */
-.ui-chat .companion-context {
-  padding: 14px 12px;
-  gap: 10px;
-  color: var(--codex-text);
-  border-left: 1px solid var(--codex-border);
-  background: var(--codex-surface-soft);
-}
-
-.ui-chat .companion-presence-card,
-.ui-chat .context-section {
-  border: 1px solid var(--codex-border);
-  border-radius: 14px;
-  background: var(--codex-surface);
-  box-shadow: none;
-}
-
-.ui-chat .companion-presence-card { padding: 12px; }
-.ui-chat .companion-presence-card strong { font-size: 13px; }
-.ui-chat .companion-presence-card p { color: var(--codex-text-muted); font-size: 10px; }
-.ui-chat .context-section { padding: 12px; }
-
-.ui-chat .context-section__heading,
-.ui-chat .context-section--capabilities > span {
-  color: var(--codex-text-soft);
-  font-size: 11px;
-}
-
-.ui-chat .context-stats article,
-.ui-chat .context-list-item {
-  border-color: var(--codex-border-soft);
-  background: var(--codex-surface-soft);
-}
-
-.ui-chat .companion-center-button {
-  min-height: 40px;
-  border-color: var(--codex-border-strong);
-  border-radius: 11px;
-  background: var(--codex-surface);
-}
-
 /* Drawers, settings and life surfaces ------------------------------------ */
 .ui-chat .history-scrim,
 .ui-chat .overlay { background: rgba(36, 33, 33, 0.28); backdrop-filter: blur(2px); }

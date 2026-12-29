@@ -1,0 +1,124 @@
+/* 共同计划、我们的回忆和记忆管理共用正文滚动区。 */
+#shared-life-overlay .folio-art { bottom:0; }
+#shared-life-overlay .folio-art[data-art="campus"] {
+  --crop: 60% 30%; background-image:url(../media/living/seasons/campus.png);
+}
+#shared-life-overlay .folio-art[data-art="ginkgo"] {
+  --crop: 60% 32%; background-image:url(../media/living/seasons/ginkgo.png);
+}
+#shared-life-overlay .folio-art[data-art="station"] {
+  --crop: 60% 34%; background-image:url(../media/living/seasons/station.png);
+}
+#shared-life-overlay .folio-hero { min-height:clamp(206px,25cqw,282px); padding-block:24px; }
+#shared-life-summary { text-wrap:balance; }
+#shared-life-overlay .folio-filters {
+  position:sticky; top:0; z-index:1; margin:0; gap:0 clamp(14px,3cqw,28px);
+  background:var(--mai-main-surface);
+}
+#shared-life-overlay .folio-filters button {
+  min-width:40px; font-size:var(--mai-type-body);
+}
+#shared-life-overlay .folio-filters button[aria-selected="true"] {
+  border-color:var(--mai-accent); color:var(--mai-accent); font-weight:620;
+}
+#shared-life-overlay .shared-life-panel { padding:0; overflow:visible; }
+#shared-life-overlay .shared-life-panel :is(button,summary,input,select) { scroll-margin-top:58px; }
+#shared-life-overlay .memory-empty { font-size:var(--mai-type-body); }
+#shared-life-overlay .shared-editor:not([hidden]) ~ .memory-empty { display:none; }
+#shared-life-overlay #shared-primary[aria-expanded="true"] {
+  padding-inline:4px 10px; background:none; color:var(--mai-accent);
+}
+#shared-primary[aria-expanded="true"] svg { transform:rotate(45deg); }
+#shared-life-overlay .shared-editor {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px 16px; margin:16px 0 0; scroll-margin-block:60px 16px;
+}
+#shared-life-overlay .shared-editor label {
+  display:grid; gap:4px; min-width:0; color:var(--mai-text-secondary); font-size:var(--folio-small);
+}
+#shared-life-overlay .shared-editor :is(input,select), #shared-life-overlay .shared-search select {
+  min-width:0; width:100%; padding:7px 10px; font-size:var(--mai-type-body);
+}
+#shared-life-overlay .shared-editor :is(input,select):focus-visible {
+  border-color:var(--mai-accent);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--mai-accent) 26%,transparent);
+}
+#shared-life-overlay .shared-editor :is(.shared-editor-wide,.folio-actions) { grid-column:1/-1; }
+#shared-life-overlay .shared-editor .folio-actions { justify-content:flex-end; }
+
+#shared-life-overlay :is(.hub-list,.topics-list,#episodes-list) { display:block; }
+#shared-life-overlay :is(.hub-item,.topic-item,.episode-item) {
+  display:block; margin:0; padding:18px 0; scroll-margin-top:60px;
+  color:var(--mai-text-primary); border:0; border-bottom:var(--folio-rule);
+  border-radius:0; box-shadow:none; background:none;
+}
+#shared-life-overlay article strong {
+  display:block; font-size:calc(16px * var(--mai-ui-scale)); color:var(--mai-text-primary);
+  font-weight:600; line-height:1.6;
+}
+#shared-life-overlay article p {
+  max-width:46em; margin:5px 0; color:var(--mai-text-primary); white-space:pre-line;
+  font-size:var(--folio-body); line-height:1.75;
+}
+#shared-life-overlay article small, #shared-life-overlay details {
+  display:block; color:var(--mai-text-secondary); font-size:var(--folio-small); line-height:1.7;
+}
+#shared-life-overlay summary { padding:6px 0; }
+#shared-life-overlay summary:hover { color:var(--mai-accent); }
+#shared-life-overlay :is(.hub-item__actions,.episode-item__actions,.topic-item__actions) {
+  gap:2px 6px; justify-content:flex-start; margin:8px 0 -6px -8px;
+}
+#shared-life-overlay .hub-item__actions:empty { display:none; }
+#shared-life-overlay .mini-action {
+  min-width:32px; min-height:34px; padding:4px 8px; color:var(--mai-accent);
+  border:0; border-radius:8px; background:none; font-size:var(--folio-small);
+}
+#shared-life-overlay .mini-action:hover { background:var(--mai-surface-hover); }
+#shared-life-overlay .mini-action--danger, #shared-life-overlay #repair-database { color:var(--mai-danger); }
+#shared-life-overlay article:focus { background:var(--mai-surface-active); }
+#shared-life-overlay .continuity-progress { height:4px; background:var(--mai-border); margin:9px 0; }
+#shared-life-overlay .continuity-progress i { background:var(--mai-accent); }
+#shared-life-overlay .project-step label {
+  display:flex; align-items:center; gap:9px; min-height:34px; font-size:var(--mai-type-body);
+  min-width:0; color:var(--mai-text-primary); cursor:pointer;
+}
+#shared-life-overlay .project-step button { font-size:var(--folio-body); color:var(--mai-text-secondary); }
+#shared-life-overlay .project-step button:hover { color:var(--mai-danger); }
+#shared-life-overlay .project-steps { margin:0; }
+#shared-life-overlay .previous-plans { margin-top:12px; }
+#shared-life-overlay .previous-plans > summary { font-size:var(--mai-type-body); }
+
+#shared-life-overlay .shared-now { padding:10px 0; border-bottom:var(--folio-rule); }
+#world-activity { margin-left:12px; color:var(--mai-text-primary); }
+#shared-life-overlay .shared-now p { margin:4px 0; }
+#shared-life-overlay :is(.shared-search,.shared-album) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding-top:18px;
+}
+#shared-life-overlay .folio-search { flex:1 1 215px; min-width:0; }
+#shared-life-overlay .shared-search select { width:auto; min-height:40px; }
+#shared-life-overlay #continuity-search-summary { margin:12px 0 0; font-size:var(--folio-small); }
+#shared-life-overlay #continuity-search-summary:empty { display:none; }
+#shared-life-overlay .shared-album label:has(#important-only) {
+  display:flex; align-items:center; gap:8px; min-height:36px; font-size:var(--folio-small); cursor:pointer;
+}
+#shared-life-overlay #episodes-list h3 {
+  margin:24px 0 0; font-size:var(--mai-type-section); font-weight:600;
+}
+#shared-life-overlay #episodes-list article, #shared-life-overlay #timeline-list article {
+  position:relative; padding-left:22px;
+}
+#shared-life-overlay .episode-item__marker, #shared-life-overlay #timeline-list article::before {
+  content:""; position:absolute; left:0; top:27px; margin:0; width:8px; height:8px;
+  border-radius:50%; background:var(--mai-accent); box-shadow:none;
+}
+#shared-life-overlay .episode-item__marker--positive { background:var(--mai-success); }
+#shared-life-overlay .episode-item__marker--negative { background:var(--mai-danger); }
+#shared-life-overlay #episodes-list details { margin:2px 0 0; }
+#shared-life-overlay .topic-status { margin-bottom:8px; font-size:var(--folio-small); }
+#shared-life-overlay :is(#digests-panel,#maintenance-panel) > .folio-actions { padding-top:20px; }
+#shared-life-overlay #maintenance-panel p { margin:8px 0; font-size:var(--mai-type-body); }
+#shared-life-overlay #health-details { padding-bottom:12px; border-bottom:var(--folio-rule); }
+@container (max-width:540px) {
+  #shared-life-overlay .shared-editor { grid-template-columns:minmax(0,1fr); }
+  #shared-life-overlay .folio-search { flex-basis:100%; }
+}

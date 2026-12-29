@@ -438,8 +438,10 @@
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       date.min = localDate(tomorrow);
-      if (!date.value) date.value = date.min;
+      if (date.value < date.min) date.value = date.min;
+      $('#special-dates').open = false;
       mail.showModal();
+      mail.scrollTop = 0;
       mailbox();
     };
   $('#birthday-form').onsubmit = async (event) => {
@@ -521,7 +523,7 @@
   };
   const observer = new MutationObserver(sync);
   for (const node of document.querySelectorAll('dialog,.overlay,body'))
-    observer.observe(node, { attributes: true, attributeFilter: ['open', 'class', 'data-mai-motion'] });
+    observer.observe(node, { attributes: true, attributeFilter: ['open', 'class', 'data-mai-motion', 'data-page'] });
   observer.observe($('#messages'), { childList: true });
   observer.observe($('#companion-page'), {
     attributes: true,

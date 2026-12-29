@@ -1,0 +1,182 @@
+/* 场景里的玻璃随光线变暗，从共同生活进入时沿用应用主题。 */
+#quiet-room #studio { color-scheme:inherit; }
+.ui-chat:has(#quiet-room[open] .room-view:is(
+  [data-landscape="rain"], [data-landscape="night"], [data-landscape="train"],
+  [data-landscape="festival"], [data-landscape="lanterns"], [data-landscape="lights"],
+  [data-landscape="aquarium"]
+)) :is(#studio,.paper-dialog) {
+  color-scheme:dark;
+  --mai-main-surface:#241f30;
+  --mai-surface:#322d3e;
+  --mai-text-primary:#fffaff;
+  --mai-text-secondary:#d5cede;
+  --mai-border:#585066;
+  --mai-accent:#d0bceb;
+  --mai-on-accent:#292333;
+  --mai-accent-hover:#e1d1f7;
+  --mai-surface-hover:#473f57;
+  --mai-danger:#ffa7b4;
+}
+.ui-chat .paper-dialog, #quiet-room #studio {
+  --scene-line:1px solid color-mix(in srgb,var(--mai-text-primary) 15%,transparent);
+  --scene-glass:color-mix(in srgb,var(--mai-main-surface) calc(70% + var(--mai-glass-opacity) * .28),transparent);
+  border:1px solid color-mix(in srgb,var(--mai-surface) 68%,transparent);
+  border-radius:var(--mai-radius-panel);
+  box-shadow:var(--mai-glass-shadow),0 16px 52px #120c2224;
+  background:var(--scene-glass);
+  color:var(--mai-text-primary);
+  backdrop-filter:var(--mai-blur-frame);
+  font:var(--mai-type-body)/1.6 var(--mai-font-ui);
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+  overflow:auto;
+}
+.ui-chat .paper-dialog {
+  padding:clamp(16px,3vh,28px);
+  max-width:94vw;
+}
+.ui-chat .paper-dialog::backdrop { background:#110c244f; backdrop-filter:blur(4px); }
+.paper-dialog .scene-heading, #quiet-room #studio header {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  margin:0 0 12px; padding:0;
+}
+.paper-dialog .scene-heading h2, #studio strong {
+  margin:0 auto 0 0; color:inherit; font-size:var(--mai-type-title); font-weight:600;
+}
+.ui-chat .paper-dialog :is(button,select,input), #quiet-room #studio :is(button,select,input) {
+  flex:none;
+  min-height:34px; max-width:100%;
+  padding:5px 11px;
+  font:inherit; font-size:var(--mai-type-control);
+  border:var(--scene-line); border-radius:var(--mai-radius-small);
+  background:color-mix(in srgb,var(--mai-surface) 72%,transparent);
+  color:var(--mai-text-primary);
+}
+.ui-chat .paper-dialog :is(select,input):not(:disabled), #quiet-room #studio :is(select,input):not(:disabled) {
+  background-color:var(--mai-surface);
+}
+.ui-chat .paper-dialog input:is([type="checkbox"],[type="range"]),
+#quiet-room #studio input:is([type="checkbox"],[type="range"]) {
+  min-height:0; padding:0; margin:0; border:none;
+  background:transparent; accent-color:var(--mai-accent);
+}
+.ui-chat .paper-dialog input[type="checkbox"], #quiet-room #studio input[type="checkbox"] {
+  width:16px; height:16px;
+}
+.paper-dialog label, #birthday-form, #studio :is(.note-dates,.note-actions) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+.paper-dialog .scene-heading button, #quiet-room #studio #studio-close {
+  width:34px; padding:0; border:0; border-radius:50%;
+  color:var(--mai-text-secondary); background:transparent;
+  font:var(--mai-type-title)/1 var(--mai-font-ui);
+}
+.ui-chat .paper-dialog button:hover:not(:disabled), #quiet-room #studio button:hover:not(:disabled) {
+  background:var(--mai-surface-hover);
+}
+.ui-chat .paper-dialog button.button--primary, #quiet-room #studio #save-note {
+  padding-inline:16px; border-color:transparent; font-weight:550;
+  background:var(--mai-accent); color:var(--mai-on-accent);
+}
+.ui-chat .paper-dialog button.button--primary:hover:not(:disabled), #quiet-room #studio #save-note:hover {
+  background:var(--mai-accent-hover); filter:none;
+}
+.ui-chat .paper-dialog :disabled, #quiet-room #studio :disabled { opacity:.58; cursor:not-allowed; }
+.ui-chat .paper-dialog :focus-visible, #quiet-room #studio :focus-visible {
+  outline:2px solid var(--mai-accent); outline-offset:2px;
+}
+.paper-dialog p, #quiet-room #studio :is(p,output) {
+  color:var(--mai-text-secondary); margin:8px 0;
+  font-size:var(--mai-type-control); line-height:1.65;
+}
+.paper-dialog p:empty, #quiet-room #studio :is(p,output):empty { display:none; }
+#mai-mail details, #quiet-room #studio details {
+  border-top:var(--scene-line); margin:0; padding:0;
+  font-size:var(--mai-type-body);
+}
+.ui-chat .paper-dialog summary, #quiet-room #studio summary {
+  display:flex; align-items:center; gap:10px;
+  list-style:none; cursor:pointer; padding:11px 2px;
+}
+.paper-dialog summary::after, #studio summary::after, .reel-edit [aria-expanded]::after {
+  content:""; width:6px; height:6px; flex:none; margin:0 4px 3px auto;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+}
+:is(.paper-dialog,#studio) details[open] > summary::after,
+.reel-edit [aria-expanded="true"]::after { transform:rotate(225deg); margin-block:3px 0; }
+.ui-chat .paper-dialog summary:hover, #quiet-room #studio summary:hover { color:var(--mai-accent); }
+
+/* 正文不透出背景图。 */
+#mail-form textarea, #time-cards p, #mail-list article p, #quiet-room #studio :is(textarea,.keepsakes p) {
+  display:block; padding:14px 16px; margin:0 0 14px;
+  border:1px solid var(--mai-border); border-radius:var(--mai-radius-medium);
+  background:var(--mai-surface); color:var(--mai-text-primary);
+  font:calc(16px * var(--mai-ui-scale))/1.75 var(--mai-font-ui);
+  overflow-wrap:anywhere;
+}
+#mai-mail { width:min(640px,94vw); }
+#mail-form textarea { height:clamp(148px,32vh,300px); min-height:100px; }
+#mail-form textarea::placeholder, #quiet-room #studio textarea::placeholder, #mai-reel input::placeholder {
+  color:var(--mai-text-secondary); opacity:1;
+}
+#mail-privacy { margin:12px 0 16px; }
+#birthday-form input { margin:0; }
+#mail-list article { padding-block:10px; border-top:var(--scene-line); font-size:var(--mai-type-body); }
+#mail-list article p, #quiet-room #studio .keepsakes p { margin:10px 0 0; }
+#mail-list article div button:last-child, #quiet-room #studio #delete-note {
+  border-color:transparent; background:transparent; color:var(--mai-danger);
+}
+
+/* 画布尺寸以可用高度计算，保留 16:9 画幅，短窗口仍可滚动查看展开的工具。 */
+#mai-reel {
+  width:clamp(580px,calc((100dvh - 318px) * 16 / 9 + 40px),1080px);
+  padding:clamp(14px,2.3vh,22px);
+}
+#mai-reel[open] { display:flex; flex-direction:column; }
+#mai-reel > :not(canvas) { flex:none; }
+#mai-reel canvas {
+  display:block; align-self:center; width:auto; max-width:100%; height:auto; margin:0;
+  min-height:min(235px,49vw); max-height:none; object-fit:contain;
+  border-radius:var(--mai-radius-medium);
+}
+#mai-reel canvas[data-poster] { background:center / cover url("../media/living/tea.jpg"); }
+#mai-reel:has([data-year]:checked) canvas[data-poster] { background-image:url("../media/living/coast.jpg"); }
+#mai-reel .reel-tools { gap:8px; font-size:var(--mai-type-control); }
+#mai-reel .reel-playback { margin-top:12px; gap:12px; }
+#mai-reel [data-preview] { min-width:6em; }
+#mai-reel .reel-playback input[type="range"] { flex:1 1 68px; min-width:60px; cursor:pointer; }
+#reel-time { font-variant-numeric:tabular-nums; color:var(--mai-text-secondary); }
+#mai-reel .reel-edit { border-top:var(--scene-line); margin-top:10px; padding-top:12px; }
+#mai-reel .reel-edit [aria-expanded] {
+  display:flex; align-items:center; gap:10px; margin-left:auto;
+  color:var(--mai-accent); background:transparent; border:0;
+}
+#mai-reel #album-order { margin-top:10px; }
+#mai-reel :is(#album-order,#reel-personal) { scroll-margin-block:12px; }
+#mai-reel [data-end] { flex:1 1 150px; }
+#mai-reel [role="status"] { color:var(--mai-text-primary); }
+
+/* 日记、纪念物和房间偏好分开阅读，编辑时保留原来的表单节点。 */
+#quiet-room #studio {
+  width:min(408px,92vw); padding:16px 20px; max-height:calc(100dvh - clamp(65px,11vh,128px) - 18px);
+}
+#quiet-room #studio #notes { width:100%; min-height:105px; height:clamp(130px,22vh,245px); }
+#quiet-room #studio .note-dates { justify-content:space-between; margin-bottom:12px; }
+#quiet-room #studio .note-dates label { margin:0; }
+#quiet-room #studio #delete-note { margin-left:auto; }
+#quiet-room #studio label:has(#auto-note) { border-top:var(--scene-line); padding-top:12px; }
+#quiet-room #studio #wall-display { min-width:0; max-width:68%; }
+#quiet-room #studio input[type="range"] { width:58%; }
+#quiet-room #studio details[open] { padding-bottom:8px; }
+#quiet-room #studio .keepsakes time { margin:0 12px 0 0; font-variant-numeric:tabular-nums; }
+@media (max-width:490px) {
+  .paper-dialog .scene-heading .reel-tools { width:100%; order:1; }
+  #mai-reel .reel-playback { gap:7px; }
+  #reel-time { display:none; }
+  #mai-reel .reel-edit [aria-expanded] { margin-left:0; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  .ui-chat .paper-dialog, #quiet-room #studio { background:var(--mai-main-surface); backdrop-filter:none; }
+  .ui-chat .paper-dialog::backdrop { backdrop-filter:none; }
+}

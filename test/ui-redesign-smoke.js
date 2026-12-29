@@ -102,20 +102,52 @@ if (!process.versions.electron) {
     await delay();
     const cards = await run(`(() => {
       const doc = document.querySelector('#companion-page iframe').contentDocument;
-      const tabs = [...doc.querySelectorAll('.tab')];
+      const tabs = [...doc.querySelectorAll('.day-links button')];
+      if (doc.querySelector('.tabs').getClientRects().length || tabs.some(t => t.getBoundingClientRect().bottom > doc.defaultView.innerHeight)) throw Error('Today shortcuts should be on the first screen');
       return { count: tabs.length, columns: new Set(tabs.map(tab => tab.offsetLeft)).size,
         selectable: getComputedStyle(document.querySelector('summary')).userSelect,
         cardSelect: doc.defaultView.getComputedStyle(tabs[0]).userSelect };
     })()`);
-    assert.equal(cards.count, 7); assert.ok(cards.columns >= 2);
+    assert.equal(cards.count, 4); assert.ok(cards.columns >= 2);
     assert.equal(cards.selectable, 'none'); assert.equal(cards.cardSelect, 'none');
     fs.writeFileSync(path.join(output,'companion-life-cards.png'), (await window.webContents.capturePage()).toPNG());
+    // A broadcast must reach both surfaces before the user visits the calendar.
+    await run(`
+      window.dayDoc = document.querySelector('#companion-page iframe').contentDocument;
+      const localDay = (delta, hour) => {
+        const d = new Date(); d.setDate(d.getDate()+delta); d.setHours(hour,0,0,0); return d.toISOString();
+      };
+      window.dayItems = [
+        {id:'tomorrow',title:'明日图书馆',dueAt:localDay(1,0)},
+        {id:'walk',title:'散步',kind:'todo',recurring:'weekly',dueAt:localDay(-7,10),effectiveDueAt:localDay(0,10)},
+        {id:'done',title:'已完成',dueAt:localDay(0,9),completed:true},
+        {id:'morning',title:'早读',dueAt:localDay(0,8)}
+      ];
+      maiUiTest.schedule(dayItems);
+    `);
+    await delay();
+    assert.deepEqual(await run("Array.from(dayDoc.querySelectorAll('[data-agenda-id]'), el=>el.textContent)"), ['早读','散步']);
+    assert.deepEqual(await run("Array.from(contextTodayList.querySelectorAll('strong'), el=>el.textContent)"), ['早读','散步']);
+    await run(`dayDoc.querySelector('[data-agenda-id=walk]').click()`); await delay();
+    assert.equal(await run("lifeList.querySelector('.agenda-selected')?.textContent.includes('每周')"),true);
+    assert.deepEqual(await run("Array.from(lifeRecurringSelect.options, el=>el.value)"),['none','daily','weekly','monthly','yearly']);
+    await run("document.getElementById('folio-back').click();maiUiTest.schedule(dayItems)"); await delay();
+    assert.equal(await run('dayDoc.activeElement.dataset.agendaId'),'walk','return to the same title after an unrelated refresh');
+    await run("dayDoc.getElementById('all-schedule').click()"); await delay();
+    assert.equal(await run("lifeList.textContent.includes('明日图书馆')"),true);
+    await run("document.getElementById('folio-back').click();maiUiTest.schedule([])"); await delay();
+    assert.equal(await run("!contextTodayList.children.length && !dayDoc.querySelector('[data-agenda-id]')"),true);
+    await run("dayDoc.querySelector('[data-section=usage]').click();dayDoc.getElementById('usage-settings').click()"); await delay();
+    assert.equal(await run("document.activeElement.id"),'activity-enabled');
+    await run("document.getElementById('close-settings').click()"); await delay();
+    assert.equal(await run("dayDoc.activeElement.id"),'usage-settings');
+    await run("document.getElementById('folio-back').click()"); await delay();
     window.setContentSize(760, 640);
     await run(`maiAppearance.apply({theme:'dark'});maiPages.open('today')`);
     await delay();
     assert.equal(await run(`(() => {
       const frame=document.querySelector('#companion-page iframe'), doc=frame.contentDocument;
-      return doc.documentElement.scrollWidth <= frame.clientWidth+1 && doc.querySelector('.tab').offsetHeight>=44;
+      return doc.documentElement.scrollWidth <= frame.clientWidth+1 && [...doc.querySelectorAll('.day-links button')].every(button=>button.offsetHeight>=44);
     })()`), true);
     fs.writeFileSync(path.join(output,'companion-life-cards-dark.png'), (await window.webContents.capturePage()).toPNG());
     window.setContentSize(1180,820);
@@ -154,6 +186,14 @@ if (!process.versions.electron) {
         })()`),true,'week navigation uses local dates');
       }
       if (id === 'memory') {
+        await run(`document.getElementById('memory-search').value='散步';document.getElementById('view-picker').click()`);
+        await delay();
+        assert.equal(await run("!!document.querySelector('#view-options:popover-open') && memoryOverlay.offsetWidth>0"),true);
+        for (const type of ['keyDown','keyUp']) window.webContents.sendInputEvent({type,keyCode:'Escape'});
+        await delay();
+        assert.equal(await run("!document.querySelector(':popover-open') && memoryOverlay.offsetWidth>0"),true);
+        await run(`for (let i=0;i<2;i++) {document.getElementById('view-picker').click();document.getElementById('low-power').click()}`);
+        assert.equal(await run("memoryOverlay.offsetWidth>0 && document.getElementById('memory-search').value==='散步'"),true);
         assert.equal(await run(`(() => {
           const search=document.getElementById('memory-search');
           search.value='no-match-869';search.dispatchEvent(new Event('input'));
@@ -251,6 +291,13 @@ if (!process.versions.electron) {
     await checkContrast(['.message--user .bubble','.message--assistant .bubble','.message-time','#send-button']);
     await run(`document.getElementById('companion-inspector-toggle').click()`); await delay();
     assert.equal(await run(`document.getElementById('companion-context').contains(document.activeElement)`),true);
+    await run("maiAppearance.apply({theme:'dark',uiScale:110});maiUiTest.schedule(dayItems)"); await delay();
+    const inspector = ['#context-today-list strong','#context-today-list small','.context-section__heading span','#context-open-schedule','#context-open-plans'];
+    await checkContrast(inspector);
+    assert.ok(contrast.slice(-inspector.length).every(item => !item.skipped));
+    assert.equal(await run(`[contextOpenPlans,contextOpenSchedule].every(b=>b.offsetHeight>=32) &&
+      parseFloat(getComputedStyle(contextTodayList.querySelector('small')).fontSize)>=13`),true);
+    await run("maiUiTest.schedule([]);maiAppearance.apply({theme:'light',uiScale:100})");
     await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await delay();
     assert.equal(await run(`document.activeElement.id`),'companion-inspector-toggle');
     window.setContentSize(760,680);
@@ -343,6 +390,16 @@ if (!process.versions.electron) {
     await run(`saveSettings()`);
     assert.equal(await run(`window.maiSettingsView.isDirty()`),false);
     assert.equal(await run(`window.maiUiTest.savedConfig().weatherCity`),'横滨');
+    await run(`
+      window.maiSettingsView.select('companion');
+      const morning=document.getElementById('morning-time');
+      morning.value='07:35'; morning.dispatchEvent(new Event('input',{bubbles:true}));
+      maiUiTest.failNextDailySave();saveSettings()
+    `);
+    assert.equal(await run(`maiSettingsView.isDirty() && settingsStatus.textContent.includes('常规设置已保存') &&
+      document.getElementById('morning-time').value==='07:35'`),true,'secondary save failure retains draft');
+    await run("saveSettings()");
+    assert.equal(await run("maiPet.getAssistantState().then(state=>state.settings.morningTime)"),'07:35');
     await run(`window.maiSettingsView.select('appearance');appearanceThemeInput.value='dark';appearanceThemeInput.dispatchEvent(new Event('change',{bubbles:true}));closeSettings()`);
     assert.equal(await run(`document.documentElement.dataset.maiTheme`),'auto');
     await run(`openSettings('appearance');document.getElementById('discard-settings').click()`);
@@ -467,7 +524,13 @@ if (!process.versions.electron) {
         assert.equal(await run(`document.getElementById('moments-list').textContent.includes('"action"')`),false);
       }
       if (overlay === 'shared-life-overlay') {
+        assert.equal(await run("document.activeElement.closest('#projects-editor') !== null && !chatApp.inert"),true,'+ starts editing inline');
         await run("projectsTab.focus();projectsTab.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
+        assert.equal(await run("document.activeElement.id"),'habits-tab');
+        assert.equal(await run("habitsTab.getAttribute('aria-selected')"),'true');
+        await run("document.getElementById('management-button').click()");
+        await delay();
+        await run("reviewTab.focus();reviewTab.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
         assert.equal(await run("document.activeElement.id"),'maintenance-tab');
         assert.equal(await run("maintenanceTab.getAttribute('aria-selected')"),'true');
         await run("selectSharedLifeTab('projects')");

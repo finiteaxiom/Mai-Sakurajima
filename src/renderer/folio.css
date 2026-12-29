@@ -157,3 +157,68 @@
   .folio-page input[type="checkbox"] { appearance:auto; }
   .folio-page .folio-art { display:none; }
 }
+
+/* Chromium renders the picker in the top layer; the select still owns its value and keyboard behavior. */
+@supports (appearance: base-select) {
+  .ui-chat #settings-overlay select { inline-size:min(100%,30rem); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select,
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select::picker(select) { appearance: base-select; }
+
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select {
+
+    min-inline-size: 0;
+    min-height: var(--mai-control-height);
+    padding: 8px 12px;
+    align-items: center;
+    gap: 12px;
+    color: var(--mai-text-primary);
+    background: var(--mai-surface);
+    border: 1px solid var(--mai-control-border);
+    border-radius: 8px;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select:hover:enabled { border-color: var(--mai-text-muted); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select:open,
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select:focus-visible { outline: 2px solid var(--mai-accent); outline-offset: -2px; }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select:disabled { cursor: default; color: var(--mai-text-disabled); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select::picker-icon {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-inline: auto 3px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    color: var(--mai-text-secondary);
+    transform: translateY(-2px) rotate(45deg);
+  }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    max-block-size: min(19rem, 45vh);
+    overflow-y: auto;
+    color: var(--mai-text-primary);
+    background: var(--mai-floating-surface);
+    border: 1px solid var(--mai-border);
+    border-radius: 10px;
+    box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+  }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option {
+    min-block-size: 34px;
+    padding: 6px 9px;
+    gap: 10px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    font: inherit;
+    color: var(--mai-text-primary);
+    background: transparent;
+  }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option:hover,
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option:focus-visible { background: var(--mai-surface-hover); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option:focus-visible { outline: 1px solid var(--mai-accent); outline-offset: -1px; }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option:checked { background: var(--mai-surface-active); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option::checkmark { order: 1; margin-inline-start: auto; color: var(--mai-accent); }
+  :is(.ui-chat,.ui-assistant) :where(#settings-overlay,.folio-page,#knowledge-move-dialog) option:disabled { color: var(--mai-text-disabled); }
+}

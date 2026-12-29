@@ -22,7 +22,6 @@
   // Modal ownership is only focus/presentation. Existing close buttons retain business semantics.
   const pairs = [
     ['settings-overlay', 'close-settings'],
-    ['shared-life-overlay', 'close-shared-life'],
     ['avatar-picker-overlay', 'close-avatar-picker'],
     ['input-dialog-overlay', 'input-dialog-close'],
     ['history-sidebar', 'close-history'], ['companion-context', 'close-companion-inspector']
@@ -95,6 +94,8 @@
   window.addEventListener('pagehide', () => { resize.disconnect(); content.disconnect(); layers.disconnect(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', captureTrigger, true); window.removeEventListener('resize', syncLayers); }, { once: true });
   window.maiPresentation = {
     scrollLatest,
+    // Clicks in embedded pages do not bubble to the top document.
+    trackFrame(doc) { doc.addEventListener('click', captureTrigger, true); },
     animateView(element) {
       const animations = element.getAnimations();
       const current = animations.length ? getComputedStyle(element) : null;

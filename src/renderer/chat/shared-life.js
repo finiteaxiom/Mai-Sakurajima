@@ -53,7 +53,7 @@ const TIMELINE_TYPE_LABELS = {
   moment: '私人动态',
   task: '生活事项',
   relationship: '人物关系',
-  project: '项目目标',
+  project: '共同计划',
   habit: '持续习惯',
   manual: '手动记录'
 };
@@ -181,7 +181,7 @@ function renderDatabaseHealth(health) {
   }
   const labels = { healthy: '数据库状态良好', warning: '数据库有可处理的提醒', error: '数据库需要修复' };
   healthTitle.textContent = labels[health.status] || '数据库检查完成';
-  healthSummary.textContent = `${health.counts?.messages || 0} 条消息 · ${health.counts?.facts || 0} 条记忆 · ${health.counts?.projects || 0} 个项目 · ${health.counts?.habits || 0} 个习惯 · ${health.counts?.timeline || 0} 条时间线`;
+  healthSummary.textContent = `${health.counts?.messages || 0} 条消息 · ${health.counts?.facts || 0} 条记忆 · ${health.counts?.projects || 0} 个计划 · ${health.counts?.habits || 0} 个习惯 · ${health.counts?.timeline || 0} 条时间线`;
   healthDetails.innerHTML = '';
   const messages = [...(health.errors || []), ...(health.warnings || [])];
   const detail = document.createElement('p');
@@ -194,7 +194,7 @@ const CONTINUITY_TYPE_LABELS = {
   memory: '长期记忆',
   timeline: '时间线',
   person: '人物',
-  project: '项目',
+  project: '计划',
   habit: '习惯',
   moment: '朋友圈',
   episode: '共同回忆',
@@ -219,28 +219,38 @@ function renderContinuityCollections() {
   const projects = Array.isArray(continuityState?.projects) ? continuityState.projects : [];
   const habits = Array.isArray(continuityState?.habits) ? continuityState.habits : [];
   const reviews = Array.isArray(continuityState?.reviews) ? continuityState.reviews : [];
+  const activeCount = projects.filter(project => project.status === 'active').length;
+  const expandedSteps = new Set(Array.from(projectsList.querySelectorAll('.project-steps[open]'),
+    steps => steps.closest('[data-project-id]').dataset.projectId));
+  const previousPlans = document.createElement('details');
+  previousPlans.className = 'previous-plans';
+  previousPlans.open = !!projectsList.querySelector('.previous-plans[open]');
+  const previousLabel = document.createElement('summary');
+  previousLabel.textContent = `已暂停、完成或归档的计划（${projects.length - activeCount}）`;
+  previousPlans.append(previousLabel);
   projectsList.innerHTML = '';
   habitsList.innerHTML = '';
   reviewList.innerHTML = '';
   projectsEmpty.classList.toggle('memory-empty--hidden', projects.length > 0);
   habitsEmpty.classList.toggle('memory-empty--hidden', habits.length > 0);
   reviewEmpty.classList.toggle('memory-empty--hidden', reviews.length > 0);
-  projectsSummary.textContent = `${projects.filter((item) => item.status === 'active').length} 个进行中项目 · 所有步骤和进度只保存在本机。`;
-  habitsSummary.textContent = `${habits.filter((item) => item.active).length} 个启用习惯 · 今天还有 ${continuityState.summary?.dueHabits || 0} 项待完成。`;
+  projectsSummary.textContent = activeCount ? `有 ${activeCount} 个计划正在进行。` : '暂时没有进行中的计划。';
+  habitsSummary.textContent = `追踪 ${habits.filter(item => item.active).length} 个习惯，今天还剩 ${continuityState.summary?.dueHabits || 0} 项。`;
   reviewSummary.textContent = reviews.length
-    ? `${reviews.length} 条记忆建议核验。确认、修正或标记误会后会立即更新记忆账本。`
-    : '没有需要核验的记忆，当前记忆账本很干净。';
+    ? `有 ${reviews.length} 条记忆需要你确认。`
+    : '确认记忆、整理日记或备份数据。';
 
   for (const project of projects) {
     const article = document.createElement('article');
     article.className = `hub-item${project.status === 'active' ? ' hub-item--pinned' : ''}`;
     article.dataset.projectId = project.id;
+    article.tabIndex = -1;
     const content = document.createElement('div');
     content.className = 'hub-item__content';
     const title = document.createElement('strong');
     title.textContent = project.title;
     const outcome = document.createElement('p');
-    outcome.textContent = project.outcome || '还没有填写最终目标。';
+    outcome.textContent = project.outcome;
     const meta = document.createElement('small');
     meta.textContent = `${PROJECT_STATUS_LABELS[project.status] || project.status} · 优先级 ${project.priority}/5 · 进度 ${project.progress || 0}%${project.targetAt ? ` · 目标 ${sharedLifeDate(project.targetAt)}` : ''}`;
     const progress = document.createElement('div');
@@ -248,13 +258,21 @@ function renderContinuityCollections() {
     const progressBar = document.createElement('i');
     progressBar.style.width = `${Math.max(0, Math.min(100, Number(project.progress) || 0))}%`;
     progress.appendChild(progressBar);
-    content.append(title, outcome, meta, progress);
+    content.append(title);
+    if (project.outcome) content.append(outcome);
+    content.append(meta, progress);
     if (project.steps?.length) {
-      const steps = document.createElement('div');
+      const nextStep = project.status === 'active' && project.steps.find(step => step.status !== 'done');
+      const steps = document.createElement('details');
       steps.className = 'project-steps';
+      steps.open = expandedSteps.has(project.id);
+      const label = document.createElement('summary');
+      label.textContent = nextStep ? `其他步骤（${project.steps.length - 1}）` : `全部步骤（${project.steps.length}）`;
+      steps.append(label);
       for (const step of project.steps) {
-        const row = document.createElement('label');
+        const row = document.createElement('div');
         row.className = `project-step${step.status === 'done' ? ' project-step--done' : ''}`;
+        const task = document.createElement('label');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.checked = step.status === 'done';
@@ -266,36 +284,35 @@ function renderContinuityCollections() {
           } catch (error) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
-            showNotice(errorText(error));
+            window.maiPages.notify(errorText(error), true);
           }
         });
         const stepTitle = document.createElement('span');
-        stepTitle.textContent = step.title;
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.textContent = '×';
-        remove.title = '删除步骤';
-        remove.addEventListener('click', async (event) => {
-          event.preventDefault();
+        stepTitle.textContent = step === nextStep ? `下一步 · ${step.title}` : step.title;
+        const remove = miniAction('×', '删除步骤', async () => {
+          if (!window.confirm(`确定删除步骤“${step.title}”吗？`)) return;
           continuityState = await api.deleteProjectStep(project.id, step.id);
           renderSharedLife();
-        });
-        row.append(checkbox, stepTitle, remove);
-        steps.appendChild(row);
+        }, true);
+        remove.setAttribute('aria-label', `删除步骤“${step.title}”`);
+        task.append(checkbox, stepTitle);
+        row.append(task, remove);
+        if (step === nextStep) content.append(row);
+        else steps.append(row);
       }
-      content.appendChild(steps);
+      if (steps.childElementCount > 1) content.append(steps);
     }
     const actions = document.createElement('div');
     actions.className = 'hub-item__actions';
     if (project.source?.messageId || project.source?.evidence) {
-      actions.append(miniAction('查看原话', '回到项目来源消息', () => locateOriginalSource(project.source)));
+      actions.append(miniAction('查看原话', '回到计划来源消息', () => locateOriginalSource(project.source)));
     }
-    actions.append(miniAction('加步骤', '为项目添加一个可执行步骤', async () => {
+    actions.append(miniAction('添加步骤', '为计划添加一个可执行步骤', async () => {
       const values = await openInputDialog({
-        title: '添加项目步骤',
-        description: `项目：${project.title}`,
+        title: '添加步骤',
+        description: project.title,
         submitLabel: '添加',
-        fields: [{ name: 'title', label: '下一步要做什么', maxLength: 160 }]
+        fields: [{ name: 'title', label: '下一步要做什么', maxLength: 120 }]
       });
       if (!values) return;
       continuityState = await api.addProjectStep(project.id, { title: values.title });
@@ -303,7 +320,7 @@ function renderContinuityCollections() {
     }));
     if (project.status === 'active') {
       actions.append(
-        miniAction('完成', '标记整个项目已完成', async () => {
+        miniAction('完成', '标记整个计划已完成', async () => {
           continuityState = await api.updateProject(project.id, { status: 'completed' });
           renderSharedLife();
         }),
@@ -313,39 +330,42 @@ function renderContinuityCollections() {
         })
       );
     } else {
-      actions.append(miniAction('继续', '重新开始项目', async () => {
+      actions.append(miniAction('继续', '重新开始计划', async () => {
         continuityState = await api.updateProject(project.id, { status: 'active' });
         renderSharedLife();
       }));
     }
     actions.append(
-      miniAction('编辑', '修改项目名称与结果', async () => {
+      miniAction('编辑', '修改计划名称与结果', async () => {
         const values = await openInputDialog({
-          title: '编辑项目',
-          description: '让麻衣继续围绕清晰的目标陪你推进。',
+          title: '编辑计划',
+          description: '修改计划名称或目标。',
           fields: [
-            { name: 'title', label: '项目名称', value: project.title, maxLength: 160 },
-            { name: 'outcome', label: '想达到的结果', value: project.outcome || '', type: 'textarea', required: false, maxLength: 1000 }
+            { name: 'title', label: '计划名称', value: project.title, maxLength: 120 },
+            { name: 'outcome', label: '想达到的结果', value: project.outcome || '', type: 'textarea', required: false, maxLength: 800 }
           ]
         });
         if (!values) return;
         continuityState = await api.updateProject(project.id, values);
         renderSharedLife();
       }),
-      miniAction('删除', '删除项目及其步骤', async () => {
-        if (!window.confirm(`确定删除项目“${project.title}”吗？`)) return;
+      miniAction('删除', '删除计划及其步骤', async () => {
+        if (!window.confirm(`确定删除计划“${project.title}”吗？`)) return;
         continuityState = await api.deleteProject(project.id);
         renderSharedLife();
       }, true)
     );
     article.append(content, actions);
-    projectsList.appendChild(article);
+    if (project.status === 'active') projectsList.append(article);
+    else previousPlans.append(article);
   }
+  if (projects.length > activeCount) projectsList.append(previousPlans);
 
   for (const habit of habits) {
     const article = document.createElement('article');
     article.className = `hub-item${habit.active && !habit.completedToday ? ' hub-item--pinned' : ''}`;
     article.dataset.habitId = habit.id;
+    article.tabIndex = -1;
     const content = document.createElement('div');
     content.className = 'hub-item__content';
     const title = document.createElement('strong');
@@ -377,7 +397,7 @@ function renderContinuityCollections() {
           description: '调整习惯名称与每期目标次数。',
           fields: [
             { name: 'title', label: '习惯名称', value: habit.title, maxLength: 120 },
-            { name: 'targetPerPeriod', label: '每期目标次数', value: String(habit.targetPerPeriod), type: 'number', min: 1, max: 999, step: 1 }
+            { name: 'targetPerPeriod', label: '每期目标次数', value: String(habit.targetPerPeriod), type: 'number', min: 1, max: 21, step: 1 }
           ]
         });
         if (!values) return;
@@ -447,11 +467,13 @@ function renderContinuityCollections() {
 }
 
 async function runContinuitySearch() {
+  if (runContinuitySearchButton.disabled) return;
   const query = continuitySearchInput.value.trim();
   if (!query) {
     continuitySearchList.innerHTML = '';
     continuitySearchEmpty.classList.remove('memory-empty--hidden');
-    continuitySearchSummary.textContent = '输入关键词即可搜索全部本地生活记录。';
+    continuitySearchEmpty.textContent = '输入关键词，找找那天说过的话。';
+    continuitySearchSummary.textContent = '';
     continuitySearchInput.focus();
     return;
   }
@@ -479,19 +501,34 @@ async function runContinuitySearch() {
       if (result.source?.messageId || result.source?.evidence) {
         actions.append(miniAction('查看原处', '定位到原始聊天消息', () => locateOriginalSource(result.source)));
       }
-      if (result.type === 'project') actions.append(miniAction('打开项目', '切换到项目页', () => selectSharedLifeTab('projects')));
-      if (result.type === 'habit') actions.append(miniAction('打开习惯', '切换到习惯页', () => selectSharedLifeTab('habits')));
+      if (result.type === 'project' || result.type === 'habit') {
+        const label = '打开' + CONTINUITY_TYPE_LABELS[result.type];
+        actions.append(miniAction(label, label, () => {
+          selectSharedLifeTab(result.type === 'project' ? 'projects' : 'habits');
+          const id = result.id.slice(result.type.length + 1);
+          const record = sharedLifeOverlay.querySelector(`[data-${result.type}-id="${CSS.escape(id)}"]`);
+          if (!record) return;
+          const group = record.closest('details');
+          if (group) group.open = true;
+          requestAnimationFrame(() => {
+            if (!record.checkVisibility()) return;
+            record.focus({ preventScroll: true });
+            record.scrollIntoView({ block: 'center' });
+          });
+        }));
+      }
       article.append(content, actions);
       continuitySearchList.appendChild(article);
     }
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   } finally {
     runContinuitySearchButton.disabled = false;
   }
 }
 
 async function addManualProject() {
+  if (addProjectButton.disabled || !projectTitleInput.reportValidity() || !projectTargetInput.reportValidity()) return;
   const title = projectTitleInput.value.trim();
   if (!title) return projectTitleInput.focus();
   addProjectButton.disabled = true;
@@ -507,15 +544,17 @@ async function addManualProject() {
     projectOutcomeInput.value = '';
     projectTargetInput.value = '';
     renderSharedLife();
-    showNotice(`项目“${title}”已经建立。`);
+    closeSharedEditor('projects');
+    window.maiPages.notify(`已保存计划「${title}」。`);
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   } finally {
     addProjectButton.disabled = false;
   }
 }
 
 async function addManualHabit() {
+  if (addHabitButton.disabled || !habitTitleInput.reportValidity() || !habitTargetInput.reportValidity() || !habitReminderTimeInput.reportValidity()) return;
   const title = habitTitleInput.value.trim();
   if (!title) return habitTitleInput.focus();
   addHabitButton.disabled = true;
@@ -531,9 +570,10 @@ async function addManualHabit() {
     habitTargetInput.value = '1';
     habitReminderTimeInput.value = '';
     renderSharedLife();
-    showNotice(`习惯“${title}”已经开始追踪。`);
+    closeSharedEditor('habits');
+    window.maiPages.notify(`开始追踪习惯「${title}」。`);
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   } finally {
     addHabitButton.disabled = false;
   }
@@ -548,16 +588,11 @@ function renderSharedLife() {
   const world = lifeHubState?.world || sharedLifeState?.world || {};
   renderAlbum();
   const topics = Array.isArray(sharedLifeState?.topics) ? sharedLifeState.topics : [];
-  const timeline = Array.isArray(lifeHubState?.timeline) ? lifeHubState.timeline : [];
-  const people = Array.isArray(lifeHubState?.people) ? lifeHubState.people : [];
-  const continuitySummary = continuityState?.summary || {};
-  const openTopics = topics.filter((topic) => ['active', 'waiting'].includes(topic.status));
   worldLocation.textContent = world.location || '现实生活中';
   worldActivity.textContent = world.currentLabel || '正在过自己的生活';
   worldDetail.textContent = world.detail || '';
   const nextTime = world.nextAt ? sharedLifeDate(world.nextAt).split(' ').at(-1) : '';
   worldNext.textContent = world.nextLabel ? `${nextTime ? `${nextTime} · ` : ''}${world.nextLabel}` : '暂时没有安排';
-  sharedLifeSummary.textContent = `${timeline.length} 条时间线 · ${continuitySummary.activeProjects || 0} 个项目 · ${continuityState.habits?.filter((item) => item.active).length || 0} 个习惯 · ${continuitySummary.reviewItems || 0} 条待核验记忆。`;
   topicsEmpty.classList.toggle('memory-empty--hidden', topics.length > 0);
   topicsList.innerHTML = '';
   renderLifeHubCollections();
@@ -610,21 +645,74 @@ function renderSharedLife() {
   renderCompanionWorkspace();
 }
 
-function selectSharedLifeTab(tab = 'timeline') {
-  const entries = [
-    ['timeline', timelineTab, timelinePanel],
-    ['search', searchTab, searchPanel],
-    ['projects', projectsTab, projectsPanel],
-    ['habits', habitsTab, habitsPanel],
-    ['review', reviewTab, reviewPanel],
-    ['people', peopleTab, peoplePanel],
-    ['digests', digestsTab, digestsPanel],
-    ['episodes', episodesTab, episodesPanel],
-    ['topics', topicsTab, topicsPanel],
-    ['maintenance', maintenanceTab, maintenancePanel]
-  ];
-  for (const [name, button, panel] of entries) {
-    const active = name === tab;
+const sharedGroups = {
+  plans: { title: '共同计划', art: 'campus', tabs: ['projects', 'habits'] },
+  memories: { title: '我们的回忆', art: 'ginkgo', tabs: ['timeline', 'search', 'people', 'episodes', 'topics'] },
+  management: { title: '记忆管理', art: 'station', tabs: ['review', 'digests', 'maintenance'] }
+};
+const sharedEditors = { projects: '新建计划', habits: '添加习惯', people: '添加人物' };
+const sharedPrimary = document.getElementById('shared-primary');
+let sharedSection = 'projects';
+
+function updateSharedSummary() {
+  const summary = document.getElementById('shared-tab-summary');
+  const selected = document.getElementById(sharedSection + '-summary') || summary;
+  for (const item of sharedLifeSummary.children) item.hidden = item !== selected;
+  if (selected !== summary) return;
+  const descriptions = {
+    timeline: '一起走过的日子。',
+    search: '在本机搜索对话、记忆和计划。',
+    people: '你提过的家人、朋友和同事。',
+    episodes: '把特别想记住的日子标上星。',
+    topics: '上次说到哪儿了？',
+    digests: '从对话中整理日记和周记。',
+    maintenance: '检查、备份和恢复本机数据。'
+  };
+  summary.textContent = descriptions[sharedSection];
+}
+
+function showSharedEditor(section) {
+  if (!sharedEditors[section]) return;
+  if (section !== sharedSection) selectSharedLifeTab(section);
+  const editor = document.getElementById(section + '-editor');
+  editor.hidden = false;
+  sharedPrimary.setAttribute('aria-expanded', 'true');
+  sharedPrimary.querySelector('span').textContent = '收起表单';
+  editor.querySelector('input').focus({ preventScroll: true });
+  editor.scrollIntoView({ block: 'nearest' });
+}
+
+function closeSharedEditor(section) {
+  const editor = document.getElementById(section + '-editor');
+  if (editor.hidden) return;
+  editor.hidden = true;
+  if (section !== sharedSection) return;
+  sharedPrimary.setAttribute('aria-expanded', 'false');
+  sharedPrimary.querySelector('span').textContent = sharedEditors[section];
+  sharedPrimary.focus();
+}
+
+sharedPrimary.addEventListener('click', () => {
+  if (sharedPrimary.getAttribute('aria-expanded') === 'true') closeSharedEditor(sharedSection);
+  else showSharedEditor(sharedSection);
+});
+for (const cancel of document.querySelectorAll('#shared-life-overlay [data-close-editor]')) {
+  cancel.addEventListener('click', () => closeSharedEditor(sharedSection));
+}
+
+function selectSharedLifeTab(section = 'projects') {
+  const page = Object.keys(sharedGroups).find(key => sharedGroups[key].tabs.includes(section));
+  if (!page) return;
+  const group = sharedGroups[page];
+  sharedSection = section;
+  sharedLifeOverlay.dataset.page = page;
+  document.getElementById('shared-life-title').textContent = group.title;
+  sharedLifeOverlay.querySelector('.folio-art').dataset.art = group.art;
+  for (const button of sharedLifeOverlay.querySelectorAll('[role="tab"]')) {
+    const name = button.id.replace(/-tab$/, '');
+    const panel = document.getElementById(name + '-panel');
+    const active = name === section;
+    button.hidden = !group.tabs.includes(name);
     button.setAttribute('aria-selected', String(active));
     button.setAttribute('aria-controls', panel.id);
     button.tabIndex = active ? 0 : -1;
@@ -633,6 +721,16 @@ function selectSharedLifeTab(tab = 'timeline') {
     button.classList.toggle('shared-life-tab--active', active);
     panel.classList.toggle('shared-life-panel--hidden', !active);
   }
+  for (const editor of sharedLifeOverlay.querySelectorAll('.shared-editor')) editor.hidden = true;
+  sharedPrimary.hidden = !sharedEditors[section];
+  sharedPrimary.setAttribute('aria-expanded', 'false');
+  if (!sharedPrimary.hidden) {
+    sharedPrimary.querySelector('span').textContent = sharedEditors[section];
+    sharedPrimary.setAttribute('aria-controls', section + '-editor');
+  }
+  document.getElementById('shared-reel').hidden = section !== 'episodes';
+  sharedLifeOverlay.scrollTop = 0;
+  updateSharedSummary();
 }
 
 async function refreshSharedLife() {
@@ -642,7 +740,7 @@ async function refreshSharedLife() {
     ]);
     renderSharedLife();
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   }
 }
 
@@ -655,19 +753,20 @@ async function rebuildSharedLifeFromHistory() {
     lifeHubState = hubResult?.state || lifeHubState;
     continuityState = await api.getContinuity();
     renderSharedLife();
-    showNotice(`生活中枢整理完成：扫描 ${hubResult?.stats?.messages || 0} 条用户消息，现有 ${hubResult?.stats?.timeline || 0} 条时间线和 ${lifeHubState.people?.length || 0} 个人物关系。`);
+    window.maiPages.notify(`已整理 ${hubResult?.stats?.messages || 0} 条消息，现有 ${hubResult?.stats?.timeline || 0} 条时间线记录和 ${lifeHubState.people?.length || 0} 位人物。`);
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   } finally {
     rebuildSharedLifeButton.disabled = false;
   }
 }
 
 async function addManualPerson() {
+  if (addPersonButton.disabled) return;
   const name = personNameInput.value.trim();
   const relation = personRelationInput.value.trim();
   if (!name || !relation) {
-    showNotice('请把人物姓名和与你的关系都写上。');
+    window.maiPages.notify('请填写姓名和与你的关系。', true);
     (name ? personRelationInput : personNameInput).focus();
     return;
   }
@@ -678,9 +777,10 @@ async function addManualPerson() {
     personRelationInput.value = '';
     personNotesInput.value = '';
     renderSharedLife();
-    showNotice(`已经记住“${name}”与你的关系。`);
+    closeSharedEditor('people');
+    window.maiPages.notify(`已保存「${name}」与你的关系。`);
   } catch (error) {
-    showNotice(errorText(error));
+    window.maiPages.notify(errorText(error), true);
   } finally {
     addPersonButton.disabled = false;
   }
@@ -689,9 +789,10 @@ async function addManualPerson() {
 function renderAlbum() {
   const query = albumQuery.value.trim().toLowerCase();
   const dateOf = entry => Date.parse(entry.sourceCreatedAt || entry.createdAt) || 0;
+  const quoteOf = entry => typeof entry.evidence === 'string' ? entry.evidence : entry.evidence?.quote || '';
   const episodes = (sharedLifeState?.episodes || []).filter(entry =>
     (!importantOnly.checked || entry.pinned) &&
-    [entry.title, entry.summary, entry.evidence].some(text => String(text || '').toLowerCase().includes(query))
+    [entry.title, entry.summary, quoteOf(entry)].some(text => String(text || '').toLowerCase().includes(query))
   ).sort((a, b) => dateOf(b) - dateOf(a));
   episodesList.replaceChildren();
   episodesEmpty.classList.toggle('memory-empty--hidden', episodes.length > 0);
@@ -719,27 +820,31 @@ function renderAlbum() {
     const meta = document.createElement('small');
     meta.textContent = `${sharedLifeDate(episode.sourceCreatedAt || episode.createdAt)} · ${EPISODE_CATEGORY_LABELS[episode.category] || '共同回忆'} · 重要度 ${episode.importance || 1}/5`;
     content.append(title, summary, meta);
-    if (episode.evidence) {
+    const evidence = quoteOf(episode);
+    if (evidence) {
       const quote = document.createElement('details');
       const label = document.createElement('summary');
       label.textContent = '那天，你说';
-      quote.append(label, document.createTextNode(episode.evidence));
+      quote.append(label, document.createTextNode(evidence));
       content.append(quote);
     }
     const actions = document.createElement('div');
     actions.className = 'episode-item__actions';
-    if (episode.sourceMessageId || episode.evidence) {
+    if (episode.sourceMessageId || evidence) {
       actions.append(miniAction('查看原话', '回到记录这段回忆的历史消息', () => locateOriginalSource({
         sessionId: episode.sourceSessionId,
-        messageId: episode.sourceMessageId,
-        evidence: episode.evidence
+        messageId: episode.sourceMessageId || episode.evidence?.messageId,
+        evidence
       })));
     }
+    const pin = miniAction(episode.pinned ? '★' : '☆', episode.pinned ? '取消星标' : '设为星标', async () => {
+      sharedLifeState = await api.updateEpisode(episode.id, { pinned: !episode.pinned });
+      renderSharedLife();
+    });
+    pin.setAttribute('aria-label', '星标回忆');
+    pin.setAttribute('aria-pressed', String(!!episode.pinned));
     actions.append(
-      miniAction(episode.pinned ? '★' : '☆', episode.pinned ? '取消置顶' : '设为重要回忆', async () => {
-        sharedLifeState = await api.updateEpisode(episode.id, { pinned: !episode.pinned });
-        renderSharedLife();
-      }),
+      pin,
       miniAction('修正', '修正这段共同回忆的描述', async () => {
         const values = await openInputDialog({
           title: '修正共同回忆',

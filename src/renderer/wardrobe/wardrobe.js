@@ -11,14 +11,20 @@
   const unavailable = new Set();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function refresh() {
+    const wearing = currentKnown && selected === current;
+    const currentName = catalog.get(current).name;
+    byId('trying-on').hidden = wearing;
+    byId('outfit-name').textContent = catalog.get(selected).name;
+    byId('current-outfit').textContent = !currentKnown ? '当前穿着尚未读取'
+      : wearing ? `当前穿着${currentName}` : `当前${current === 'original' ? '原版' : currentName}`;
     byId('apply').disabled = busy || !loaded || !currentKnown || selected === current || !api;
     byId('apply').textContent = busy ? '正在换装…' : !currentKnown ? '等待读取装扮' : selected === current ? '当前穿着' : '换上这套';
-    byId('current-outfit').textContent = currentKnown ? `当前穿着：${catalog.get(current).name}` : '当前穿着：尚未读取';
     byId('action').disabled = byId('pause').disabled = byId('replay').disabled = !loaded;
     byId('preview').setAttribute('aria-busy', String(!loaded));
     document.querySelectorAll('.outfit').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.outfit === selected));
-      button.querySelector('small').textContent = unavailable.has(button.dataset.outfit) ? '素材不可用' : currentKnown && button.dataset.outfit === current ? '当前穿着' : button.dataset.outfit === selected ? '正在预览' : '预览';
+      button.querySelector('small').textContent = unavailable.has(button.dataset.outfit) ? '素材不可用'
+        : currentKnown && button.dataset.outfit === current ? '当前穿着' : button.dataset.outfit === selected ? '试穿中' : '';
       button.disabled = busy;
     });
   }
@@ -36,7 +42,7 @@
     }
     byId('retry').hidden = true;
     const outfit = catalog.get(id);
-    byId('outfit-name').textContent = outfit.name; byId('outfit-description').textContent = outfit.description;
+    byId('outfit-description').textContent = outfit.description;
     byId('action').replaceChildren();
     const actions = [['idle','待机'],['wave','挥手'],['runRight','向右走'],['runLeft','向左走'],['love','摸头回应'],['sleep','困倦'],['outfitPrimary',outfit.primary],['outfitSecondary',outfit.secondary]];
     if (id !== 'original') actions.splice(5, 0, ['lifted','被提起'],['land','落地']);
@@ -55,7 +61,7 @@
         preview.getAnimations().forEach(animation => animation.cancel());
         preview.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
       }
-      byId('status').textContent = currentKnown ? '预览不会改变桌宠。点击“换上这套”后保存。' : '当前装扮读取失败，暂时只能预览。请重试。';
+      byId('status').textContent = currentKnown ? '预览不会改变桌宠的穿着。' : '当前装扮读取失败，暂时只能预览。请重试。';
       byId('retry').hidden = currentKnown;
     } catch {
       if (request !== generation) return;
@@ -84,7 +90,7 @@
         const action = catalog.action(current, 'outfitPrimary');
         celebrationEnds = performance.now() + action.frames.length * action.interval;
       }
-      byId('status').textContent = '已保存装扮；若正在拖动，松手后切换。'; }
+      byId('status').textContent = '已保存装扮。若正在拖动桌宠，松手后切换。'; }
     catch { byId('status').textContent = '换装未保存，请检查素材或稍后重试。'; }
     finally { busy = false; refresh(); }
   });
@@ -92,9 +98,13 @@
   byId('action').addEventListener('change', () => { celebrationEnds = 0; if (paused) replay(); else { player.setAction(byId('action').value); draw(); } });
   byId('replay').addEventListener('click', replay);
   byId('pause').addEventListener('click', () => { paused = !paused; byId('pause').setAttribute('aria-pressed', String(paused)); byId('pause').textContent = paused ? '继续' : '暂停'; if (!paused) replay(); else clearTimeout(timer); });
-  function closePage() { if (window.parent === window) window.close(); else window.parent.maiPages.close(); }
-  byId('close').addEventListener('click', closePage);
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') closePage(); });
+  // 内嵌时，返回按钮和 Esc 都由主窗口处理。
+  if (window.parent === window) {
+    byId('close').addEventListener('click', () => window.close());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !byId('action').matches(':open')) window.close();
+    });
+  }
   const unsubscribe = api?.onChanged(state => { current = catalog.normalize(state.outfitId); currentKnown = true; refresh(); });
   window.addEventListener('pagehide', () => unsubscribe?.(), { once: true });
   byId('retry').addEventListener('click', () => currentKnown ? select(selected) : init());

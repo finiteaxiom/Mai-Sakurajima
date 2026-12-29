@@ -1,199 +1,122 @@
-/* 计时器窗口的基础布局和组件；倒计时文本与按钮状态由 timer.js 更新。 */
-:root {
-  color-scheme: dark;
-  font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-  color: #fff8fc;
-  background: #17121b;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  width: 100%;
-  height: 100%;
+/* 与专注页复用同一组颜色、字号和按钮状态。 */
+* { box-sizing: border-box; }
+body.ui-timer {
   margin: 0;
-  overflow: hidden;
+  min-width: 0;
+  color: var(--mai-text-primary);
+  background: var(--mai-main-surface);
+  font-size: var(--mai-type-body);
 }
-
-button,
-input {
-  font: inherit;
-}
-
-.timer-app {
-  min-height: 100%;
-  padding: 20px;
+.ui-timer .timer-app {
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(circle at 100% 0, rgba(196, 86, 139, 0.22), transparent 34%),
-    radial-gradient(circle at 0 100%, rgba(101, 65, 142, 0.16), transparent 30%),
-    linear-gradient(160deg, #241924, #151117 68%);
+  width: min(100%, 520px);
+  min-height: 100dvh;
+  margin: auto;
+  padding: clamp(16px, 4vh, 32px) var(--mai-space-6);
 }
-
-header {
+.ui-timer .timer-app > header {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.timer-mark {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  color: #ff91b8;
-  font-size: 20px;
-  border: 1px solid rgba(255, 183, 219, 0.28);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: 0 8px 24px rgba(8, 4, 10, 0.2);
-}
-
-h1 {
-  margin: 0 0 4px;
-  font-size: 19px;
-}
-
-header p {
-  margin: 0;
-  color: rgba(255, 236, 246, 0.5);
-  font-size: 11px;
-}
-
-.countdown-card {
-  margin: 18px 0 15px;
-  padding: 15px;
-  text-align: center;
-  border: 1px solid rgba(255, 185, 219, 0.2);
-  border-radius: 19px;
-  background: linear-gradient(145deg, rgba(83, 50, 73, 0.48), rgba(43, 33, 47, 0.56));
-  box-shadow: 0 13px 34px rgba(7, 4, 9, 0.19);
-}
-
-.timer-label,
-.timer-status {
-  margin: 0;
-  color: rgba(255, 229, 242, 0.53);
-  font-size: 10px;
-}
-
-#countdown {
-  margin: 3px 0;
-  display: block;
-  font-family: "Segoe UI", sans-serif;
-  font-size: 47px;
-  font-weight: 300;
-  letter-spacing: 0.05em;
-  font-variant-numeric: tabular-nums;
-}
-
-.timer-form {
-  display: grid;
-  gap: 10px;
-}
-
-.field-title,
-.field span {
-  color: rgba(255, 245, 250, 0.75);
-  font-size: 11px;
-}
-
-.presets {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-}
-
-.presets button {
-  height: 34px;
+  gap: var(--mai-space-2);
   padding: 0;
-  border: 1px solid rgba(255, 188, 221, 0.17);
-  border-radius: 10px;
-  color: rgba(255, 238, 247, 0.62);
-  font-size: 10px;
-  background: rgba(255, 255, 255, 0.035);
-  cursor: pointer;
+  border: 0;
+  background: transparent;
 }
-
-.presets button:hover,
-.presets button.is-selected {
-  color: #fff;
-  border-color: rgba(255, 143, 196, 0.52);
-  background: rgba(182, 74, 128, 0.22);
+header svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--mai-accent);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.field {
-  display: grid;
-  grid-template-columns: 94px 1fr;
+.ui-timer h1 { margin: 0; font-size: var(--mai-type-section); font-weight: 600; }
+.ui-timer .countdown-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: var(--mai-space-1);
+  padding: var(--mai-space-5) var(--mai-space-2);
+  overflow-wrap: anywhere;
+  text-align: center;
+  border: 0;
+  background: transparent;
+}
+.ui-timer .timer-label {
+  margin: 0;
+  font-size: var(--mai-type-body);
+  color: var(--mai-text-secondary);
+}
+.ui-timer #countdown {
+  font: 400 calc(68px * var(--mai-ui-scale)) / 1.15 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.ui-timer .timer-status { margin: 0; color: var(--mai-accent); font-size: var(--mai-type-control); }
+.timer-status:empty { display: none; }
+.timer-app:has(#timer-form[hidden]) .timer-label {
+  font-size: var(--mai-type-section);
+  color: var(--mai-text-primary);
+  font-weight: 600;
 }
 
-.field input,
-.field select {
+.ui-timer .timer-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mai-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ui-timer .timer-form[hidden] { display: none; }
+.field { display: grid; gap: var(--mai-space-2); }
+.ui-timer .field span { color: var(--mai-text-secondary); font-size: var(--mai-type-control); }
+.task, .presets { grid-column: 1 / -1; }
+.ui-timer .field input,
+.ui-timer .field select {
   width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 188, 221, 0.17);
-  border-radius: 10px;
-  outline: 0;
-  color: #fff8fc;
-  background: rgba(255, 255, 255, 0.045);
+  height: var(--mai-control-height);
+  padding: 0 var(--mai-space-3);
+  border-radius: var(--mai-radius-small);
+  caret-color: var(--mai-accent);
 }
-
-.field input:focus,
-.field select:focus {
-  border-color: rgba(255, 143, 196, 0.55);
-  box-shadow: 0 0 0 3px rgba(255, 121, 185, 0.07);
+.presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mai-space-2); }
+.ui-timer .presets button {
+  min-height: 36px;
+  padding: var(--mai-space-1);
+  border-color: var(--mai-border);
+  border-radius: var(--mai-radius-small);
 }
+.ui-timer .presets button:enabled:hover { background: var(--mai-surface-hover); }
+.ui-timer .presets button.is-selected { box-shadow: none; font-weight: 600; }
+.ui-timer :is(button, select):enabled { cursor: pointer; }
 
 .notice {
-  min-height: 19px;
-  margin-top: 8px;
-  color: #ffabc8;
-  font-size: 10px;
+  min-height: 1.55em;
+  margin: var(--mai-space-2) 0;
+  font-size: var(--mai-type-control);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
   text-align: center;
 }
-
-footer {
-  margin-top: auto;
-  display: flex;
-  gap: 9px;
+.ui-timer .button {
+  width: 100%;
+  min-height: var(--mai-control-height);
+  border-radius: var(--mai-radius-small);
+  font-weight: 500;
 }
-
-.button {
-  height: 40px;
-  flex: 1;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  color: #fff;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.button--primary {
-  background: linear-gradient(145deg, #bf598c, #8f456f);
-  box-shadow: 0 7px 18px rgba(147, 52, 99, 0.24);
-}
-
-.button--secondary {
-  border-color: rgba(255, 188, 221, 0.17);
-  background: rgba(255, 255, 255, 0.045);
-}
-
-.button:disabled {
-  cursor: default;
-  opacity: 0.38;
-}
-
-.footnote {
-  margin: 8px 0 0;
-  color: rgba(255, 231, 244, 0.32);
-  font-size: 9px;
+.ui-timer .footnote {
+  color: var(--mai-text-secondary);
+  margin: var(--mai-space-3) 0 0;
   text-align: center;
+}
+@media (max-height: 620px) {
+  .ui-timer .timer-app { padding-block: var(--mai-space-4); }
+  .ui-timer .timer-form { row-gap: var(--mai-space-3); }
+  .ui-timer .countdown-card { padding-block: var(--mai-space-3); }
 }

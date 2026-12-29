@@ -1,9 +1,6 @@
 function openHistory() {
   setCompanionInspectorOpen(false);
   settingsOverlay.classList.add('overlay--hidden');
-  memoryOverlay.classList.add('overlay--hidden');
-  lifeOverlay.classList.add('overlay--hidden');
-  momentsOverlay.classList.add('overlay--hidden');
   renderHistory();
   historySidebar.classList.remove('history-sidebar--closed');
   historyScrim.classList.remove('history-scrim--hidden');
@@ -96,7 +93,7 @@ function renderRecentConversations() {
       try {
       applyChatState(await api.selectChatSession(session.id));
       } catch (error) {
-        showNotice(errorText(error));
+        showNotice(errorText(error), true);
       }
     });
     button.addEventListener('contextmenu', (event) => openConversationContextMenu(event, session));
@@ -132,19 +129,18 @@ function renderCompanionContext() {
     contextPlanList.appendChild(item);
   }
 
-  const todayItems = (Array.isArray(lifeState?.items) ? lifeState.items : [])
-    .filter((item) => item.completed !== true)
-    .sort((left, right) => String(left.effectiveDueAt || left.dueAt || '9999').localeCompare(String(right.effectiveDueAt || right.dueAt || '9999')))
-    .slice(0, 3);
+  const todayItems = dailyAgenda.today(lifeState?.items);
+  contextOpenSchedule.textContent = todayItems.length > 3 ? `查看全部 ${todayItems.length} 项` : '日程';
   contextTodayList.replaceChildren();
   contextTodayEmpty.hidden = todayItems.length > 0;
-  for (const lifeItem of todayItems) {
+  for (const lifeItem of todayItems.slice(0, 3)) {
     const item = document.createElement('article');
     item.className = 'context-list-item';
     const title = document.createElement('strong');
     title.textContent = lifeItem.title;
     const meta = document.createElement('small');
     meta.textContent = `${LIFE_KIND_LABELS[lifeItem.kind] || '待办'} · ${lifeDate(lifeItem.effectiveDueAt || lifeItem.dueAt) || '未设置时间'}`;
+    if (dailyAgenda.repeat[lifeItem.recurring]) meta.textContent += ' · ' + dailyAgenda.repeat[lifeItem.recurring];
     item.append(title, meta);
     contextTodayList.appendChild(item);
   }
@@ -178,6 +174,7 @@ function syncCompanionInspectorDrawer() {
 
 function setCompanionInspectorOpen(open) {
   companionInspectorOpen = open === true;
+  if (companionInspectorOpen) refreshLifeState();
   syncCompanionInspectorDrawer();
 }
 
@@ -222,13 +219,13 @@ function renderHistory() {
     deleteButton.addEventListener('click', async (event) => { event.stopPropagation(); await deleteConversationSession(session, 'chat'); });
     actions.append(renameButton, deleteButton);
     const selectSession = async () => {
-      if (session.id === activeChatSessionId()) { closeHistory(); return; }
-      try { applyChatState(await api.selectChatSession(session.id)); closeHistory(); }
-      catch (error) { showNotice(errorText(error)); }
+      if (session.id === activeChatSessionId()) { closeHistory(); window.maiPages.close(); return; }
+      try { applyChatState(await api.selectChatSession(session.id)); closeHistory(); window.maiPages.close(); }
+      catch (error) { showNotice(errorText(error), true); }
     };
     item.addEventListener('click', selectSession);
     item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectSession(); }
+      if (event.target === item && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); selectSession(); }
     });
     item.addEventListener('contextmenu', (event) => openConversationContextMenu(event, session));
     item.append(main, actions);
@@ -284,7 +281,7 @@ async function beginNewChat() {
     closeHistory();
     showNotice('已开始一段新的对话，旧对话和长期记忆都还在。', false, 2000);
     messageInput.focus();
-  } catch (error) { showNotice(errorText(error)); }
+  } catch (error) { showNotice(errorText(error), true); }
 }
 
 async function clearAllHistory() {
@@ -298,6 +295,6 @@ async function clearAllHistory() {
     sessionDrafts.clear();
     closeHistory();
     showNotice('聊天历史已清空，长期记忆仍然保留。');
-  } catch (error) { showNotice(errorText(error)); }
+  } catch (error) { showNotice(errorText(error), true); }
   finally { clearHistoryButton.disabled = false; }
 }

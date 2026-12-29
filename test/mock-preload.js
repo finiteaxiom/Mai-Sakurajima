@@ -153,17 +153,35 @@ const mockWorkSession = {
   messages: [{ role: 'assistant', content: '文件操作反馈会显示在这里。', createdAt: now, operationResults: [{ operation: 'write', title: '已修改', ok: true, path: 'Workspace/README.md', sourcePath: '', destinationPath: '', kind: '', error: null }] }]
 };
 let failNextConfigSave = false;
+let failDailySave = false;
+let dailySettings = {};
+let agendaItems = [];
+const assistantListeners = new Set();
+const assistantSnapshot = () => ({ settings: dailySettings, lifeItems: agendaItems, promises: [] });
 let failNextChat = false;
 contextBridge.exposeInMainWorld('maiUiTest', {
   failNextSave: () => { failNextConfigSave = true; },
+  failNextDailySave: () => { failDailySave = true; },
+  schedule: items => {
+    agendaItems = items;
+    for (const notify of assistantListeners) notify(assistantSnapshot());
+  },
   failNextChat: () => { failNextChat = true; },
   savedConfig: () => ({ ...mockConfig })
 });
 contextBridge.exposeInMainWorld('maiPet', {
   refreshKnowledge: async () => ({ updated: 0, state: { libraries: [], documents: [], stats: {} } }),
-  getAssistantState: async () => ({ settings: {}, lifeItems: [], promises: [] }),
+  getAssistantState: async () => assistantSnapshot(),
+  saveAssistantSettings: async settings => {
+    if (failDailySave) { failDailySave = false; throw new Error('fixture: daily preferences save failed'); }
+    dailySettings = settings;
+    return assistantSnapshot();
+  },
   getKnowledgeState: async () => ({ libraries: [], documents: [], stats: {} }),
-  onAssistantStateUpdated: () => () => {},
+  onAssistantStateUpdated: callback => {
+    assistantListeners.add(callback);
+    return () => assistantListeners.delete(callback);
+  },
   onKnowledgeStateUpdated: () => () => {},
   onAssistantSelectTab: () => () => {},
   getTimerState: async () => ({ active: false, remainingMs: 0, label: '番茄钟', mode: 'study' }),
@@ -202,7 +220,7 @@ contextBridge.exposeInMainWorld('maiPet', {
     maxContextMessagesPerRequest: 1600
   }),
   rebuildMemories: async () => ({ memories: [], diagnostics: {}, stats: {} }),
-  getLifeState: async () => ({ mind: {}, items: [], weather: null, weatherEnabled: false, weatherCity: '' }),
+  getLifeState: async () => ({ mind: {}, items: agendaItems, weather: null, weatherEnabled: false, weatherCity: '' }),
   getSharedLife: async () => sharedLifeState,
   rebuildSharedLife: async () => sharedLifeState,
   updateEpisode: async () => sharedLifeState,

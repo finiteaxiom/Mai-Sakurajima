@@ -1,34 +1,121 @@
-/* 衣橱的装扮卡片、固定尺寸预览和动作控件样式。 */
+/* 预览和缩略图始终保留原画布比例，只有内容区可以滚动。 */
 * { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif; color: var(--mai-text-primary); background: var(--mai-bg-secondary); }
-main { max-width: 880px; margin: auto; padding: 28px; }
-header, footer, .actions { display: flex; align-items: center; gap: 14px; }
-header, footer { justify-content: space-between; }
-h1 { font-size: 25px; margin: 4px 0 18px; font-weight: 600; }
-h2 { font-size: 22px; margin: 0; }
+body {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--mai-text-primary);
+  background: var(--mai-main-surface);
+}
+main {
+  --gutter: clamp(16px, 5vw, 40px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 840px);
+  height: 100dvh;
+  margin: auto;
+}
+header, footer, .actions { display: flex; align-items: center; gap: var(--mai-space-2); }
+header, footer { margin-inline: var(--gutter); justify-content: space-between; }
+header { padding-top: var(--mai-space-5); }
+.embedded-page header { display: none; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-weight: 600; }
 p { color: var(--mai-text-secondary); }
-.eyebrow { color: var(--mai-accent); font-size: 11px; letter-spacing: 2px; }
-button, select { font: inherit; color: inherit; border: 1px solid var(--mai-border); border-radius: 12px; background: var(--mai-surface); padding: 9px 16px; cursor: pointer; }
-button:hover { background: var(--mai-surface-hover); }
-button:focus-visible, select:focus-visible { outline: 3px solid var(--mai-accent); outline-offset: 3px; }
-button:disabled { opacity: .55; cursor: default; }
-.preview { display: flex; justify-content: center; align-items: center; gap: 40px; padding: 14px 22px; min-height: 300px; border: 1px solid var(--mai-border); border-radius: 24px; background: radial-gradient(ellipse at 30% 70%, var(--mai-surface-active), var(--mai-surface) 70%); }
-#preview { width: 192px; height: 208px; flex: 0 0 192px; image-rendering: pixelated; }
+button, select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--mai-border);
+  border-radius: var(--mai-radius-small);
+  background: var(--mai-surface);
+  min-height: 34px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+button:enabled:hover { background: var(--mai-surface-hover); }
+:is(button, select, summary):focus-visible { outline: 2px solid var(--mai-accent); outline-offset: 3px; }
+:is(button, select):disabled { color: var(--mai-text-secondary); cursor: default; }
+
+.wardrobe-content {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: clamp(12px, 4vh, 32px);
+  padding: var(--mai-space-4) var(--gutter);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mai-control-border) transparent;
+}
+.preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 36px);
+  flex: none;
+}
+.preview-frames {
+  display: grid;
+  flex: 0 0 192px;
+  background: radial-gradient(ellipse 72px 9px at 50% 95%, color-mix(in srgb, var(--mai-accent) 22%, transparent), transparent);
+}
+.preview-frames canvas { grid-area: 1 / 1; width: 192px; height: 208px; image-rendering: pixelated; }
 #preview[hidden] { display: block; visibility: hidden; }
-.scale-note { font-size: 12px; }
-.preview-frames { display: grid; flex: 0 0 192px; }
-.preview-frames canvas { grid-area: 1 / 1; image-rendering: pixelated; }
 #previous-preview { opacity: 0; pointer-events: none; z-index: 1; }
-.preview-description { max-width: 220px; }
-#current-outfit { color: var(--mai-accent); font-size: 12px; }
-.outfits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
-.outfit { padding: 8px 4px; display: flex; flex-direction: column; align-items: center; border: 2px solid var(--mai-border); }
+.preview-description { flex: 0 1 276px; min-width: 0; }
+.ui-wardrobe #current-outfit { font-size: inherit; }
+#trying-on:not([hidden]) + #current-outfit { color: var(--mai-text-secondary); font-weight: 400; }
+#trying-on, #current-outfit { text-wrap: nowrap; }
+#outfit-description { margin: var(--mai-space-1) 0 var(--mai-space-3); }
+summary {
+  width: fit-content;
+  padding-block: 6px;
+  font-size: var(--mai-type-control);
+  color: var(--mai-accent);
+  cursor: pointer;
+}
+summary:hover { color: var(--mai-accent-hover); }
+.actions { flex-wrap: wrap; padding-top: var(--mai-space-1); }
+.actions select { flex: 1 1 100px; min-width: 0; }
+.actions button { padding-inline: var(--mai-space-2); }
+#pause[aria-pressed="true"] { background: var(--mai-surface-active); }
+
+.outfits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mai-space-3);
+}
+.outfit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--mai-space-1);
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--mai-radius-medium);
+}
 .outfit[aria-pressed="true"] { border-color: var(--mai-accent); background: var(--mai-surface-active); }
 .outfit canvas { width: 96px; height: 104px; image-rendering: pixelated; }
-.outfit small { font-size: 11px; min-height: 18px; color: var(--mai-accent); }
-.actions { flex-wrap: wrap; margin: 18px 0; }
-footer { border-top: 1px solid var(--mai-border); padding-top: 16px; }
-#status { flex: 1; margin: 0; font-size: 12px; }
-.primary { background: var(--mai-accent); color: var(--mai-on-accent); white-space: nowrap; }
-.primary:hover { background: var(--mai-accent-hover); }
-@media (max-width: 640px) { main { padding: 18px; } .preview { gap: 12px; } #preview { width: 192px; height: 208px; } .outfits { gap: 6px; } .outfit { font-size: 12px; } }
+.outfit small { min-height: 1.55em; color: var(--mai-accent); }
+
+footer {
+  grid-row: 3;
+  border-top: 1px solid var(--mai-border);
+  padding-block: clamp(12px, 2.5vh, 24px);
+}
+#status { flex: 1; }
+#apply { min-width: 116px; min-height: 40px; font-weight: 500; }
+#apply:enabled { background: var(--mai-accent); color: var(--mai-on-accent); border-color: transparent; }
+#apply:enabled:hover { background: var(--mai-accent-hover); }
+#apply:disabled { background: var(--mai-interactive-surface); }
+
+@media (max-width: 544px) {
+  main { --gutter: var(--mai-space-3); }
+  .outfits { gap: var(--mai-space-2); }
+  .outfit { padding-inline: 0; }
+}
+@media (max-width: 456px) {
+  .outfits { grid-template-columns: 1fr 1fr; }
+  .preview { flex-wrap: wrap; }
+  .preview-description { text-align: center; }
+  summary { margin: auto; }
+}

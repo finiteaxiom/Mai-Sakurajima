@@ -3,6 +3,7 @@
   const room = $('#quiet-room');
   const shelf = document.createElement('details');
   shelf.className = 'keepsakes';
+  shelf.name = 'studio-section';
   const title = document.createElement('summary');
   title.textContent = '纪念物';
   const list = document.createElement('div');

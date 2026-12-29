@@ -75,7 +75,6 @@ const closeSettingsButton = document.getElementById('close-settings');
 const closeMemoryButton = document.getElementById('close-memory');
 const doneMemoryButton = document.getElementById('done-memory');
 const closeSharedLifeButton = document.getElementById('close-shared-life');
-const doneSharedLifeButton = document.getElementById('done-shared-life');
 const closeLifeButton = document.getElementById('close-life');
 const doneLifeButton = document.getElementById('done-life');
 const closeMomentsButton = document.getElementById('close-moments');
@@ -569,15 +568,13 @@ function applyAvatarSelections() {
 }
 
 function openAvatarPicker(target) {
-  if (document.getElementById('companion-page').open) window.maiPages.close();
   if (!['mai', 'user'].includes(target)) return;
-  for (const overlay of [settingsOverlay, memoryOverlay, sharedLifeOverlay, lifeOverlay, momentsOverlay]) {
-    overlay.classList.add('overlay--hidden');
-  }
+  settingsOverlay.classList.add('overlay--hidden');
   closeHistory();
   activeAvatarTarget = target;
+  document.getElementById('avatar-error').hidden = true;
   avatarPickerTitle.textContent = target === 'mai' ? '更换麻衣头像' : '更换用户头像';
-  avatarPickerDescription.textContent = '项目不内置头像素材。选择自己的 JPG/PNG 后，应用只保存一份本地副本。';
+  avatarPickerDescription.textContent = '自选的 JPG 或 PNG 头像只保存在这台电脑上。';
   clearCustomAvatarButton.disabled = !chatConfig.avatarSelections?.[target];
   avatarPickerOverlay.classList.remove('overlay--hidden');
   setTimeout(() => chooseCustomAvatarButton.focus(), 30);
@@ -586,7 +583,7 @@ function openAvatarPicker(target) {
 function closeAvatarPicker() {
   avatarPickerOverlay.classList.add('overlay--hidden');
   activeAvatarTarget = null;
-  messageInput.focus();
+  if (!chatApp.classList.contains('reading-page')) messageInput.focus();
 }
 
 async function chooseCustomAvatar() {
@@ -598,7 +595,9 @@ async function chooseCustomAvatar() {
     setConnection(config);
     if (config.avatarSelectionChanged) closeAvatarPicker();
   } catch (error) {
-    showNotice(errorText(error));
+    const hint = document.getElementById('avatar-error');
+    hint.textContent = errorText(error);
+    hint.hidden = false;
   } finally {
     chooseCustomAvatarButton.disabled = false;
   }
@@ -607,12 +606,15 @@ async function chooseCustomAvatar() {
 async function clearCustomAvatar() {
   if (!activeAvatarTarget) return;
   const target = activeAvatarTarget;
+  if (!window.confirm('恢复默认头像并删除这台电脑上保存的头像副本？原文件会保留。')) return;
   clearCustomAvatarButton.disabled = true;
   try {
     setConnection(await api.clearCustomAvatar(target));
     closeAvatarPicker();
   } catch (error) {
-    showNotice(errorText(error));
+    const hint = document.getElementById('avatar-error');
+    hint.textContent = errorText(error);
+    hint.hidden = false;
   } finally {
     clearCustomAvatarButton.disabled = false;
   }
@@ -634,13 +636,18 @@ function setPortraitAction(action) {
   portraitReactionTimer = setTimeout(() => portrait.classList.remove('portrait--reacting'), 700);
 }
 
+let settingsStatusTimer;
 function setSettingsStatus(message, isError = false) {
+  clearTimeout(settingsStatusTimer);
+  if (message && !isError && !message.endsWith('…')) settingsStatusTimer = setTimeout(() => {
+    if (settingsStatus.textContent === message) settingsStatus.textContent = '';
+  }, 2000);
   settingsStatus.textContent = message;
   settingsStatus.classList.toggle('settings-status--error', isError);
 }
 
 let noticeTimer;
-function showNotice(message, isError = false, durationMs = 0) {
+function showNotice(message, isError = false, durationMs = 2000) {
   clearTimeout(noticeTimer);
   notice.textContent = message;
   notice.classList.toggle('notice--error', isError);
@@ -706,30 +713,36 @@ function updateAppearancePreview() {
   window.maiAppearance?.apply(appearance);
 }
 
-function openSettings(section) {
-  if (document.getElementById('companion-page').open) window.maiPages.close();
-  memoryOverlay.classList.add('overlay--hidden');
-  lifeOverlay.classList.add('overlay--hidden');
-  sharedLifeOverlay.classList.add('overlay--hidden');
-  momentsOverlay.classList.add('overlay--hidden');
+function openSettings(section, anchor) {
+  // Keep the originating page, draft and scroll offset behind the settings modal.
+  setCompanionInspectorOpen(false);
   closeHistory();
   if (!window.maiSettingsView?.isBusy()) {
     if (!window.maiSettingsView?.isDirty()) populateSettings();
     else updateAppearancePreview();
     setSettingsStatus('');
   }
-  window.maiSettingsView?.open(typeof section === 'string' ? section : !chatConfig.configured ? 'diagnostics' : undefined);
+  const ready = window.maiSettingsView?.open(typeof section === 'string' ? section : !chatConfig.configured ? 'diagnostics' : undefined);
   settingsOverlay.classList.remove('overlay--hidden');
 
-  setTimeout(() => {
-    if (!settingsOverlay.classList.contains('overlay--hidden')) window.maiSettingsView?.focus();
-  }, 50);
+  requestAnimationFrame(async () => {
+    if (settingsOverlay.classList.contains('overlay--hidden')) return;
+    const target = typeof anchor === 'string' && document.getElementById(anchor);
+    if (target) {
+      const prior = document.activeElement;
+      await ready;
+      if (document.activeElement !== prior || !target.getClientRects().length || target.matches(':disabled')) return;
+      target.scrollIntoView({block:'center'});
+      target.focus({preventScroll:true});
+    } else window.maiSettingsView?.focus();
+  });
 }
 
 function closeSettings() {
   settingsOverlay.classList.add('overlay--hidden');
   window.maiAppearance?.apply(chatConfig.appearance);
-  messageInput.focus();
+  window.maiPages.syncAppearance();
+  if (!chatApp.classList.contains('reading-page')) messageInput.focus();
 }
 
 async function openMemory() {
@@ -748,7 +761,9 @@ function closeMemory() {
   window.maiPages.restoreFocus(memoryButton);
 }
 
-async function openSharedLife() {
+let sharedLifeOpener;
+async function openSharedLife(section = 'projects', create = false) {
+  setCompanionInspectorOpen(false);
   if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   memoryOverlay.classList.add('overlay--hidden');
@@ -756,13 +771,18 @@ async function openSharedLife() {
   sharedLifeOverlay.classList.add('overlay--hidden');
   momentsOverlay.classList.add('overlay--hidden');
   closeHistory();
+  selectSharedLifeTab(section);
+  sharedLifeOpener = create ? sharedLifeButton : document.getElementById(sharedLifeOverlay.dataset.page + '-button');
   sharedLifeOverlay.classList.remove('overlay--hidden');
+  if (create) requestAnimationFrame(() => {
+    if (!sharedLifeOverlay.classList.contains('overlay--hidden') && !projectsTab.hidden) showSharedEditor('projects');
+  });
   await refreshSharedLife();
 }
 
 function closeSharedLife() {
   sharedLifeOverlay.classList.add('overlay--hidden');
-  messageInput.focus();
+  window.maiPages.restoreFocus(sharedLifeOpener);
 }
 
 function localDateTimeInputValue(date) {
@@ -782,6 +802,7 @@ function prepareLifeForm() {
 }
 
 async function openLife() {
+  setCompanionInspectorOpen(false);
   if (document.getElementById('companion-page').open) window.maiPages.close();
   settingsOverlay.classList.add('overlay--hidden');
   memoryOverlay.classList.add('overlay--hidden');
@@ -925,17 +946,21 @@ function showChatFeedback(message, editable = true) {
 
 // 集中处理设置保存的忙碌态、错误与成功回调；表单草稿只有保存后才成为 Main 设置。
 async function submitSettings(afterSave, successMessage = '设置已保存。') {
-  if (window.maiSettingsView.isBusy()) return;
+  if (window.maiSettingsView.isBusy() || !window.maiSettingsView.validate()) return;
   window.maiSettingsView.setBusy(true);
   setSettingsStatus('正在保存，请稍候…');
   let saved = false;
+  let synced = false;
   try {
     const config = await api.saveChatConfig(configPayload());
     saved = true;
     setConnection(config);
+    await window.maiSettingsView.saveAssistant();
+    synced = true;
     populateSettings();
     // A save finishing after the dialog closes must not revive an appearance preview.
     if (settingsOverlay.classList.contains('overlay--hidden')) window.maiAppearance?.apply(chatConfig.appearance);
+    window.maiPages.syncAppearance();
     if (afterSave) {
       setSettingsStatus('设置已保存，正在执行操作…');
       await afterSave();
@@ -945,7 +970,8 @@ async function submitSettings(afterSave, successMessage = '设置已保存。') 
     if (messagesElement.querySelector('.runtime-welcome--chat')) showWelcomeMessage();
     if (!afterSave) refreshLifeState();
   } catch {
-    setSettingsStatus(saved
+    setSettingsStatus(saved && !synced
+      ? '常规设置已保存。简报与隐私偏好未能保存，输入已保留，请重试。' : saved
       ? '设置已保存，但后续操作未完成。请查看诊断或稍后重试。'
       : '设置未保存。输入仍保留在本窗口，请稍后重试或查看诊断。', true);
     feedbackAction(settingsStatus, '查看诊断', () => window.maiSettingsView.select('diagnostics', true));
@@ -1003,7 +1029,10 @@ memoryButton.addEventListener('click', openMemory);
 assistantButton.addEventListener('click', () => window.maiPages.open('today'));
 knowledgeButton.addEventListener('click', () => window.maiPages.open('knowledge'));
 lifeButton.addEventListener('click', openLife);
-sharedLifeButton.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
+sharedLifeButton.addEventListener('click', () => openSharedLife('projects', true));
+document.getElementById('plans-button').onclick = () => openSharedLife();
+document.getElementById('memories-button').onclick = () => openSharedLife('timeline');
+document.getElementById('management-button').onclick = () => openSharedLife('review');
 momentsButton.addEventListener('click', openMoments);
 historyButton.addEventListener('click', openHistory);
 workspaceSearchButton.addEventListener('click', openHistory);
@@ -1022,13 +1051,14 @@ document.querySelector('.chat-header').addEventListener('click', (event) => {
   }
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && chatApp.classList.contains('small-sidebar-open')) {
+  if (event.key === 'Escape' && chatApp.classList.contains('small-sidebar-open') && !document.querySelector(':popover-open')) {
+    event.preventDefault();
     chatApp.classList.remove('small-sidebar-open');
     workspaceSidebarToggle.setAttribute('aria-expanded', 'false');
     workspaceSidebarToggle.focus();
   }
 });
-contextOpenPlans.addEventListener('click', async () => { await openSharedLife(); selectSharedLifeTab('projects'); });
+contextOpenPlans.addEventListener('click', () => openSharedLife());
 contextOpenSchedule.addEventListener('click', openLife);
 openCompanionCenterButton.addEventListener('click', () => window.maiPages.open('today'));
 newChatButton.addEventListener('click', beginNewChat);
@@ -1043,7 +1073,6 @@ clearCustomAvatarButton.addEventListener('click', clearCustomAvatar);
 closeMemoryButton.addEventListener('click', closeMemory);
 doneMemoryButton.addEventListener('click', closeMemory);
 closeSharedLifeButton.addEventListener('click', closeSharedLife);
-doneSharedLifeButton.addEventListener('click', closeSharedLife);
 closeLifeButton.addEventListener('click', closeLife);
 doneLifeButton.addEventListener('click', closeLife);
 closeMomentsButton.addEventListener('click', closeMoments);
@@ -1069,14 +1098,14 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener('blur', closeConversationContextMenu);
 window.addEventListener('resize', () => { closeConversationContextMenu(); syncCompanionInspectorDrawer(); });
 document.addEventListener('keydown', (event) => {
-  if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal, :popover-open')) return;
+  if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal, :popover-open, select:open')) return;
   if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
   else if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden')) closeConversationContextMenu();
   else if (!avatarPickerOverlay.classList.contains('overlay--hidden')) closeAvatarPicker();
   else if (!settingsOverlay.classList.contains('overlay--hidden')) closeSettings();
   else if (!memoryOverlay.classList.contains('overlay--hidden')) closeMemory();
   else if (!sharedLifeOverlay.classList.contains('overlay--hidden')) closeSharedLife();
-  else if (!lifeOverlay.classList.contains('overlay--hidden')) closeLife();
+  else if (!lifeOverlay.classList.contains('overlay--hidden')) window.maiPages.goBack();
   else if (!momentsOverlay.classList.contains('overlay--hidden')) closeMoments();
   else if (companionInspectorOpen) setCompanionInspectorOpen(false);
   else if (!historySidebar.classList.contains('history-sidebar--closed')) closeHistory();
@@ -1088,7 +1117,7 @@ clearMemoryButton.addEventListener('click', clearAllMemory);
 rebuildMemoryButton.addEventListener('click', rebuildMemoriesFromHistory);
 rebuildSharedLifeButton.addEventListener('click', rebuildSharedLifeFromHistory);
 timelineTab.parentElement.addEventListener('keydown', event => {
-  const tabs = [...timelineTab.parentElement.querySelectorAll('[role="tab"]')];
+  const tabs = [...timelineTab.parentElement.querySelectorAll('[role="tab"]:not([hidden])')];
   const current = tabs.indexOf(event.target);
   const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
   if (current < 0 || (!step && !['Home','End'].includes(event.key))) return;
@@ -1097,7 +1126,7 @@ timelineTab.parentElement.addEventListener('keydown', event => {
   selectSharedLifeTab(tabs[next].id.replace(/-tab$/, ''));
   tabs[next].focus();
 });
-selectSharedLifeTab();
+selectSharedLifeTab('projects');
 timelineTab.addEventListener('click', () => selectSharedLifeTab('timeline'));
 searchTab.addEventListener('click', () => { selectSharedLifeTab('search'); setTimeout(() => continuitySearchInput.focus(), 30); });
 projectsTab.addEventListener('click', () => selectSharedLifeTab('projects'));
@@ -1161,9 +1190,15 @@ Promise.all([
   syncCompanionInspectorDrawer();
   if (!config.configured) openSettings(); else messageInput.focus();
 }).catch((error) => {
-  if (!chatTurnCoordinator.getState().disposed) showNotice(errorText(error));
+  if (!chatTurnCoordinator.getState().disposed) showNotice(errorText(error), true);
 });
 
+api.onAssistantStateUpdated?.(syncAgenda);
+dailyAgenda.watchDay(previous => {
+  agendaView.rollover(previous);
+  refreshLifeState();
+  window.maiPages.refreshAssistant();
+});
 api.onShowChatSettings(openSettings);
 api.onShowLifePanel(openLife);
 api.onMomentsUpdated((state) => { momentsState = state; renderMoments(); });

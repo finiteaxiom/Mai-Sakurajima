@@ -110,11 +110,19 @@ function card(title, body, meta = '') {
   return article;
 }
 
-const secondaryDesk = q('#study-desk').cloneNode(true);
-secondaryDesk.removeAttribute('id');
-secondaryDesk.className = 'study-desk';
+const hostPages = window.parent.maiPages;
+const openSection = section => {
+  if (hostPages && section === 'settings') hostPages.openSettings('companion','morning-enabled');
+  else if (hostPages) hostPages.openSection(section);
+  else selectTab(section);
+};
+for (const trigger of qa('[data-section]')) {
+  trigger.onclick = () => openSection(trigger.dataset.section);
+}
+q('#usage-settings').onclick = () => hostPages ? hostPages.openSettings('data','activity-enabled') : selectTab('settings');
 
 function selectTab(tab) {
+  if (hostPages && ['calendar','settings'].includes(tab)) return openSection(tab);
   // The main sidebar can change tabs even while this frame has a dialog open.
   if (knowledgeMoveResolve) closeKnowledgeMoveDialog(null, false);
   const selected = ['today', 'calendar', 'focus', 'promises', 'usage', 'knowledge', 'settings'].includes(tab) ? tab : 'today';
@@ -124,9 +132,9 @@ function selectTab(tab) {
     else item.removeAttribute('aria-current');
   });
   qa('.panel').forEach((item) => item.classList.toggle('is-hidden', item.id !== `${selected}-panel`));
-  if (['calendar', 'focus', 'promises'].includes(selected)) {
-    q('#'+selected+'-panel').prepend(secondaryDesk);
-  } else secondaryDesk.remove();
+  document.body.classList.toggle('library-page',selected === 'knowledge');
+  updateClock();
+  q('#'+selected+'-panel.day-detail h1')?.focus({preventScroll:true});
   notice('');
   window.scrollTo(0, 0);
   document.dispatchEvent(new CustomEvent('mai-tab', {detail:selected}));
@@ -148,16 +156,24 @@ function renderBriefs() {
   entries.forEach((item) => list.appendChild(card(item.title, item.content, `${item.kind} · 完全在本机整理`)));
 }
 
+let lastAgenda;
 function renderCalendar() {
   const list = q('#calendar-list');
   list.innerHTML = '';
   const items = assistant.lifeItems || [];
   const agenda = q('#today-agenda');
-  const today = new Date().toDateString();
-  const due = items.filter(item => !item.completed && new Date(item.effectiveDueAt || item.dueAt).toDateString() === today);
+  const due = dailyAgenda.today(items);
+  // A timer or usage update must not replace the currently focused agenda row.
+  if (hostPages) {
+    const snapshot = JSON.stringify(due.map(item => [
+      item.id, item.title, item.kind, item.recurring, item.effectiveDueAt || item.dueAt
+    ]));
+    if (snapshot === lastAgenda) return;
+    lastAgenda = snapshot;
+  }
   agenda.replaceChildren();
   if (!due.length) agenda.append(empty('今天没有待办了，留点时间给自己吧。'));
-  for (const item of due.sort((a,b) => new Date(a.effectiveDueAt || a.dueAt) - new Date(b.effectiveDueAt || b.dueAt))) {
+  for (const item of due) {
     const row = document.createElement('div');
     const time = document.createElement('time');
     time.textContent = new Date(item.effectiveDueAt || item.dueAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
@@ -179,11 +195,15 @@ function renderCalendar() {
     };
     const label = document.createElement('small');
     label.textContent = ({appointment:'约定',anniversary:'纪念日'})[item.kind] || '待办';
-    row.append(time,check,button(item.title, () => selectTab('calendar')),label);
+    const title = button(item.title, () => hostPages ? hostPages.openSchedule(false, item.id) : selectTab('calendar'));
+    title.dataset.agendaId = item.id;
+    if (dailyAgenda.repeat[item.recurring]) label.textContent += ' · ' + dailyAgenda.repeat[item.recurring];
+    row.append(time,check,title,label);
     agenda.append(row);
   }
+  if (hostPages) return;
   if (!items.length) return list.appendChild(empty('还没有日历或待办事项。'));
-  const recurringLabels = { none: '单次', daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' };
+  const recurringLabels = { none: '单次', ...dailyAgenda.repeat };
   items.forEach((item) => {
     const node = card(item.title, item.notes || (item.completed ? '已经完成' : '等待处理'), `${formatDate(item.effectiveDueAt || item.dueAt)} · ${recurringLabels[item.recurring] || item.recurring}`);
     const actions = document.createElement('div'); actions.className = 'item-actions';
@@ -210,13 +230,40 @@ q('#save-note').onclick = async () => {
   finally { review.inert = false; }
 };
 
+let clockTimer;
+let focusEnd = 0;
+let focusId;
+function updateClock() {
+  clearTimeout(clockTimer);
+  const active = assistant?.currentFocus;
+  const remaining = Math.max(0,Math.ceil((focusEnd - Date.now()) / 1000));
+  const seconds = active ? remaining : Math.max(0, Math.min(180, Number(q('#focus-minutes').value))) * 60;
+  const display = [Math.floor(seconds / 60), Math.floor(seconds % 60)].map(v => String(v).padStart(2,'0')).join(':');
+  q('#focus-clock').textContent = display;
+  q('#quick-focus span').textContent = active ? '专注中 · ' + display : '专注 25 分钟';
+  if (active && remaining > 0 && !document.hidden &&
+      (!hostPages || window.frameElement.getClientRects().length) &&
+      q('#today-panel:not(.is-hidden),#focus-panel:not(.is-hidden)')) {
+    clockTimer = setTimeout(updateClock,1000);
+  }
+}
+q('#focus-minutes').oninput = updateClock;
+q('#focus-window').onclick = () => api.openTimer();
+document.addEventListener('visibilitychange', updateClock);
 function renderFocus() {
-  const start = q('#focus-form button');
-  start.disabled = Boolean(assistant.currentFocus);
-  start.textContent = start.disabled ? '正在专注' : '开始专注';
-  for (const desk of [q('#study-desk'),secondaryDesk]) desk.classList.toggle('focus-running', assistant.currentFocus?.status === 'active');
+  const active = assistant.currentFocus;
+  q('#focus-form').hidden = Boolean(active);
+  q('#focus-active').hidden = !active;
+  q('#focus-caption').textContent = active ? active.label : '准备开始';
   q('#quick-focus').disabled = startingFocus;
-  q('#quick-focus span').textContent = assistant.currentFocus ? '查看专注' : '专注 25 分钟';
+  if (focusId !== active?.id) {
+    focusId = active?.id;
+    focusEnd = active ? new Date(active.startedAt).getTime() + active.plannedMinutes * 60000 : 0;
+    if (active) api.getTimerState().then(timer => {
+      if (timer.active && focusId === active.id) { focusEnd = timer.endAt; updateClock(); }
+    }).catch(() => {});
+  }
+  updateClock();
   const today = assistant.today?.focus || { minutes: 0, studyMinutes: 0, sessions: [] };
   q('#focus-summary').textContent = `今天完成 ${today.sessions.length} 次专注，共 ${today.minutes} 分钟；学习与阅读 ${today.studyMinutes} 分钟。`;
   q('#today-focus').textContent = `专注 ${today.minutes} 分钟`;
@@ -243,7 +290,7 @@ function renderFocus() {
 function renderPromises() {
   const list = q('#promise-list'); list.innerHTML = '';
   const promises = (assistant.promises || []).filter((item) => item.status !== 'completed');
-  if (!promises.length) return list.appendChild(empty('目前没有尚未确认的承诺。'));
+  if (!promises.length) return list.appendChild(empty('暂时没有要跟进的承诺。'));
   promises.forEach((item) => {
     const node = card(item.title, item.evidence ? `原话：“${item.evidence}”` : '手动记录', `${formatDate(item.dueAt)} · 已主动跟进 ${item.followUpCount}/3 次`);
     const actions = document.createElement('div'); actions.className = 'item-actions';
@@ -260,10 +307,13 @@ function renderUsage() {
   const enabled = assistant.settings?.activityTrackingEnabled === true;
   q('#current-app').textContent = enabled ? (assistant.appUsage?.current?.label || '等待获得前台应用') : '感知已关闭';
   const usage = assistant.today?.usage || { totalSeconds: 0, productiveSeconds: 0, apps: [] };
-  q('#usage-total').textContent = enabled ? `今天记录 ${minutesText(usage.totalSeconds)}，其中工作/学习 ${minutesText(usage.productiveSeconds)}。` : '请在“设置”中明确开启；关闭时不会采样。';
+  q('#usage-total').textContent = enabled ? `今天记录 ${minutesText(usage.totalSeconds)}，其中工作/学习 ${minutesText(usage.productiveSeconds)}。` : '目前没有记录你的应用使用情况。';
   q('#today-usage').textContent = enabled ? `获准应用使用 ${minutesText(usage.totalSeconds)}` : '应用感知尚未开启';
   const list = q('#usage-list'); list.innerHTML = '';
-  if (!usage.apps.length) return list.appendChild(empty(enabled ? '还没有足够的使用样本。' : '开启后才会在本机累计应用时长。'));
+  if (!usage.apps.length) {
+    if (enabled) list.appendChild(empty('今天还没有使用记录。'));
+    return;
+  }
   const maximum = Math.max(...usage.apps.map((item) => item.seconds), 1);
   usage.apps.forEach((item) => {
     const row = document.createElement('div'); row.className = 'usage-row';
@@ -321,7 +371,9 @@ function renderKnowledge() {
   const expanded = new Set(qa('#document-list details[open]').map(row => row.dataset.documentId));
   docs.replaceChildren();
   q('#knowledge-panel').classList.toggle('has-documents', Boolean(knowledge.documents?.length));
-  if (!knowledge.documents?.length) docs.appendChild(empty('还没有资料。导入一份文件，或新建一篇笔记。'));
+  if (!knowledge.documents?.length) {
+    docs.appendChild(empty('从第一份资料开始。你可以导入文件，或写下一篇笔记。'));
+  }
   for (const button of qa('[data-filter]')) button.hidden = !knowledge.documents?.length;
   if (!knowledge.documents?.length) documentFilter = 'all';
   qa('[data-filter]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.filter === documentFilter)));
@@ -390,10 +442,13 @@ function renderAll() {
   q('#mai-detail').textContent = `${assistant.mai?.location || '家里'} · 下一项：${assistant.mai?.nextActivity || '留一点自由时间'}`;
   q('#mai-mood').textContent = MIND_MOOD_LABELS[assistant.mai?.mood] || '平静';
   q('#mai-plan').textContent = `个人计划：${assistant.mai?.personalPlan || '好好生活'}`;
-  renderBriefs(); renderCalendar(); renderFocus(); renderPromises(); renderUsage(); renderKnowledge(); renderSettings();
+  renderBriefs(); renderCalendar(); renderFocus(); renderPromises(); renderUsage();
+  if (!hostPages && !settingsEdited) renderSettings();
 }
 
-qa('.tab').forEach((item) => item.addEventListener('click', () => selectTab(item.dataset.tab)));
+let settingsEdited = false;
+q('#assistant-settings-form').oninput = () => settingsEdited = true;
+qa('.tab').forEach((item) => item.addEventListener('click', () => openSection(item.dataset.tab)));
 q('#all-schedule').onclick = () => {
   if (window.parent.maiPages) window.parent.maiPages.openSchedule();
   else selectTab('calendar');
@@ -403,6 +458,7 @@ q('#relationship').onclick = () => window.parent.maiPages.openSchedule(true);
 let startingFocus = false;
 q('#quick-focus').onclick = async event => {
   const start = event.currentTarget;
+  if (!assistant || startingFocus) return;
   if (assistant.currentFocus) return api.openTimer();
   startingFocus = true;
   start.disabled = true;
@@ -462,8 +518,18 @@ q('#calendar-form').addEventListener('submit', async (event) => {
 });
 q('#focus-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  try { assistant = await api.startFocusSession({ label: q('#focus-label').value, mode: q('#focus-mode').value, minutes: Number(q('#focus-minutes').value) }); renderAll(); }
-  catch (error) { notice(errorText(error), true); }
+  if (!assistant || startingFocus || assistant.currentFocus) return;
+  startingFocus = true;
+  const submit = event.currentTarget.querySelector('[type=submit]');
+  submit.disabled = q('#quick-focus').disabled = true;
+  try {
+    const mode = q('#focus-mode');
+    const label = q('#focus-label').value.trim() || mode.selectedOptions[0].text;
+    assistant = await api.startFocusSession({label, mode:mode.value, minutes:Number(q('#focus-minutes').value)});
+    renderAll();
+    q('#focus-window').focus({preventScroll:true});
+  } catch (error) { notice(errorText(error),true); }
+  finally { startingFocus = false; submit.disabled = q('#quick-focus').disabled = false; }
 });
 q('#import-files').addEventListener('click', async () => {
   const libraryId = q('#knowledge-library-select').value;
@@ -537,7 +603,7 @@ q('#assistant-settings-form').addEventListener('submit', async (event) => {
       excludedApps: q('#excluded-apps').value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
       knowledgeAutoRefresh: q('#knowledge-auto-refresh').checked
     });
-    renderAll(); notice('现实助理设置已保存。');
+    settingsEdited = false; renderAll(); notice('设置已保存。');
   } catch (error) { notice(errorText(error), true); }
 });
 q('#knowledge-move-form').addEventListener('submit', (event) => {
@@ -569,8 +635,15 @@ document.addEventListener('keydown', (event) => {
 });
 
 Promise.all([api.getAssistantState(), api.getKnowledgeState()]).then(([assistantState, knowledgeState]) => {
-  assistant = assistantState; knowledge = knowledgeState; renderAll();
+  assistant = assistant || assistantState; knowledge = knowledge || knowledgeState; renderAll(); renderKnowledge();
 }).catch((error) => notice(errorText(error), true));
 api.onAssistantStateUpdated((state) => { assistant = state; renderAll(); });
-api.onKnowledgeStateUpdated((state) => { knowledge = state; renderAll(); });
+api.onKnowledgeStateUpdated((state) => { knowledge = state; renderKnowledge(); });
+async function refreshAssistant() {
+  const previous = assistant;
+  try {
+    const next = await api.getAssistantState();
+    if (previous === assistant) { assistant = next; renderAll(); }
+  } catch (error) { notice(errorText(error), true); }
+}
 if (window.parent === window) api.onAssistantSelectTab(selectTab);

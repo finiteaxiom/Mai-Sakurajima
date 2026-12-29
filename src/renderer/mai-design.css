@@ -171,10 +171,6 @@
 .ui-chat .input-dialog-field input { color: var(--mai-text-primary); background: var(--mai-surface); border: 1px solid var(--mai-control-border); border-radius: 10px; min-height: 38px; }
 .ui-chat .overlay input::placeholder, .ui-chat .overlay textarea::placeholder { color: var(--mai-text-muted); }
 .ui-chat .overlay :disabled { color: var(--mai-text-disabled) !important; background: var(--mai-interactive-surface) !important; border-color: var(--mai-border) !important; }
-.ui-chat .companion-context { color: var(--mai-text-primary); background: var(--mai-sidebar-surface); border-color: var(--mai-border); }
-.ui-chat .context-section,
-.ui-chat .companion-presence-card { background: transparent; border-color: var(--mai-border); border-radius: 12px; box-shadow: none; }
-
 .ui-chat .work-operation-result { background: var(--mai-surface); border-color: var(--mai-border); box-shadow: none; }
 .ui-chat .work-operation-result--success strong { color: var(--mai-success); }
 .ui-chat .work-operation-result--failure strong { color: var(--mai-danger); }

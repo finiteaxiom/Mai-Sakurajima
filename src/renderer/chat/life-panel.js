@@ -27,8 +27,7 @@ const agendaView = (() => {
   const week = get('agenda-week');
   let day = new Date();
   let all = false;
-  const dateOf = item => new Date(item.effectiveDueAt || item.dueAt);
-  const same = (a,b) => a.toDateString() === b.toDateString();
+  const {due: dateOf, sameDay: same} = dailyAgenda;
   function offset(date,n) { return new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12); }
   function select(next) {
     day = next;
@@ -97,6 +96,19 @@ const agendaView = (() => {
   return {
     render, add, showInfo,
     showAll() { all = true; renderLifeState(); },
+    showItem(id) {
+      const item = lifeState.items?.find(entry => entry.id === id);
+      if (!item) return;
+      select(dateOf(item));
+      const row = [...lifeList.children].find(entry => entry.dataset.itemId === id);
+      if (!row) return;
+      row.classList.add('agenda-selected');
+      row.querySelector('input').focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest'});
+    },
+    rollover(priorDay) {
+      if (same(day, priorDay)) day = new Date();
+    },
     enter() {
       if (form.hidden) day = new Date();
       all = false;
@@ -145,6 +157,7 @@ function renderLifeState(changedId) {
   for (const item of items) {
     const article = document.createElement('article');
     article.className = 'life-item';
+    article.dataset.itemId = item.id;
     if (item.completed) {
       article.classList.add('life-item--completed');
     }
@@ -174,8 +187,13 @@ function renderLifeState(changedId) {
     const due = new Date(item.effectiveDueAt || item.dueAt);
     const date = Number.isFinite(due.getTime()) ? due.toLocaleDateString('zh-CN') : '未定';
     meta.textContent = [LIFE_KIND_LABELS[item.kind] || '待办', date,
-      item.recurring === 'yearly' && '每年', item.source === 'conversation' && '聊天识别'].filter(Boolean).join(' · ');
+      dailyAgenda.repeat[item.recurring], item.source === 'conversation' && '聊天识别'].filter(Boolean).join(' · ');
     content.append(title, meta);
+    if (item.notes) {
+      const notes = document.createElement('small');
+      notes.textContent = item.notes;
+      content.append(notes);
+    }
 
     const deleteButton = document.createElement('button');
     deleteButton.className = 'life-item__delete';
@@ -195,7 +213,7 @@ function renderLifeState(changedId) {
     });
     const time = document.createElement('time');
     time.textContent = Number.isFinite(due.getTime()) ? due.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : '未定';
-    deleteButton.setAttribute('aria-label','删除安排');
+    deleteButton.setAttribute('aria-label', '删除安排 ' + item.title);
     article.append(time, checkbox, content, deleteButton);
     lifeList.appendChild(article);
     if (changedId && item.id === changedId) {
@@ -206,12 +224,25 @@ function renderLifeState(changedId) {
   renderCompanionContext();
 }
 
+// 助手广播只带部分事项。内容改变时用完整生活快照更新，不用截断的列表替换日程。
+let lifeRequest = 0;
+function syncAgenda(state) {
+  if (!Array.isArray(state?.lifeItems)) return;
+  const before = lifeState.items || [];
+  if (before.length !== state.lifeItems.length || state.lifeItems.some((item, i) =>
+    ['id','title','completed','dueAt','effectiveDueAt','recurring','kind','notes'].some(key => item[key] !== before[i]?.[key])
+  )) refreshLifeState();
+}
+
 async function refreshLifeState(isCurrent = () => true) {
+  const request = ++lifeRequest;
+  const current = lifeState;
   try {
     const nextState = await api.getLifeState();
-    if (chatTurnCoordinator.getState().disposed || !isCurrent()) return false;
+    if (request !== lifeRequest || current !== lifeState || chatTurnCoordinator.getState().disposed || !isCurrent()) return false;
     lifeState = nextState;
-    renderLifeState();
+    if (lifeOverlay.classList.contains('overlay--hidden')) renderCompanionContext();
+    else renderLifeState();
   } catch (error) {
     if (!chatTurnCoordinator.getState().disposed && isCurrent()) window.maiPages.notify(errorText(error),true);
   }

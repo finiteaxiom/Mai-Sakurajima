@@ -4,7 +4,8 @@
   const modal = document.querySelector('#mai-reel');
   const find = (selector) => modal.querySelector(selector);
   const month = find('[type=month]'),
-    slider = find('[type=range]');
+    slider = find('[type=range]'),
+    timecode = find('#reel-time');
   const preview = find('[data-preview]'),
     save = find('[data-export]');
   const picture = find('[data-picture]'),
@@ -14,7 +15,14 @@
     ctx = canvas.getContext('2d');
   const write = find('[data-write-end]'),
     ending = find('[data-end]'),
-    music = find('[data-music]');
+    music = find('[data-music]'),
+    personal = find('#reel-personal'),
+    options = find('[aria-controls="reel-personal"]');
+  options.onclick = () => {
+    personal.hidden = !personal.hidden;
+    options.setAttribute('aria-expanded', String(!personal.hidden));
+    if (!personal.hidden) personal.scrollIntoView({ block: 'nearest' });
+  };
   const year = find('[data-year]'),
     yearNumber = find('[data-year-number]');
   const period = () => (year.checked ? yearNumber.value : month.value);
@@ -82,6 +90,7 @@
       node.disabled = busy || (!frames.length && [slider, preview, save, write].includes(node));
     picture.disabled = busy || photos.length >= 6;
     picture.textContent = '添加照片 ' + photos.length + '/6';
+    earlier.hidden = later.hidden = photos.length < 2;
     earlier.disabled = busy || order.selectedIndex <= 0;
     later.disabled = busy || order.selectedIndex >= photos.length - 1;
   }
@@ -250,7 +259,17 @@
     }
     ctx.restore();
   }
-  function draw(time) {
+  function updateTime(time) {
+    slider.value = time;
+    const seconds = Math.floor(time);
+    const format = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+    const text = format(seconds) + ' / ' + format(duration());
+    if (timecode.textContent !== text) {
+      timecode.textContent = text;
+      slider.setAttribute('aria-valuetext', '第 ' + seconds + ' 秒，共 ' + duration() + ' 秒');
+    }
+  }
+  function draw(time, photo) {
     if (!frames.length) return;
     // 96 BPM. Long captions and personal photographs get a longer hold.
     const weights = frames.map((f) =>
@@ -265,10 +284,13 @@
     for (const weight of weights) {
       elapsed += weight;
       to = beat * (index + 1 + Math.round(((duration() / beat - frames.length) * elapsed) / total));
-      if (time < to || index === frames.length - 1) break;
+      if (photo ? frames[index].image === photo : time < to) break;
+      if (index === frames.length - 1) break;
       index++;
       from = to;
     }
+    // 选择照片时直接定位到对应镜头，播放和拖动都从同一个位置继续。
+    if (photo) time = from;
     const t = Math.min(1, (time - from) / (to - from));
     if (
       frameId &&
@@ -279,7 +301,7 @@
     else releaseMovie();
     drawSlide(frames[index], t, 1);
     if (t > 0.85 && frames[index + 1]) drawSlide(frames[index + 1], 0, (t - 0.85) / 0.15);
-    slider.value = time;
+    updateTime(time);
   }
   function stop() {
     cancelAnimationFrame(frameId);
@@ -290,9 +312,11 @@
     preview.textContent = '播放预览';
     if (recorder?.state === 'recording') recorder.stop();
   }
-  async function load() {
+  async function load(photo) {
     stop();
     frames = [];
+    canvas.toggleAttribute('data-poster', true);
+    updateTime(0);
     ctx.clearRect(0, 0, 1280, 720);
     const ticket = ++generation;
     setBusy(true);
@@ -371,8 +395,10 @@
       );
       if (ticket !== generation) return;
       frames = ready;
-      draw(0);
-      status.textContent = '仅在本机预览。导出前请确认画面中的私人内容。';
+      canvas.removeAttribute('data-poster');
+      draw(0, photo);
+      status.textContent = '';
+      if (photo) find('#album-order').scrollIntoView({ block: 'nearest' });
     } catch {
       if (ticket === generation) status.textContent = '无法制作短片，请检查日期和本地资料。';
     } finally {
@@ -457,7 +483,7 @@
     order.replaceChildren(...photos.map(({ id }) => new Option('照片 ' + id, id)));
     order.selectedIndex = Math.min(index, photos.length - 1);
     find('#album-order').hidden = forget.hidden = !photos.length;
-    load();
+    load(photos[order.selectedIndex]?.image);
   }
   function move(delta) {
     const i = order.selectedIndex;
@@ -470,8 +496,7 @@
   order.onchange = () => {
     stop();
     setBusy(false);
-    const target = frames.find((f) => f.image === photos[order.selectedIndex]?.image);
-    if (target) drawSlide(target, 0, 1);
+    draw(0, photos[order.selectedIndex]?.image);
   };
   forget.onclick = () => {
     const i = order.selectedIndex;
@@ -481,7 +506,8 @@
   lengthPick.onchange = () => {
     stop();
     slider.max = duration() - 0.05;
-    draw(0);
+    if (frames.length) draw(0);
+    else updateTime(0);
   };
   preview.onclick = () => (frameId ? stop() : play(+slider.value >= +slider.max ? 0 : +slider.value));
   slider.oninput = () => {
@@ -535,6 +561,7 @@
       yearNumber.value = now.getFullYear();
       month.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
       modal.showModal();
+      modal.scrollTop = 0;
       load();
     };
   modal.onclose = () => {
@@ -542,6 +569,8 @@
     if (writing) api.cancelNarration?.().catch(() => {});
     writing = false;
     ending.value = '';
+    personal.hidden = true;
+    options.setAttribute('aria-expanded', 'false');
     stop();
     recorder = null;
     photos = [];

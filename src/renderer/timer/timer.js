@@ -3,6 +3,7 @@ const api = window.maiPet;
 const countdown = document.getElementById('countdown');
 const timerLabel = document.getElementById('timer-label');
 const timerStatus = document.getElementById('timer-status');
+const timerForm = document.getElementById('timer-form');
 const minutesInput = document.getElementById('minutes');
 const labelInput = document.getElementById('reminder-label');
 const modeInput = document.getElementById('focus-mode');
@@ -12,14 +13,8 @@ const cancelButton = document.getElementById('cancel-button');
 const notice = document.getElementById('notice');
 
 let pendingOperation = '';
-
-let timerState = {
-  active: false,
-  endAt: 0,
-  remainingMs: 0,
-  label: '番茄钟',
-  mode: 'study'
-};
+let timerState;
+let clockTimer;
 
 function errorText(error) {
   return (error?.message || String(error) || '发生了未知错误。')
@@ -32,19 +27,44 @@ function formatTime(milliseconds) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function remainingTime() {
-  return timerState.active ? Math.max(0, timerState.endAt - Date.now()) : 0;
+function receiveTimer(state) {
+  timerState = state;
+  clearInterval(clockTimer);
+  notice.textContent = '';
+  // 在聊天页启动、打开小窗和小窗自行启动，都以 Main 返回的这一段专注为准。
+  if (state.active) {
+    labelInput.value = state.label;
+    modeInput.value = state.mode || 'study';
+    if (state.minutes) minutesInput.value = String(state.minutes);
+    clockTimer = setInterval(updateClock, 500);
+  }
+  render();
+}
+
+function updateClock() {
+  const remaining = timerState?.active
+    ? timerState.endAt - Date.now()
+    : Math.min(180, Number(minutesInput.value)) * 60000;
+  const display = formatTime(remaining);
+  if (countdown.textContent !== display) countdown.textContent = display;
+  if (timerState?.active && !pendingOperation) {
+    const phase = remaining <= 60000 ? '最后一分钟，慢慢收尾吧' : '专注中';
+    const status = `${phase} · ${modeInput.selectedOptions[0].text} · ${minutesInput.value} 分钟`;
+    if (timerStatus.textContent !== status) timerStatus.textContent = status;
+  }
 }
 
 function render() {
-  const remaining = remainingTime();
-  const active = timerState.active && remaining > 0;
-  const pending = Boolean(pendingOperation);
-  countdown.textContent = formatTime(active ? remaining : (Number(minutesInput.value) || 25) * 60 * 1000);
+  const active = Boolean(timerState?.active);
+  const pending = !timerState || Boolean(pendingOperation);
   timerLabel.textContent = active ? timerState.label : '准备开始';
-  timerStatus.textContent = pending ? (pendingOperation === 'start' ? '正在开始计时…' : '正在取消计时…')
-    : active ? (remaining <= 60000 ? '最后一分钟，慢慢收尾吧' : '麻衣正在替你看着时间')
-    : timerState.endAt > 0 ? '时间到了' : '选择时长后开始';
+  if (!timerState) timerStatus.textContent = '正在读取计时…';
+  else if (pendingOperation) timerStatus.textContent = pendingOperation === 'start' ? '正在开始计时…' : '正在取消计时…';
+  else if (!active) timerStatus.textContent = '';
+  updateClock();
+  timerForm.hidden = active;
+  startButton.hidden = active;
+  cancelButton.hidden = !active;
   startButton.disabled = active || pending;
   cancelButton.disabled = !active || pending;
   startButton.textContent = pendingOperation === 'start' ? '正在开始…' : '开始专注';
@@ -58,76 +78,51 @@ function render() {
   }
 }
 
-function selectPreset(minutes) {
-  if (pendingOperation || (timerState.active && remainingTime() > 0)) return;
-  minutesInput.value = String(minutes);
-  for (const button of presets.querySelectorAll('button')) {
-    button.classList.toggle('is-selected', Number(button.dataset.minutes) === minutes);
-  }
-  render();
-}
-
 presets.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-minutes]');
-  if (button) {
-    selectPreset(Number(button.dataset.minutes));
+  if (button && !button.disabled) {
+    minutesInput.value = button.dataset.minutes;
+    render();
   }
 });
 
-minutesInput.addEventListener('input', () => {
-  for (const button of presets.querySelectorAll('button')) {
-    button.classList.toggle(
-      'is-selected',
-      Number(button.dataset.minutes) === Number(minutesInput.value)
-    );
-  }
-  render();
-});
+minutesInput.addEventListener('input', render);
 
-startButton.addEventListener('click', async () => {
-  if (pendingOperation || (timerState.active && remainingTime() > 0)) return;
+async function changeTimer(operation, request) {
+  const previous = timerState;
   notice.textContent = '';
-  pendingOperation = 'start';
+  pendingOperation = operation;
   render();
   try {
-    timerState = await api.startTimer({
-      minutes: Number(minutesInput.value),
-      label: labelInput.value,
-      mode: modeInput.value
-    });
-    render();
+    const next = await request();
+    // Main 通常在 IPC 返回前就已广播。避免旧请求覆盖后来的广播。
+    if (timerState === previous) receiveTimer(next);
   } catch (error) {
     notice.textContent = errorText(error);
   } finally { pendingOperation = ''; render(); }
+}
+
+timerForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (startButton.disabled) return;
+  changeTimer('start', () => api.startTimer({
+    minutes: Number(minutesInput.value),
+    label: labelInput.value || '番茄钟',
+    mode: modeInput.value
+  }));
 });
 
-cancelButton.addEventListener('click', async () => {
-  if (pendingOperation || !timerState.active) return;
-  notice.textContent = '';
-  pendingOperation = 'cancel';
-  render();
-  try {
-    timerState = await api.cancelTimer();
-    render();
-  } catch (error) {
-    notice.textContent = errorText(error);
-  } finally { pendingOperation = ''; render(); }
+cancelButton.addEventListener('click', () => {
+  if (cancelButton.disabled) return;
+  changeTimer('cancel', () => api.cancelTimer());
 });
 
-setInterval(render, 500);
-
+render();
+api.onTimerState(receiveTimer);
 api.getTimerState().then((state) => {
-  timerState = state;
-  if (state.active) {
-    labelInput.value = state.label;
-    modeInput.value = state.mode || 'study';
-  }
-  render();
+  if (!timerState) receiveTimer(state);
 }).catch((error) => {
+  if (timerState) return;
+  receiveTimer({ active: false });
   notice.textContent = errorText(error);
-});
-
-api.onTimerState((state) => {
-  timerState = state;
-  render();
 });

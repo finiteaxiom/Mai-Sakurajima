@@ -20,6 +20,8 @@
     toggle.setAttribute('aria-expanded', String(open));
     measure();
     if (open) {
+      $('#journal').open = true;
+      panel.scrollTop = 0;
       $('#studio-close').focus();
       if (!api.setMovingWallpaper) return;
       api
