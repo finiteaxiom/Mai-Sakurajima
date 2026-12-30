@@ -21,9 +21,7 @@
   const currentPanel = () => hosts.find(host => !host.classList.contains('overlay--hidden'));
   function restoreFocus(opener) {
     const fallback = document.getElementById('workspace-sidebar-toggle');
-    const group = opener?.closest('.sidebar-group');
-    const wasClosed = savedGroups?.some(([node, open]) => node === group && !open);
-    const target = wasClosed ? group.querySelector('summary') : opener;
+    const target = opener;
     (target?.getClientRects().length ? target : fallback).focus({preventScroll:true});
   }
   function close() {
@@ -56,6 +54,11 @@
   }
   function openSection(section) {
     if (section === 'calendar') return openSchedule();
+    if (section === 'plans') {
+      rememberToday();
+      dialog.close();
+      return openSharedLife();
+    }
     if (section === 'settings') return openSettings('companion');
     if (['focus','promises','usage'].includes(section)) rememberToday();
     tab = section;
@@ -141,36 +144,18 @@
   const heading = document.getElementById('page-heading');
   const conversation = document.getElementById('active-session-title');
   const names = {
-    moments:'私人朋友圈', life:'日程与待办', memory:'长期记忆', assistant:'生活陪伴', knowledge:'个人资料库',
-    wardrobe:'桌宠与衣橱', plans:'共同计划', memories:'我们的回忆', management:'记忆管理'
+    moments:'麻衣的日常', life:'日程与待办', memory:'麻衣记得的事', assistant:'一起生活', knowledge:'个人资料库',
+    wardrobe:'桌宠与衣橱', plans:'想一起做的事', memories:'我们的回忆', management:'记忆管理'
   };
   const headings = {focus:'学习专注',promises:'承诺',usage:'应用感知'};
   let previous = '';
-  let savedGroups;
-  let sidebarOffset = 0;
-  const sidebar = shell.querySelector('.sidebar-scroll');
-  function syncGroups(inPage,key) {
-    if (inPage && !savedGroups) {
-      sidebarOffset = sidebar.scrollTop;
-      savedGroups = [...shell.querySelectorAll('.sidebar-group')].map(group => [group, group.open]);
-    }
-    if (inPage && key !== previous) {
-      const current = buttonFor(key)?.closest('.sidebar-group');
-      for (const [group] of savedGroups) group.open = group === current;
-    } else if (!inPage && savedGroups) {
-      for (const [group, open] of savedGroups) group.open = open;
-      savedGroups = null;
-      sidebar.scrollTop = sidebarOffset;
-    }
-  }
   function updateHeading() {
     const panel = currentPanel();
     const key = dialog.open ? (wardrobe && !wardrobe.hidden ? 'wardrobe' : tab === 'knowledge' ? 'knowledge' : 'assistant')
       : panel?.dataset.page || panel?.id.split('-')[0] || '';
     const title = (key === 'assistant' && headings[tab]) || names[key] || '';
     const inPage = !!names[key] && !dialog.matches(':modal');
-    if (key !== 'life' && key !== 'assistant') origin = null;
-    syncGroups(inPage,key);
+    if (!['life', 'assistant', 'plans'].includes(key)) origin = null;
     backLink.title = origin ? '回到今天' : '回到聊天';
     backLink.setAttribute('aria-label', backLink.title);
     shell.classList.toggle('reading-page', inPage);
@@ -179,13 +164,11 @@
     heading.textContent = title;
     heading.hidden = !title;
     conversation.hidden = !!title;
-    for (const id of Object.keys(names)) {
-      const item = buttonFor(id);
-      if (id === key) {
-        item.setAttribute('aria-current','page');
-        if (previous !== key && innerWidth > 780) item.scrollIntoView({block:'nearest'});
-      }
-      else item.removeAttribute('aria-current');
+    const link = {life:'assistant',plans:'assistant',memory:'memories',management:'settings',knowledge:'settings'}[key] || key;
+    for (const target of shell.querySelectorAll('.chat-header .nav-item')) {
+      const selected = link ? target === buttonFor(link) : target.id === 'chat-home';
+      if (selected) target.setAttribute('aria-current','page');
+      else target.removeAttribute('aria-current');
     }
     if (panel && key !== previous) {
       panel.scrollTop = 0;
@@ -220,10 +203,10 @@
   shell.addEventListener('click', event => {
     const button = event.target.closest('button');
     // Menus and drawers are transient. Leave only on an explicit destination.
-    if (button?.matches('#plain-chat,#visit-mai,#new-chat-button,#sidebar-new-chat,[data-chat-session-id]')) {
+    if (button?.matches('#plain-chat,#visit-mai,#chat-home')) {
       if (dialog.open || currentPanel()) close();
     }
-    if (button?.closest('.chat-header') && button.matches('.nav-item,#plans-button,#shared-life-button')) origin = null;
+    if (button?.closest('.chat-header') && button.matches('.nav-item:not(#room-open,#settings-button)')) origin = null;
   }, true);
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || document.querySelector(':popover-open')) return;

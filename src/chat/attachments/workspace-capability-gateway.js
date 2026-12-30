@@ -94,14 +94,24 @@ class ChatAttachmentGateway {
   async select(sessionId) {
     this.assertActiveSession(sessionId);
     const generation = ++this.generation;
-    const selected = await this.selectFile();
-    this.assertActiveSession(sessionId);
-    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
-    if (!selected) return null;
-    const payload = await readAttachment(selected, this.prepareImage);
-    this.assertActiveSession(sessionId);
-    if (generation !== this.generation) throw new AttachmentError(EXPIRED);
-    return this.issue(sessionId, payload);
+    this.selecting = generation;
+    try {
+      const selected = await this.selectFile();
+      this.assertActiveSession(sessionId);
+      if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+      if (!selected) return null;
+      const payload = await readAttachment(selected, this.prepareImage);
+      this.assertActiveSession(sessionId);
+      if (generation !== this.generation) throw new AttachmentError(EXPIRED);
+      return this.issue(sessionId, payload);
+    } finally {
+      if (this.selecting === generation) this.selecting = null;
+    }
+  }
+
+  // 主动消息可以稍后再续段，不在选择文件或待发送期间改变附件所绑定的 ID。
+  hasSelection() {
+    return Boolean(this.pending || this.selecting === this.generation);
   }
 
   importImage(sessionId, name, bytes) {
@@ -160,10 +170,10 @@ class ChatAttachmentGateway {
       const { relativePath, kind, pixels } = attachment.payload;
       const bytes = pixels(region);
       const generation = this.generation;
-      retain?.(() => {
+      retain?.((committedSessionId = sessionId) => {
         if (this.generation !== generation) return null;
-        this.assertActiveSession(sessionId);
-        return this.issue(sessionId, attachment.payload).id;
+        this.assertActiveSession(committedSessionId);
+        return this.issue(committedSessionId, attachment.payload).id;
       });
       return { operation: 'read', payload: { relativePath, kind, bytes } };
     }

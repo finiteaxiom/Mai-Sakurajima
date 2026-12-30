@@ -10,7 +10,9 @@
 
 主进程仅在内存中保留最近一次单条纠正操作的撤销信息，30 秒后失效。支持修正、确认、标记误会、删除、恢复旧版本和调整使用范围。记忆或纠错规则发生后续变化、数据重载或程序重启后，旧撤销请求不会覆盖新数据。清空全部记忆不支持撤销。
 
-全局暂停写入本机设置，到下一个本地日历日早上 8 点截止，跨重启继续有效。到期时错过的追问至少再等一个追问间隔。主动预览、用户设置的闹钟和专注计时独立处理。会话置顶、阅读书签与场景收藏只在窗口本地存储保存标识，不包含在聊天备份中。
+全局暂停写入本机设置，到下一个本地日历日早上 8 点截止，跨重启继续有效。到期时错过的追问至少再等一个追问间隔。主动预览、用户设置的闹钟和专注计时独立处理。
+
+消息收藏、表情回应和引用关系保存在窗口的 `localStorage`（`mai.letters.v1`），记录来源会话 ID、消息 ID、消息时间和标记，不复制消息正文。阅读书签和场景收藏也只留在本机窗口。这些偏好不随应用备份导出。原消息删除后，书签或引用无法还原原话。
 
 ## 三类概念
 
@@ -74,11 +76,15 @@ v18 为 livingSpace 增加可选生日月日（MM-DD），保存空值即可清�
 
 回忆短片按用户选定月份或年份汇总非附件聊天的天数、已完成专注、最多两条星标事件和该时段更新的已完成计划。照片须通过单独的系统选择器指定，沿用聊天图片安全校验，预览不写入历史。导出时由用户选择新的本地 WebM 文件，最多 64 MiB，短片可能包含隐私信息。输出文件由用户管理，不属于应用备份。只有主动点击「请麻衣写片尾」才向内置模型发送所选时段的主题摘要，排除统计数字、信件和照片，不经过普通会话上下文。可编辑寄语只在制作窗口内保留。
 
-### Conversation
+### 聊天记录
 
-`sessions` 保存会话标题、创建/更新时间和用户/助手消息；`activeSessionId` 指向当前会话。`legacyAgentArchive` 仅保存 v5 旧 Agent 会话的只读兼容归档，不进入 Renderer、Prompt、模型上下文或执行流程。
+聊天窗口把各段历史按时间排在一起，存储仍沿用 Schema v18。`sessions` 保留每段的 ID、标题、创建和更新时间及原消息，`activeSessionId` 指向当前写入段。旧记录无需合并或重新编号。只读的 `legacyAgentArchive` 和旧 Work 项目都不参与聊天查询或模型上下文。
 
-Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单条新消息最多 12000 个字符；会话或消息超限时 Main 会在模型请求前拒绝新的 Chat turn。Work 历史仅供查阅。聊天上限只约束新写入，不会在加载、归一化或保存时删除超限旧记录；历史正文也不会因新消息字符上限而被截短。模型 Prompt 与 Renderer 当前上下文仍可按预算使用较短的消息窗口，持久历史完整保留。
+每段最多写入 2000 条消息，单条新消息最多 12000 个字符。连续聊天为完整一轮预留位置，空间不足时在提交阶段自动续段。即使已有 200 段也能续写，无需删除旧记录。旧接口手动新建会话仍受 200 段上限约束，未指定 `timeline: true` 的旧发送请求在段满时仍会收到 `CHAT_HISTORY_LIMIT_REACHED`。已有超限记录在加载、保存和恢复时保持完整。
+
+`chat:get-timeline` 按时间正序返回一页消息，默认读取最近 100 条，单次最多 200 条。可按关键词、当地日期和消息 ID 筛选。收藏筛选的 `ids` 可混用旧消息 ID 和 `{sessionId, messageId}`，后者能区分不同段中同名的消息。用 `around` 定位原话后，继续翻页以 `before` 或 `after` 指向的消息为界，不重复该条。游标只用于分页，长期引用使用会话 ID 和消息 ID。`chat:locate-source` 的 `readOnly: true` 路径只返回定位信息。浏览和检索都不会改动当前写入段。
+
+`chat:delete-messages` 接受一对会话与消息 ID，或完整的起止日期。单条必须唯一匹配。按日期删除覆盖本地首尾两天及其间的所有聊天消息，关键词和收藏筛选不缩小删除范围。删除前由用户确认，主进程检查发送窗口、写保护和进行中的请求。删除只改动相应的聊天记录，保留原段 ID、长期记忆及修订证据、已有备份和日记。若删掉等待回复所依据的末条消息，会同时停止相应追问。保存失败会回滚。
 
 ### Long-term memory 与共同生活
 
@@ -87,6 +93,8 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 - `episodes`、`topicThreads`、`timeline`、`people` 与 `memoryDigests` 保存共同事件、待续话题、时间线、人物和摘要。它们不是原始聊天记录的替代品。
 - `projects`、`habits` 与 `continuityMeta` 保存跨会话的计划/习惯连续性；`lifeItems` 保存用户明确添加或对话中提取的生活事项与承诺。
 - `moments`、`momentsMeta` 保存私人朋友圈内容、评论与发帖时间。
+
+开启记忆后，普通聊天和私人动态的用户评论都可留下待续话题。`src/life/topic-follow-up.js` 用本地日期和有限的短句规则识别近期面试、考试、答辩、比赛、复诊等个人近况。明确要求提醒的内容走单独的待办校验。带日期的近况用 `care/日期/事项` 在 `topicThreads` 中去重，保留原话证据和来源会话。`nextFollowUpAt` 表示最早可以问候的时间，不代表活动的实际起止时间。问过后更新 `followUpCount`，用户明确表示不想再聊或事情已结束时，匹配到的话题会暂停或结束。
 
 ### Persona continuity
 
@@ -104,7 +112,7 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 
 | 子域 | Owner / 正常 mutation boundary | Reader | 保存、广播与调度 |
 |---|---|---|---|
-| `sessions`、`activeSessionId` | `src/chat/conversation-state.js`：查找、创建、选择、删除、重命名、追加消息和 active id 合法化 | Chat、历史 UI、主动消息、迁移规范化 | Main / ChatService 调用后保存并广播 |
+| `sessions`、`activeSessionId` | `src/chat/conversation-state.js` 维护会话、自动续段、追加及删除消息 | Chat、`chat-timeline.js`、主动消息、迁移规范化 | ChatService 提交回复，session-service 协调记录管理与保存 |
 | `mind`、`relationship` | `src/life/companion-state.js`：正常化、turn 更新、关系等待与主动消息记录 | Prompt、关系 UI、主动消息 | Chat、主动消息与设置编排决定副作用 |
 | `assistant` | `src/life/life-assistant.js`：默认值、normalization、focus、briefing、app usage、cue ledger、Promise 回应 | 生活助手 UI、Prompt、主动消息 | assistant-service 与 reminder-service 协调事项、保存、广播及计时 |
 | `settings` | settings-store 加载和保存，旧凭据经 `safeStorage` 路径处理 | Renderer 的公开设置、Provider、窗口 | Main 保存并通知窗口 |
@@ -116,7 +124,7 @@ Chat 新写入最多 200 段会话，每段最多新增到 2000 条消息，单�
 | 子域 | 当前计算/规范化模块 | 当前 Writer 场景 |
 |---|---|---|
 | `facts`、corrections、历史召回 | `src/memory/memory-engine.js`、`src/memory/memory-extractor.js`、`src/memory/context-engine.js` | memory-service 处理提取、合并与重建，memory-ipc 接收手动操作 |
-| `episodes`、`topicThreads`、`timeline`、`people`、digests | `src/life/shared-life.js`、`src/life/life-hub.js` | chat-turn-state 提交聊天副作用，shared-life-service 维护记录，life-hub-rebuild 重建索引 |
+| `episodes`、`topicThreads`、`timeline`、`people`、digests | `src/life/shared-life.js`、`src/life/topic-follow-up.js`、`src/life/life-hub.js` | chat-turn-state 合并近况和话题，contact-service 记录主动询问，shared-life-service 维护记录，life-hub-rebuild 重建索引 |
 | `projects`、`habits`、`continuityMeta` | `src/life/continuity-engine.js` | chat-turn-state 合并候选，planning-service 维护项目与习惯 |
 | `lifeItems` | `src/life/intelligence.js` 的事项规范化与 planning-service | 手动 CRUD、Chat commitments、提醒与 assistant Promise 联动 |
 | `moments`、`momentsMeta` | `src/life/moments.js` | moments-service 处理发帖、评论与排程 |

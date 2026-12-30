@@ -17,6 +17,7 @@ const {
 const {
   evidenceAppearsInSource
 } = require('../memory/memory-extractor');
+const { calendarRequest, stop } = require('./topic-follow-up');
 
 function createPlanningService({
   getMemoryState,
@@ -243,12 +244,16 @@ function createPlanningService({
       const dueAt = new Date(candidate?.dueAt || 0);
       const title = String(candidate?.title || '').trim();
       const evidence = String(candidate?.evidence || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      const statement = String(options.sourceText || '').split(/[。；！？!?;\n]/)
+        .find(part => evidenceAppearsInSource(evidence.replace(/[。；！？!?;]+$/, ''), part));
       if (
         title.length < 2
+        || !statement || stop.test(statement) || !calendarRequest.test(statement)
+        || !/(?:[零一二两三四五六七八九十\d]+点|\d{1,2}[:：]\d{2}|\d+\s*(?:分钟|小时)后|生日|纪念日)/.test(statement)
         || Number.isNaN(dueAt.getTime())
         || dueAt.getTime() < Date.now() - 24 * 60 * 60 * 1000
         || memoryLooksSensitive(title)
-        || (options.sourceText && (!evidence || !evidenceAppearsInSource(evidence, options.sourceText)))
+        || memoryLooksSensitive(statement)
       ) {
         continue;
       }

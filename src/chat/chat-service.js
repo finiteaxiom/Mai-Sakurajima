@@ -44,7 +44,8 @@ class ChatService {
 
     const reply = await runChatRuntime({
       messages,
-      directReply: options.temporary || options.workspaceContext?.payload?.kind === 'image' ? null : dependencies.directReply,
+      directReply: options.temporary || options.workspaceContext?.payload?.kind === 'image'
+        || latestUserText.includes('\u2029') ? null : dependencies.directReply,
       requestReply: dependencies.requestReply,
       requestOptions: {
         maxTokens: Number.isFinite(options.maxTokens)
@@ -148,6 +149,7 @@ class ChatService {
       userMessageId: storedMessages.at(-2)?.id,
       assistantMessageId: storedMessages.at(-1)?.id,
       sessionId: session.id,
+      ...(options.sessionId && session.id !== options.sessionId ? { previousSessionId: options.sessionId } : {}),
       requestId: options.requestId || '',
       sessions: dependencies.publicSessions(),
       lastRun: null,

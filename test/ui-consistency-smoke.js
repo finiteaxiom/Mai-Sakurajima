@@ -37,18 +37,28 @@ cancelTimer:async()=>{timerCalls++;await new Promise(r=>setTimeout(r,900));if(fa
     const chat=await make('chat');
     for(const t of ['light','dark']){
       await theme(chat,t);
-      await run(chat,`chatApp.classList.add('sidebar-collapsed');document.querySelectorAll('.sidebar-group').forEach(g=>g.open=true)`);
-      await check(chat,`${t} compact groups readable and children concealed`,`[...document.querySelectorAll('.sidebar-group')].every(g=>getComputedStyle(g.querySelector('summary')).whiteSpace==='nowrap' && g.querySelector('div').getClientRects().length===0)`);
+      await run(chat,`chatApp.classList.add('sidebar-collapsed')`);
+      await check(chat,`${t} compact navigation keeps all five destinations`,`(() => {
+        const nav = [...document.querySelectorAll('.header-actions .nav-item')];
+        return nav.length === 5 && nav.every(el => el.ariaLabel && el.querySelector('svg').getBoundingClientRect().width > 0 && getComputedStyle(el,'::after').display==='none');
+      })()`);
       await capture(chat,`navigation-${t}`);
-      for(let i=0;i<2;i++){
-        await run(chat,`chatApp.classList.add('sidebar-collapsed');document.querySelectorAll('.sidebar-group summary')[${i}].click()`);
-        await check(chat,`${t} group ${i} expands full navigation`,`!chatApp.classList.contains('sidebar-collapsed') && document.querySelectorAll('.sidebar-group')[${i}].open`);
-      }
-      const pages=[['memory-button','memory-overlay','close-memory'],['life-button','life-overlay','close-life'],['shared-life-button','shared-life-overlay','close-shared-life'],['moments-button','moments-overlay','close-moments']];
-      for(const [button,overlay,close] of pages){
-        await run(chat,`document.getElementById('${button}').focus();document.getElementById('${button}').click()`);await wait(150);
+      await run(chat,`chatApp.classList.remove('sidebar-collapsed')`);
+      await check(chat,`${t} expanded navigation names match visible labels`,`[...document.querySelectorAll('.header-actions .nav-item')].every(el => getComputedStyle(el,'::after').content.includes(el.ariaLabel))`);
+      const pages=[
+        ['settings-button','memory-overlay','麻衣记得的事',['settings-button','settings-nav-data','memory-button']],
+        ['assistant-button','life-overlay','日程与待办',['companion-inspector-toggle','context-open-schedule']],
+        ['assistant-button','shared-life-overlay','想一起做的事',['companion-inspector-toggle','context-open-plans']],
+        ['memories-button','shared-life-overlay','我们的回忆',['memories-button']],
+        ['moments-button','moments-overlay','麻衣的日常',['moments-button']]
+      ];
+      for(const [button,overlay,heading,route] of pages){
+        for(const id of route){
+          await check(chat,`${t} ${id} is available`,`document.getElementById('${id}').offsetWidth>0 && !document.getElementById('${id}').closest('[inert]')`);
+          await run(chat,`document.getElementById('${id}').focus();document.getElementById('${id}').click()`);await wait(150);
+        }
         await check(chat,`${t} ${overlay} owns focus`,`document.getElementById('${overlay}').contains(document.activeElement) && !chatApp.inert`);
-        await check(chat, `${t} ${overlay} keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '${({'memory-overlay':'长期记忆','life-overlay':'日程与待办','shared-life-overlay':'共同计划','moments-overlay':'私人朋友圈'})[overlay]}'`);
+        await check(chat, `${t} ${overlay} keeps navigation`, `!workspaceSidebarToggle.closest('[inert]') && document.getElementById('page-heading').textContent === '${heading}'`);
         await capture(chat,`${overlay}-${t}`);
         await run(chat,`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))`);await wait(40);
         await check(chat,`${t} ${overlay} restores opener`,`!document.getElementById('${overlay}').getClientRects().length && document.activeElement===document.getElementById('${button}')`);

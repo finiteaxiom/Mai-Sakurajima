@@ -4,7 +4,7 @@
 
 ## 产品与进程边界
 
-桌宠与聊天窗口通过 preload 窄 IPC 访问 Main。聊天由 ChatService、ChatRequestService、ModelGateway 和 EmbeddedModelProvider 完成。系统选择器允许用户附上一份本地文本；Main 持有该轮的附件内容。选定文件不会授予目录访问权。旧 Work 数据在设置中只读展示，并随既有备份恢复。
+桌宠与聊天窗口通过 preload 窄 IPC 访问 Main。聊天由 ChatService、ChatRequestService、ModelGateway 和 EmbeddedModelProvider 完成。主进程从已保存的各段聊天重建近期上下文，独立处理原话引用和单轮文本或图片附件。选定文件不会授予目录访问权。旧 Work 数据在设置中只读展示，并随既有备份恢复。
 
 ## 从哪里开始改
 
@@ -29,13 +29,13 @@
 | 设置、记忆与知识索引的落盘 | `src/settings/settings-store.js`、`src/persistence/memory-store.js`、`src/knowledge/knowledge-store.js` 管理各自的有效快照及保存失败后的恢复 |
 | 本地头像与壁纸 | `src/pet/custom-resources.js` 负责选择、编码、写盘校验与备份读取，界面操作由 `src/settings/appearance-ipc.js` 接收 |
 | 主进程自检 | `src/diagnostics/` 下的 restore-smoke、chat-flow-smoke、storage-performance-smoke 分别检验恢复保护、聊天链路和存储性能 |
-| 会话切换、删除与清空 | `src/chat/session-service.js` 协调会话变更、附件失效、请求取消与保存 |
+| 聊天记录与原话定位 | `src/chat/chat-timeline.js` 按时间跨段查询、核对引用并准备近期上下文，`src/chat/session-service.js` 协调删除、保存及旧会话接口 |
 | 完整备份恢复 | `src/persistence/backup-restore.js` 准备候选快照，协调跨文件提交和失败处理。提交成功后由入口接管新状态并刷新窗口 |
-| 主动问候、等待回复、再次联系 | `src/life/contact-service.js` 持有两种联系定时器，负责生成、投递与重新排程 |
+| 主动问候、等待回复、再次联系 | `src/life/topic-follow-up.js` 识别有明确日期的近况，`src/life/contact-service.js` 按联系偏好安排问候与再次联系 |
 | 朋友圈动态与评论 | `src/life/moments-service.js` 管理发帖时间、正在生成的动态以及同一动态的并发回复 |
 | 计划、步骤、习惯与待办 | `src/life/planning-service.js` 处理编辑、打卡和从聊天提取承诺 |
 | 长期记忆写入、纠正与重建 | `src/memory/memory-service.js` 根据原话证据和用户修订更新事实 |
-| 读取旧数据 | `src/persistence/memory-schema.js` 规范化持久化快照及只读任务归档。聊天记录格式在 `src/chat/session-record.js`，容量限制在 `src/persistence/memory-limits.js` |
+| 读取旧数据 | `src/persistence/memory-schema.js` 规范化持久化快照及只读任务归档。聊天记录格式在 `src/chat/session-record.js`，每段容量由 `src/app/main.js` 传给会话模块 |
 
 恢复备份或撤销失败的聊天提交时，主进程会替换内存中的状态对象。领域服务通过回调读取当前状态。进入恢复写保护或退出时，主进程通知主动联系和朋友圈服务取消各自的定时器。
 
@@ -53,7 +53,7 @@
 | Chat 编排 | `src/chat/chat-service.js` 协调一轮消息与副作用；`src/chat/chat-turn-state.js` 分开追加会话记录和消费普通 Chat 的结构化状态候选 | Prompt 组装、供应商协议 |
 | Chat 请求与上下文 | `src/chat/chat-request-service.js` 控制上下文预算、执行普通/流式请求并解析结果；`src/chat/chat-prompt-context.js` 只读生成 Prompt 与状态变更计划，`src/chat/chat-reality-context.js` 准备可验证提交的现实上下文 | 会话持久化、生活数据更新；只有 Main 确认请求仍有效后才提交最终上下文计划 |
 | 模型访问 | ModelGateway 与 EmbeddedModelProvider 调用本机固定推理程序 | 文件访问、界面状态 |
-| 会话状态 | `src/chat/conversation-state.js` 负责 sessions、active session、创建/选择/删除/重命名和追加消息的正常 mutation | 保存、广播、Prompt、模型请求 |
+| 会话状态 | `src/chat/conversation-state.js` 维护 `sessions` 和 `activeSessionId`，处理会话管理、整轮追加、自动续段及按范围删除消息 | 保存、广播、Prompt、模型请求 |
 | Mind / Relationship | `src/life/companion-state.js` 写入 `mind` 与 `relationship`，复用 `src/life/intelligence.js` 的纯计算 | 保存、广播、主动消息调度 |
 | Assistant 状态 | `src/life/life-assistant.js` 负责 `assistant` 的默认值、规范化、专注、简报、应用使用、提醒台账和 Promise 状态变换 | 跨域 life item 写入、保存、广播、调度 |
 | 记忆与生活算法 | `src/memory/memory-engine.js`、`src/memory/memory-extractor.js`、`src/life/shared-life.js`、`src/life/life-hub.js`、`src/life/continuity-engine.js`、`src/life/moments.js` 提供提取、选择、合并和规范化逻辑 | Provider、窗口、IPC 注册 |

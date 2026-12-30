@@ -20,15 +20,26 @@ if (!process.versions.electron) {
     fs.mkdirSync(output, { recursive: true });
     let source = fs.readFileSync(path.join(__dirname, 'mock-preload.js'), 'utf8');
     source = source.replace('let failNextConfigSave = false;', `
-let saveDelay=0, sendDelay=0, sendReject, cancelMode='yes', failTest=false;
+let saveDelay=0, sendDelay=0, sendReject, cancelMode='yes', failTest=false, lastInput, nextReply;
 const counts={save:0,send:0,test:0,cancel:0};
 contextBridge.exposeInMainWorld('feedbackTest',{
   saveDelay:v=>{saveDelay=v;},sendDelay:v=>{sendDelay=v;},cancelMode:v=>{cancelMode=v;},
-  failTest:()=>{failTest=true;},counts:()=>({...counts})
+  failTest:()=>{failTest=true;},counts:()=>({...counts}),lastInput:()=>lastInput,replyOnce:v=>{nextReply=v;}
 });
 let failNextConfigSave = false;`);
     source = source.replace('saveChatConfig: async (payload) => {', 'saveChatConfig: async (payload) => { counts.save++; if(saveDelay) await new Promise(r=>setTimeout(r,saveDelay));');
-    source = source.replace('sendChat: async (input) => {', 'sendChat: async (input, onText) => { counts.send++; setTimeout(()=>onText?.("我在"),80); if(sendDelay) await new Promise((resolve,reject)=>{sendReject=reject;setTimeout(resolve,sendDelay);});');
+    source = source.replace('sendChat: async (input) => {', `sendChat: async (input, onText) => {
+      counts.send++;
+      lastInput=input;
+      if (nextReply) {
+        const content=nextReply;
+        nextReply=undefined;
+        onText?.(content.slice(0,3));
+        return {content, userMessageId:'grouped', assistantMessageId:'grouped-reply', sessionId:input.sessionId,
+          createdAt:new Date().toISOString(), action:'wave', emotion:'happy'};
+      }
+      setTimeout(()=>onText?.("我在"),180);
+      if(sendDelay) await new Promise((resolve,reject)=>{sendReject=reject;setTimeout(resolve,sendDelay);});`);
     source = source.replace('getChatState: async () =>', `
 testChatConnection:async()=>{counts.test++;if(failTest){failTest=false;throw new Error('private-provider-detail');}},
 cancelChatRequest:async()=>{counts.cancel++;await new Promise(r=>setTimeout(r,250));if(cancelMode==='error')throw new Error('private-cancel-detail');if(cancelMode==='no')return {cancelled:false};sendReject?.(new Error('cancelled'));return {cancelled:true};},
@@ -41,6 +52,13 @@ getChatState: async () =>`);
     win.webContents.on('console-message',(_e,level,message)=>{if(level>=3) errors.push(message);});
     const run=async code=>{try{return await win.webContents.executeJavaScript(code,true);}catch(error){throw new Error('Renderer step failed: '+code+'; console: '+errors.join('; '),{cause:error});}};
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    async function until(code) {
+      const deadline = Date.now() + 6000;
+      while (!(await run(code))) {
+        if (Date.now() >= deadline) throw new Error('Timed out waiting for ' + code + ' ' + errors.join(' '));
+        await wait(20);
+      }
+    }
     async function check(name,code){assert.equal(await run(code),true,name);checks.push(name);}
     async function capture(name){await wait(160);await run('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');fs.writeFileSync(path.join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());}
     await win.loadFile(path.join(__dirname,'../src/renderer/chat.html'));await wait(600);
@@ -66,31 +84,56 @@ getChatState: async () =>`);
     await run("saveSettings()");
     await check('save succeeds after retry', "!window.maiSettingsView.isDirty() && settingsStatus.textContent.includes('已保存')");
     await run('closeSettings()');
-    await run(`feedbackTest.sendDelay(1100);messageInput.value='停止测试';void sendMessage();void sendMessage();`);
-    await check('single request with accessible waiting state',`feedbackTest.counts().send===1 && sendButton.textContent==='停止' && document.querySelector('.message--pending').getAttribute('role')==='status'`);
+    await run(`messageInput.value='我刚下班';sendButton.click();messageInput.value='到家了';messageInput.dispatchEvent(new Event('input'))`);
+    await check('collecting accepts another bubble without a model request',`chatTurnCoordinator.getState().collecting && sendButton.textContent==='发送' && !feedbackTest.counts().send`);
+    await run(`sendButton.click();messageInput.value='有点累';messageInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
+    await check('button and Enter append to one optimistic user message',`messagesElement.lastElementChild.querySelectorAll('.bubble').length===3 && !messageInput.value && sendButton.textContent==='停止'`);
+    await run('cancelChatUiTurn()');
+    await check('withdrawing before dispatch restores all text without IPC',`!feedbackTest.counts().send && !feedbackTest.counts().cancel && messageInput.value.split('\\u2029').join(' ') === '我刚下班 到家了 有点累'`);
+    await run(`feedbackTest.sendDelay(1100);void sendMessage();void sendMessage();`);
+    await until('feedbackTest.counts().send===1');
+    await check('multiple bubbles reach one user entry in a single ordinary request',`feedbackTest.lastInput().timeline && feedbackTest.lastInput().messages.at(-1).content.split('\\u2029').join(' ') === '我刚下班 到家了 有点累'`);
+    await check('single request with accessible waiting state',`feedbackTest.counts().send===1 && sendButton.textContent==='停止' && document.querySelector('.message--pending').getAttribute('role')==='status' && document.querySelector('.message--pending .bubble').textContent==='正在输入…'`);
     await check('composer keeps focus and hides the opening hint during generation', "document.activeElement===messageInput && !messageInput.disabled && messageInput.placeholder===''");
     await run(`messageInput.value='下一句';messageInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
     await check('typing ahead cannot submit or cancel the active turn', "feedbackTest.counts().send===1 && feedbackTest.counts().cancel===0 && messageInput.value==='下一句'");
-    await wait(180);
-    await check('first text replaces waiting dots in place', `document.querySelector('.message--streaming .bubble')?.textContent === '我在'`);
+    await until(`!!document.querySelector('.message--streaming')`);
+    await check('first text replaces typing status in place', `document.querySelector('.message--streaming .bubble')?.textContent === '我在'`);
     await run(`void cancelChatUiTurn();void cancelChatUiTurn()`);
     await check('cancelling is not completion',`sendButton.disabled && sendButton.textContent==='取消中…' && !notice.textContent.includes('本次回复已停止')`);
     await wait(350);
     await check('confirmed cancellation restores controls',`notice.textContent.includes('本次回复已停止') && !messageInput.disabled && !document.querySelector('.message--pending') && feedbackTest.counts().cancel===1`);
     await capture('cancelled');
-    await run(`feedbackTest.cancelMode('error');feedbackTest.sendDelay(1000);messageInput.value='取消失败';void sendMessage();window.testPendingReply=document.querySelector('.message--pending');void cancelChatUiTurn();`);await wait(350);
+    await run(`feedbackTest.cancelMode('error');feedbackTest.sendDelay(1000);messageInput.value='取消失败';void sendMessage();`);
+    await until('feedbackTest.counts().send===2');
+    await run(`window.testPendingReply=document.querySelector('.message--pending');void cancelChatUiTurn();`);await wait(350);
     await check('cancel failure does not fake completion',`notice.textContent.includes('无法确认停止') && !notice.textContent.includes('private-cancel') && chatTurnCoordinator.getState().busy`);
     await wait(800);
     await check('original reply can finish after cancel failure',`!chatTurnCoordinator.getState().busy && window.testPendingReply.isConnected && window.testPendingReply.querySelector('.bubble').textContent === '我在。'`);
     await check('composer still accepts the second message without refocusing', "document.activeElement===messageInput && messageInput.placeholder===''");
-    await run(`feedbackTest.cancelMode('no');feedbackTest.sendDelay(900);messageInput.value='已结束';void sendMessage();void cancelChatUiTurn();`);await wait(350);
+    await run(`feedbackTest.cancelMode('no');feedbackTest.sendDelay(900);messageInput.value='已结束';void sendMessage();`);
+    await until('feedbackTest.counts().send===3');
+    await run('void cancelChatUiTurn()');await until('!chatTurnCoordinator.getState().busy');
     await check('rejected cancellation refreshes rather than claims stopped',`notice.textContent.includes('已更新对话记录') && !notice.textContent.includes('本次回复已停止')`);
     await wait(650);
-    await run(`feedbackTest.sendDelay(450);window.maiUiTest.failNextChat();messageInput.value='失败的消息';void sendMessage();messageInput.value='后来输入的新草稿';`);await wait(550);
+    await run(`feedbackTest.sendDelay(450);window.maiUiTest.failNextChat();messageInput.value='失败的消息';void sendMessage();messageInput.value='后来输入的新草稿';`);
+    await until('!chatTurnCoordinator.getState().busy');
     await check('error never overwrites newer draft or exposes raw details',`messageInput.value==='后来输入的新草稿' && notice.textContent.includes('本次回复未完成') && !notice.textContent.includes('fixture:') && !notice.textContent.includes('模型连接') && notice.querySelectorAll('button').length===2`);
     await capture('chat-failed');
     await run(`feedbackTest.sendDelay(0);window.maiUiTest.failNextChat();messageInput.value='可重试原文';sendMessage()`);
     await check('failed message restored without auto retry',`messageInput.value==='可重试原文'`);
+    await run(`feedbackTest.replyOnce('辛苦了。\\n先喝口水吧。\\n想聊聊今天的事吗？');
+      window.maiLetters.restoreQuote({sessionId:'preview',messageId:'original',text:'只用指针引用'});
+      messageInput.value='我刚下班';void sendMessage();messageInput.value='到家了';void sendMessage();messageInput.value='有点累';void sendMessage();`);
+    await until('!chatTurnCoordinator.getState().busy');
+    await check('a streamed turn settles with stable message IDs and three bubbles each',`['grouped','grouped-reply'].every(id=>messagesElement.querySelectorAll('[data-message-id="'+id+'"] .bubble').length===3)`);
+    await check('the quoted text stays out of the user message and only its ID is referenced',`feedbackTest.lastInput().quote.messageId==='original' && !JSON.stringify(feedbackTest.lastInput()).includes('只用指针引用') && !!messagesElement.querySelector('[data-message-id="grouped"] .quoted-message')`);
+    await run(`window.settledReply=messagesElement.lastElementChild;messageInput.value='好';sendButton.click()`);
+    await check('a new short message finishes the previous text independently of the new stop control',`chatTurnCoordinator.getState().collecting && window.settledReply.dataset.messageId==='grouped-reply' && [...window.settledReply.querySelectorAll('.bubble')].every(node=>getComputedStyle(node).opacity==='1') && sendButton.textContent==='停止'`);
+    await run(`cancelChatUiTurn()`);
+    await check('withdrawing the follow-up keeps the completed reply and draft',`window.settledReply.isConnected && messageInput.value==='好' && messagesElement.lastElementChild===window.settledReply`);
+    await run(`loadHistory(conversation.slice(-2));`);
+    await check('history restores user bubbles and assistant paragraphs under one message per role',`messagesElement.querySelectorAll('.message').length===2 && messagesElement.querySelectorAll('.message--user .bubble').length===3 && messagesElement.querySelectorAll('.message--assistant .bubble').length===3`);
     const sends=await run('feedbackTest.counts().send');
     await run(`messageInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));messageInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true}));`);
     assert.equal(await run('feedbackTest.counts().send'),sends);checks.push('IME and Shift+Enter do not submit');
@@ -127,12 +170,12 @@ getChatState: async () =>`);
     await run("messageInput.value='看一下这份文件';sendMessage()");
     await check('only this turn uses the selected file', "attachmentChip.childElementCount===0 && messagesElement.lastElementChild.textContent.includes('我看了你这次添加的文件')");
 
-    await run(`projectChatState({activeSessionId:'first',messages:[]});messageInput.placeholder='';messageInput.value='还没写完';projectChatState({activeSessionId:'first',messages:[]})`);
-    await check('metadata refresh keeps the opening hint dismissed', "messageInput.placeholder==='' && messageInput.value==='还没写完'");
-    await run(`projectChatState({activeSessionId:'another',messages:[]})`);
-    await check('entering a conversation starts with its own draft', "messageInput.placeholder==='想和麻衣聊些什么？' && !messageInput.value");
-    await run(`projectChatState({activeSessionId:'first',messages:[{role:'user',content:'上一句'}]})`);
-    await check('reopening offers the hint once and restores the draft', "messageInput.placeholder==='想和麻衣聊些什么？' && messageInput.value==='还没写完'");
+    await run(`applyChatState({activeSessionId:'first',messages:[]});messageInput.value='还没写完';`);
+    await check('empty timeline offers one opening hint and no canned prompts', "messageInput.placeholder==='想和麻衣聊些什么？' && !messagesElement.querySelector('.runtime-welcome__suggestions')");
+    await run(`applyChatState({activeSessionId:'first',messages:[{role:'user',content:'上一句'}]})`);
+    await check('timeline refresh preserves the draft and hides the opening hint', "messageInput.placeholder==='' && messageInput.value==='还没写完'");
+    await run(`applyChatState({activeSessionId:'another',messages:[{sessionId:'first',role:'user',content:'上一句'},{sessionId:'another',role:'assistant',content:'我在。'}]})`);
+    await check('rolling into the next segment retains the draft and original message identities', "messageInput.value==='还没写完' && messagesElement.querySelector('.message--user').dataset.sessionId==='first' && messagesElement.querySelector('.message--assistant').dataset.sessionId==='another'");
     const pet=new BrowserWindow({width:260,height:270,useContentSize:true,show:false,webPreferences:{contextIsolation:true,sandbox:true}});
     await pet.loadFile(path.join(__dirname,'../src/renderer/index.html'));await wait(500);
     assert.match(await pet.webContents.executeJavaScript(`document.getElementById('speech-text').textContent`),/双击.*聊/);checks.push('first-run pet points to chat');

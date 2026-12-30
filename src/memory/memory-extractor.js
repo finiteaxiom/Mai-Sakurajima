@@ -1,6 +1,10 @@
 // 从用户话语按规则提取记忆候选，并提供原话证据及长期性检查。候选还须经过 Main 的合并规则。
 const { canonicalizeMemoryKey } = require('./memory-engine');
 
+function memoryLooksSensitive(value) {
+  return /\bsk-[a-z0-9_-]+|api\s*key|密码|口令|验证码|身份证|银行卡|信用卡|私钥|助记词/i.test(value);
+}
+
 function cleanEvidence(value) {
   return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 240);
 }
@@ -242,6 +246,7 @@ function extractExplicitMemoryCandidates(value) {
 }
 
 module.exports = {
+  memoryLooksSensitive,
   cleanEvidence,
   hasStatementEvidence,
   evidenceAppearsInSource,

@@ -242,9 +242,8 @@ function updateMindAfterTurn(currentMind, input = {}) {
   const energyDelta = Number.isFinite(requestedEnergyDelta)
     ? clamp(requestedEnergyDelta * 0.15, -1.5, 1.5)
     : naturalEnergyDelta;
-  const pendingQuestion = String(
-    meta.pendingQuestion || extractQuestion(input.reply?.content)
-  ).trim().slice(0, 180);
+  // 只有用户实际看见的问句才可能在等回答。
+  const pendingQuestion = extractQuestion(input.reply?.content);
   const topic = String(meta.topic || input.topic || mind.activeTopic)
     .replace(/\s+/g, ' ')
     .trim()

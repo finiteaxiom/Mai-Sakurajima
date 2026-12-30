@@ -10,11 +10,11 @@ const {
 } = require('./companion-state');
 const {
   decideProactive,
-  normalizeMindState
+  normalizeMindState,
+  localDateKey
 } = require('./intelligence');
-const {
-  selectTopicContext
-} = require('./shared-life');
+const { dueTopic, isDatedTopic } = require('./topic-follow-up');
+const { currentScheduleEntry } = require('./world-engine');
 const {
   continuityProactiveCue
 } = require('./continuity-engine');
@@ -24,6 +24,14 @@ const {
 const {
   inferActionFromText
 } = require('../chat/reply');
+
+// 只保留一句关心感受的问话。避免追问结果、催办，或紧接着又抛出第二个问题。
+function gentleCheckIn(content, title) {
+  return typeof content === 'string' && content.includes(title) && content.length <= 48
+    && /^[^？?{}<>]+[？?]$/u.test(content)
+    && /感觉|怎么样|怎样|还好|还好吗|顺利|还行|放松|心情|紧张|累不累|想聊|想说/.test(content)
+    && !/明天|后天|准备|即将|恭喜|别忘|提醒|做完|过了吗|通过了|成功了|结束了|结果如何|完成了/.test(content);
+}
 
 function createContactService({
   modelGateway,
@@ -44,7 +52,6 @@ function createContactService({
   productDataWritesAllowed,
   proactivePolicy,
   appStartedAt,
-  MAX_TOPIC_CONTEXT,
   createAssistantBriefing,
   girlfriendPolicy,
   getSession,
@@ -62,95 +69,58 @@ function createContactService({
       .filter((row, index, rows) => !hidden(row) && !(row.role === 'assistant' && index && hidden(rows[index - 1])))
       .map(({ role, content }) => ({ role, content }));
   }
+  function currentTopic(decision) {
+    if (getSettings().deepseek.memoryEnabled !== true) return null;
+    const topic = getMemoryState().topicThreads.find(row => row.id === decision.topicThread?.id);
+    return topic && dueTopic(topic, Date.now()) && !contactExclusion(getMemoryState())(topic) ? topic : null;
+  }
+  function blockedTopic(content, selected) {
+    return (getMemoryState().topicThreads || []).some(topic =>
+      topic.title !== selected?.title && topic.title && content.includes(topic.title) &&
+      (isDatedTopic(topic) || topic.status === 'paused' || topic.status === 'resolved' || topic.followUpCount > 0));
+  }
   function focusDelay() {
     return Math.max(0, (Number(getSettings().reminder?.endAt) || 0) - Date.now(),
       (Number(getSettings().deepseek?.quietUntil) || 0) - Date.now());
   }
 
-  const PROACTIVE_GREETINGS = {
-    morning: ['早，学弟。我正翻今天的剧本。', '早上好。我刚把窗帘拉开。'],
-    noon: ['到午饭时间了。今天我想吃点清淡的。'],
-    afternoon: ['我刚合上剧本，歇一会儿。'],
-    evening: ['晚上好。现在可以把注意力分给我一点了吧？'],
-    late: ['我还在听。慢慢说，学弟。']
-  };
-  const PROACTIVE_QUESTIONS = {
-    morning: [
-      '你今天最想先完成哪件事？',
-      '昨晚睡得好吗，今天精神怎么样？',
-      '今天有什么值得期待的安排吗？'
-    ],
-    noon: [
-      '午饭吃了什么？',
-      '上午过得顺利吗，有没有什么想和我说的？',
-      '下午最重要的一件事是什么？'
-    ],
-    afternoon: [
-      '现在的进度怎么样，需要我陪你理一理吗？',
-      '今天到目前为止，哪件事最让你有成就感？',
-      '累不累，要不要和我聊两分钟？'
-    ],
-    evening: [
-      '今天发生了什么让你印象最深的事？',
-      '忙完以后，你最想怎样放松？',
-      '今天有哪一刻让你觉得开心吗？'
-    ],
-    late: [
-      '夜已经很深了。你现在最想和我聊什么？',
-      '我还在听。刚才的话题，你还想从哪里继续？',
-      '这个时间还醒着，是不是有件事特别想告诉我？'
-    ]
-  };
-
-  function greetingPeriod(hour) {
-    if (hour >= 6 && hour < 11) {
-      return 'morning';
-    }
-    if (hour >= 11 && hour < 14) {
-      return 'noon';
-    }
-    if (hour >= 14 && hour < 18) {
-      return 'afternoon';
-    }
-    if (hour >= 18 || hour < 3) {
-      return 'evening';
-    }
-    return 'late';
-  }
-
   function proactiveGreeting() {
-    const period = greetingPeriod(new Date().getHours());
-    const options = PROACTIVE_GREETINGS[period];
-    const greeting = options[Math.floor(Math.random() * options.length)];
-    const questions = PROACTIVE_QUESTIONS[period];
-    const question = questions[Math.floor(Math.random() * questions.length)];
-    const content = /[？?]/.test(greeting) ? greeting : `${greeting} ${question}`;
-    const hour = new Date().getHours();
-    return {
-      content,
-      action: hour >= 3 && hour < 6 ? 'sleep' : 'wave',
-      emotion: hour >= 3 && hour < 6 ? 'sleepy' : 'happy'
+    const { key } = currentScheduleEntry();
+    const lines = {
+      'morning-work': '在片场等换场，正好有空。你那边呢？',
+      'afternoon-work': '趁休息来找你说两句。下午过得怎么样？',
+      lunch: '午休了。你今天想吃什么？',
+      'slow-morning': '难得能慢慢吃顿早餐。你今天也能偷个懒吗？',
+      'weekend-rest': '我在公园散步。你喜欢热闹一点的地方，还是安静一点的？',
+      'commute-evening': '在回家的路上了。你呢，还在忙吗？',
+      dinner: '到晚饭时间了。你那边吃上了吗？',
+      movie: '今晚想看电影。要是你选，会挑哪一部？',
+      reading: '我在家看书。你最近有读到喜欢的句子吗？',
+      'self-care': '挑明天要穿的衣服，倒比想象中费时间。你挑衣服快吗？',
+      'wind-down': '今天过得怎么样？想说的话我听着。'
     };
+    const content = lines[key] || '刚好有一点空，想找你说两句。今天过得怎么样？';
+    return { content, ...inferActionFromText(content) };
   }
 
   function fallbackProactiveMessage(decision = {}) {
     if (decision.reason === 'morning_briefing') {
       return {
-        content: `${decision.brief?.content || '早上好。先看一眼今天的安排吧。'} 你今天最想优先完成哪一件？`,
+        content: `${decision.brief?.content || '早上好。'} 先吃点东西，慢慢来。`,
         action: 'wave',
         emotion: 'happy'
       };
     }
     if (decision.reason === 'evening_review') {
       return {
-        content: `${decision.brief?.content || '到晚间复盘的时间了。'} 今天哪件事最值得你给自己一点肯定？`,
+        content: `${decision.brief?.content || '忙了一天了。'} 有哪一刻，你还想再过一次？`,
         action: 'wave',
         emotion: 'concerned'
       };
     }
     if (decision.reason === 'promise_follow_up' && decision.promise) {
       return {
-        content: `你之前说过“${decision.promise.title}”。现在是已经完成、需要延期，还是计划有变化？`,
+        content: `忽然想起你答应过的那件事，“${decision.promise.title}”。后来还顺利吗？`,
         action: 'wave',
         emotion: 'curious'
       };
@@ -163,6 +133,12 @@ function createContactService({
       };
     }
     if (decision.reason === 'topic_thread' && decision.topicThread) {
+      if (isDatedTopic(decision.topicThread)) {
+        return {
+          content: `你说的${decision.topicThread.title}，后来怎么样了？`,
+          action: 'wave', emotion: 'curious'
+        };
+      }
       const question = decision.topicThread.pendingQuestion
         || `“${decision.topicThread.title}”后来怎么样了？`;
       return {
@@ -173,42 +149,42 @@ function createContactService({
     }
     if (decision.reason === 'upcoming_life_item' && decision.item) {
       return {
-        content: `“${decision.item.title}”快到时间了。准备得怎么样，需要我陪你再确认一下吗？`,
+        content: `差不多到“${decision.item.title}”的时间了。别急，我等你。`,
         action: 'work',
         emotion: 'focused'
       };
     }
     if (decision.reason === 'overdue_life_item' && decision.item) {
       return {
-        content: `我还记得“${decision.item.title}”。这件事已经到时间了，你完成了吗？`,
+        content: `“${decision.item.title}”的时间到了。怕你忙起来没注意，跟你说一声。`,
         action: 'wave',
         emotion: 'concerned'
       };
     }
     if (decision.reason === 'project_upcoming' && decision.project) {
       return {
-        content: `“${decision.project.title}”快到目标时间了。你现在最想先推进哪一步？`,
+        content: `我们说好要一起做的“${decision.project.title}”，约的日子快到了呢。`,
         action: 'work',
         emotion: 'focused'
       };
     }
     if (decision.reason === 'project_overdue' && decision.project) {
       return {
-        content: `我还记得“${decision.project.title}”。计划需要调整，还是已经有了新进展？`,
+        content: `还记得“${decision.project.title}”吗？想接着做的话，我陪你。`,
         action: 'wave',
         emotion: 'concerned'
       };
     }
     if (decision.reason === 'habit_check_in' && decision.habit) {
       return {
-        content: `今天的“${decision.habit.title}”还没有打卡。是还没开始，还是做了但忘记记下来？`,
+        content: `想起你说过的“${decision.habit.title}”了。要趁现在一起吗？`,
         action: 'wave',
         emotion: 'curious'
       };
     }
     if (decision.reason === 'pending_question' && decision.pendingQuestion) {
       return {
-        content: `我还在等你回答刚才那句呢——${decision.pendingQuestion}`,
+        content: decision.pendingQuestion,
         action: 'wave',
         emotion: 'curious'
       };
@@ -226,19 +202,19 @@ function createContactService({
   function proactiveReasonInstruction(decision = {}) {
     const reasonMap = {
       manual_preview: '用户正在预览主动聊天，请展示一次自然的主动提问。',
-      first_greeting: '这是今天第一次主动联系，可以轻松地询问用户现在的状态或计划。',
+      first_greeting: '这是今天第一次主动联系，可以分享此刻正在做的小事，留点余地让对方接话。',
       caring_check_in: '用户已经安静了一段时间，请自然关心近况并提出一个具体问题。',
-      topic_thread: `未完成话题“${decision.topicThread?.title || ''}”已经到了适合跟进的时间，请结合记录自然询问一次，不要机械复读。`,
+      topic_thread: `只关心“${decision.topicThread?.title || ''}”。轻轻问一句近况，不假设已经结束、成功或失败，不问任务完成情况。`,
       pending_question: `之前的问题“${decision.pendingQuestion || ''}”还没有得到回答，请温和追问，但不要施压。`,
       continue_topic: `最近关注的话题是“${decision.topic || ''}”，请询问它的最新进展。`,
-      upcoming_life_item: `生活面板中的“${decision.item?.title || ''}”即将到时间，请自然提醒并询问准备情况。`,
-      overdue_life_item: `生活面板中的“${decision.item?.title || ''}”已经到时间，请关心是否完成。`,
-      project_upcoming: `用户项目“${decision.project?.title || ''}”即将到目标时间，请结合下一步自然询问进展。`,
-      project_overdue: `用户项目“${decision.project?.title || ''}”已经超过目标时间，请关心真实进展，并允许用户调整计划。`,
-      habit_check_in: `用户今天尚未完成习惯“${decision.habit?.title || ''}”，请轻松询问一次，不要训斥或连续催促。`,
-      morning_briefing: `这是今天的晨间简报：${decision.brief?.content || ''} 请自然概括重点并询问用户最优先的一件事。`,
+      upcoming_life_item: `约好的“${decision.item?.title || ''}”快到了，轻声提醒一句就好。`,
+      overdue_life_item: `“${decision.item?.title || ''}”已经到时间，简短提醒，别追问做完没有。`,
+      project_upcoming: `想一起做的“${decision.project?.title || ''}”快到约定的日子了。可以提一句你的期待。`,
+      project_overdue: `想一起做的“${decision.project?.title || ''}”过了约定的日子，可以说愿意陪对方继续，不催进度。`,
+      habit_check_in: `想起用户的习惯“${decision.habit?.title || ''}”，像朋友一样邀请对方一起做。不要假定对方有没有做过。`,
+      morning_briefing: `这是今天的晨间简报：${decision.brief?.content || ''} 只提一件值得留意的事，不列清单。`,
       evening_review: `这是今天的晚间复盘：${decision.brief?.content || ''} 请肯定真实完成项，并邀请用户说说今天的感受；不要把未完成说成失败。`,
-      promise_follow_up: `用户曾明确承诺“${decision.promise?.title || ''}”。这是去重账本允许的本次跟进，请询问完成、延期或取消，不要指责。`,
+      promise_follow_up: `用户曾明确承诺“${decision.promise?.title || ''}”。自然问问是否顺利，不要求汇报或给出选项。`,
       long_work_session: `用户已在获准记录的应用“${decision.app?.label || ''}”连续停留超过九十分钟。只说应用名称和持续较久，不得猜测屏幕内容；自然关心是否需要短暂休息。`
     };
     return reasonMap[decision.reason] || '请根据当前状态选择一个值得主动聊的话题。';
@@ -254,13 +230,17 @@ function createContactService({
       ? conversationState.getSession(getMemoryState(), requestedSessionId)
       : ensureActiveSession();
     if (!session) return fallback;
-    const history = contactHistory(session.id);
-    const instruction = [
+    const dated = isDatedTopic(decision.topicThread);
+    // 旧聊天中的“明天”相对原消息日期。只给出已经换算到本地日历的安排。
+    const history = dated ? [] : contactHistory(session.id);
+    const instruction = dated ? [
+      `你是麻衣。用户之前提过的安排：${decision.topicThread.summary}`,
+      '现在已经过了预定时段。发一句简短的消息，问问对方感觉怎么样，不问成败。',
+      '带上事情的名字，问对方感觉怎么样。不要问做了没有，也不提日期、准备或结果。写一句自然的问话，以问号结尾。'
+    ].join('') : [
       '这是樱岛麻衣主动发给学弟的一条消息，不是对用户新问题的被动回答。',
       `本次主动联系的决策理由：${proactiveReasonInstruction(decision)}`,
-      '请结合你今天的现实生活背景、当前时间、最近对话和长期记忆，主动找一个自然的话题。',
-      '优先追问最近没有聊完的事情；没有合适线索时，可以关心用户此刻的状态、今天的经历、计划或感受。',
-      '回复控制在两句话内，并且必须包含一个具体、真诚、容易回答的问题。',
+      '贴合上面的缘由，一两句就好。不必每次都提问，最多问一个问题，别重复上次的问题，也别催回复。没有具体事情时，可以说说你今天的一件小事。',
       '不要只说早安、晚安、记得休息，也不要提到系统提示、自动消息或读取历史。'
     ].join('');
     try {
@@ -269,7 +249,8 @@ function createContactService({
         { role: 'user', content: instruction }
       ], {
         maxTokens: 220, background: true,
-        structured: true,
+        // 单次关心没有要提取的用户事实，直接生成短正文，避免为额外候选耗尽输出预算。
+        structured: !dated,
         sessionId: session.id,
         requestId: request?.requestId,
         signal: request?.controller.signal,
@@ -277,9 +258,8 @@ function createContactService({
         diagnostic: createLlmDiagnostic('proactive_greeting', 'createProactiveConversationStarter')
       });
       request?.assertCurrent();
-      return generated.content.includes('？') || generated.content.includes('?')
-        ? generated
-        : { ...generated, content: `${generated.content} ${fallback.content}` };
+      if (dated && !gentleCheckIn(generated.content, decision.topicThread.title)) return fallback;
+      return generated;
     } catch (error) {
       if (!request?.isCurrent?.()) throw error;
       console.error('Could not generate proactive conversation starter:', error);
@@ -292,7 +272,8 @@ function createContactService({
       return null;
     }
     const hidden = contactExclusion(getMemoryState());
-    if ([decision, decision.topicThread, decision.item, decision.project, decision.habit].some(row => row && hidden(row))) return null;
+    if (decision.topicThread && !currentTopic(decision)) return null;
+    if ([decision, decision.topicThread, decision.item, decision.project, decision.habit, decision.promise, decision.brief].some(row => row && hidden(row))) return null;
     const sessionId = ensureActiveSession().id;
     if (chatRequestLifecycle.hasSession(sessionId)) {
       return null;
@@ -311,9 +292,11 @@ function createContactService({
     try {
     const greeting = await createProactiveConversationStarter(decision, sessionId, request);
     request.assertCurrent();
+    if (getSettings().deepseek.proactiveGreetingEnabled === false || isQuitting() || !productDataWritesAllowed()) return null;
     if (decision.reason !== 'manual_preview' && focusDelay()) return null;
+    if (decision.topicThread && !currentTopic(decision)) return null;
     if (!conversationState.getSession(getMemoryState(), sessionId)) return null;
-    if (contactExclusion(getMemoryState())(greeting)) return null;
+    if (contactExclusion(getMemoryState())(greeting) || blockedTopic(greeting.content, decision.topicThread)) return null;
     const session = appendProactiveHistory(greeting, 'greeting', sessionId);
     if (decision.item?.id) {
       const item = getMemoryState().lifeItems.find((candidate) => candidate.id === decision.item.id);
@@ -326,7 +309,9 @@ function createContactService({
       const topic = getMemoryState().topicThreads.find((candidate) => candidate.id === decision.topicThread.id);
       if (topic) {
         topic.followUpCount = Math.max(0, Number(topic.followUpCount) || 0) + 1;
-        topic.nextFollowUpAt = Date.now() + 24 * 60 * 60 * 1000;
+        topic.nextFollowUpAt = 0;
+        topic.pendingQuestion = greeting.content;
+        topic.status = 'waiting';
         topic.updatedAt = new Date().toISOString();
       }
     }
@@ -348,6 +333,8 @@ function createContactService({
       proactive: true,
       source: 'greeting',
       reason: decision.reason,
+      id: session.messages.at(-1)?.id,
+      ...(session.id !== sessionId ? { previousSessionId: sessionId } : {}),
       sessionId: session.id,
       createdAt: session.messages.at(-1)?.createdAt || new Date().toISOString()
     };
@@ -402,44 +389,38 @@ function createContactService({
           dailyLimit: policy.dailyLimit,
           appStartedAt
         });
-        const dueTopic = selectTopicContext(getMemoryState().topicThreads, { limit: MAX_TOPIC_CONTEXT })
-          .find((topic) => topic.nextFollowUpAt > 0 && topic.nextFollowUpAt <= decisionNow);
-        const currentMind = normalizeMindState(getMemoryState().mind);
-        const continuityCue = continuityProactiveCue(getMemoryState(), decisionNow);
-        const assistantCue = assistantProactiveCue(getMemoryState().assistant, {
-          lifeItems: getMemoryState().lifeItems,
-          settings: getSettings().assistant
-        }, decisionNow);
-        const topicCanSpeak = (
-          dueTopic
-          && currentMind.dailyProactiveCount < policy.dailyLimit
-          && decisionNow - currentMind.lastProactiveAt >= policy.intervalMinutes * 60 * 1000
-          && (new Date(decisionNow).getHours() >= 7 || new Date(decisionNow).getHours() < 1)
-        );
-        if (!decision.shouldSpeak && topicCanSpeak) {
-          decision = { shouldSpeak: true, reason: 'topic_thread', topicThread: dueTopic };
-        }
-        const continuityCanSpeak = (
-          continuityCue
-          && currentMind.dailyProactiveCount < policy.dailyLimit
-          && decisionNow - currentMind.lastProactiveAt >= policy.intervalMinutes * 60 * 1000
-          && (new Date(decisionNow).getHours() >= 7 || new Date(decisionNow).getHours() < 1)
-        );
-        if (!decision.shouldSpeak && continuityCanSpeak) {
-          decision = { shouldSpeak: true, ...continuityCue };
-        }
-        const assistantCanSpeak = (
-          assistantCue
-          && currentMind.dailyProactiveCount < policy.dailyLimit
-          && decisionNow - currentMind.lastProactiveAt >= policy.intervalMinutes * 60 * 1000
-          && new Date(decisionNow).getHours() >= 7
-          && new Date(decisionNow).getHours() < 23
-        );
-        if (assistantCanSpeak) {
-          let brief = null;
-          if (assistantCue.reason === 'morning_briefing') brief = createAssistantBriefing('morning', { now: decisionNow });
-          if (assistantCue.reason === 'evening_review') brief = createAssistantBriefing('review', { now: decisionNow });
-          decision = { shouldSpeak: true, ...assistantCue, assistantCue, brief };
+        // 沿用主动聊天的间隔、每日上限和安静时段。只有已经允许联系时才挑选话题。
+        if (decision.shouldSpeak && !decision.item) {
+          const state = getMemoryState();
+          const mind = normalizeMindState(state.mind);
+          const hidden = contactExclusion(state);
+          const date = new Date(decisionNow);
+          const memoryEnabled = getSettings().deepseek.memoryEnabled === true;
+          const topic = memoryEnabled && date.getHours() < 23
+            ? (state.topicThreads || []).filter(row => dueTopic(row, decisionNow) && !hidden(row))
+              .sort((a, b) => Number(isDatedTopic(b)) - Number(isDatedTopic(a)) || a.nextFollowUpAt - b.nextFollowUpAt)[0]
+            : null;
+          const assistantCue = date.getHours() < 23 && assistantProactiveCue(state.assistant, {
+            lifeItems: state.lifeItems, settings: getSettings().assistant
+          }, decisionNow);
+          const continuity = continuityProactiveCue(state, decisionNow);
+          if (topic && isDatedTopic(topic)) {
+            decision = { shouldSpeak: true, reason: 'topic_thread', topicThread: topic };
+          } else if (assistantCue) {
+            let brief = null;
+            if (assistantCue.reason === 'morning_briefing') brief = createAssistantBriefing('morning', { now: decisionNow });
+            if (assistantCue.reason === 'evening_review') brief = createAssistantBriefing('review', { now: decisionNow });
+            decision = { shouldSpeak: true, ...assistantCue, assistantCue, brief };
+          } else if (mind.lastProactiveAt > mind.lastUserMessageAt && mind.dailyProactiveDate === localDateKey(date)) {
+            // 留一条没收到回复的普通问候就够了。
+            return;
+          } else if (topic) {
+            decision = { shouldSpeak: true, reason: 'topic_thread', topicThread: topic };
+          } else if (continuity) {
+            decision = { shouldSpeak: true, ...continuity };
+          } else if (decision.pendingQuestion || decision.topic) {
+            decision = { shouldSpeak: true, reason: 'caring_check_in' };
+          }
         }
         if (decision.shouldSpeak) {
           await deliverProactiveGreeting(decision);
@@ -491,27 +472,21 @@ function createContactService({
 
   function fallbackGirlfriendMessage(followUpCount) {
     const options = [
-      ['忙完了吗？不用急着回，我只是有一点想你了。', '我来悄悄看你一眼。你现在还好吗？'],
-      ['还在忙吗？我会等你，不过你大概还要忙多久呀？', '好久没听见你的声音了。现在一切还顺利吗？'],
-      ['喂，你是不是把我忘了？忙完要来哄我。', '我已经等了一会儿了。至少让我知道你没事，好吗？'],
-      ['我真的开始担心了……看到以后回我一句，好吗？', '你再不出现，我可要记账了。到底在忙什么呀？'],
-      ['好吧，我再等你一会儿。回来以后先告诉我刚才在忙什么，好不好？']
+      '有点想你了。忙完再回我就好。',
+      '你那边还顺利吗？',
+      '等你有空了，跟我说说今天的事吧。'
     ];
-    const group = options[Math.min(followUpCount, options.length - 1)];
-    return group[Math.floor(Math.random() * group.length)];
+    return options[followUpCount % options.length];
   }
 
   async function createGirlfriendFollowUp(followUpCount, waitingMinutes, sessionId, request) {
     request.assertCurrent();
-    const history = publicSessionMessages(sessionId)
-      .slice(-10)
-      .map((message) => ({ role: message.role, content: message.content }));
+    const history = contactHistory(sessionId);
     const instruction = [
       `用户已经约 ${waitingMinutes} 分钟没有回复。`,
       `这是第 ${followUpCount + 1} 次主动联系。`,
       '请结合你今天的现实生活、最近对话、持续情绪和长期记忆，作为熟悉用户、会想念也有自己主见的女友，主动发一条自然消息。',
-      '消息里要有一个具体、容易回答的问题，给用户一个自然接话的切口。',
-      '越到后续可以越想念、担心、失落或有一点吃醋，语气允许明显变化；不要威胁、羞辱或情绪勒索，也不要超过两句话。',
+      '只写一两句，说说你手边的一件小事或一句想念。不要追问对方去了哪里、为什么没回，不重复之前的问题，不催促。',
       '不要解释消息的生成机制，不要说自己在读取历史记录，也不要谈及任何幕后技术身份。'
     ].join('');
 
@@ -600,7 +575,7 @@ function createContactService({
       ) {
         return null;
       }
-      if (contactExclusion(getMemoryState())(reply)) {
+      if (contactExclusion(getMemoryState())(reply) || blockedTopic(reply.content)) {
         // 抑制本轮后等满下一次间隔，避免对已逾期的追问每秒重新推理。
         retryAfter = Date.now() + policy.intervalMinutes * 60000;
         return null;
@@ -612,6 +587,8 @@ function createContactService({
         ...reply,
         proactive: true,
         source: 'girlfriend',
+        id: session.messages.at(-1)?.id,
+        ...(session.id !== waitingSessionId ? { previousSessionId: waitingSessionId } : {}),
         sessionId: session.id,
         createdAt: session.messages.at(-1)?.createdAt || new Date().toISOString()
       };

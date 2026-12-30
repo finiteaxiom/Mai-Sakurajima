@@ -101,6 +101,9 @@
   $('visit-mai').onclick = () => {
     if (!room.hidden) return;
     previousScroll = $('messages').scrollTop;
+    // 翻到很早的记录时，末尾的气泡可能尚未挂载。先让列表渲染最新一页。
+    window.maiPresentation.scrollLatest(true);
+    $('messages').dispatchEvent(new Event('scroll'));
     setView(true);
     tick();
     interval = setInterval(tick, 1000);

@@ -126,6 +126,8 @@ contextBridge.exposeInMainWorld('maiPet', {
   onQuietChanged: callback => ipcRenderer.on('chat:quiet-changed', (_event, value) => callback(value)),
   getChatHistory: () => ipcRenderer.invoke('chat:get-history'),
   getChatState: () => ipcRenderer.invoke('chat:get-state'),
+  getChatTimeline: (input) => ipcRenderer.invoke('chat:get-timeline', input),
+  deleteChatMessages: (input) => ipcRenderer.invoke('chat:delete-messages', input),
   newChatSession: () => ipcRenderer.invoke('chat:new-session'),
   selectChatSession: (id) => ipcRenderer.invoke('chat:select-session', id),
   renameChatSession: (id, title) => ipcRenderer.invoke('chat:rename-session', id, title),

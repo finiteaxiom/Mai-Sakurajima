@@ -138,6 +138,19 @@ function createSharedLifeService({
     const candidateSessions = requestedSessionId
       ? [getSession(requestedSessionId), ...data.memory.sessions.filter((session) => session.id !== requestedSessionId)].filter(Boolean)
       : data.memory.sessions;
+    if (input.readOnly === true) {
+      // 旧证据可能只有原文。已有消息标识时不回退到别处的同名原话。
+      for (const session of candidateSessions) {
+        const message = session.messages.find(item => requestedMessageId
+          ? item.id === requestedMessageId
+          : evidence && item.role === 'user' && evidenceAppearsInSource(evidence, item.content));
+        if (message) return {
+          found: true, targetMessageId: message.id, targetSessionId: session.id,
+          activeSessionId: data.memory.activeSessionId
+        };
+      }
+      return { found: false, targetMessageId: '', targetSessionId: '', activeSessionId: data.memory.activeSessionId };
+    }
     for (const session of candidateSessions) {
       const message = session.messages.find((item) => (
         (requestedMessageId && item.id === requestedMessageId)

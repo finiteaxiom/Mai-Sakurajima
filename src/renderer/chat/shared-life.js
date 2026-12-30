@@ -53,13 +53,14 @@ const TIMELINE_TYPE_LABELS = {
   moment: '私人动态',
   task: '生活事项',
   relationship: '人物关系',
-  project: '共同计划',
+  project: '一起做的事',
   habit: '持续习惯',
   manual: '手动记录'
 };
 
 async function locateOriginalSource(source = {}) {
   const result = await api.locateSource({
+    readOnly: true,
     sessionId: source.sessionId || source.sourceSessionId,
     messageId: source.messageId || source.sourceMessageId,
     evidence: source.evidence
@@ -68,16 +69,7 @@ async function locateOriginalSource(source = {}) {
     window.maiPages.notify('这条内容对应的历史对话可能已经被删除，暂时无法定位原话。',true);
     return;
   }
-  applyChatState(result);
-  closeSharedLife();
-  closeMemory();
-  setTimeout(() => {
-    const target = messagesElement.querySelector(`[data-message-id="${CSS.escape(result.targetMessageId)}"]`);
-    if (!target) return;
-    target.classList.add('message--source-highlight');
-    target.scrollIntoView({ behavior: document.body.dataset.maiMotion === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant', block: 'center' });
-    setTimeout(() => target.classList.remove('message--source-highlight'), 2200);
-  }, 80);
+  await revealLetter(result.targetMessageId, result.targetSessionId);
 }
 
 function renderLifeHubCollections() {
@@ -101,7 +93,7 @@ function renderLifeHubCollections() {
     const summary = document.createElement('p');
     summary.textContent = entry.summary;
     const meta = document.createElement('small');
-    meta.textContent = `${sharedLifeDate(entry.occurredAt)} · ${TIMELINE_TYPE_LABELS[entry.type] || entry.type} · 重要度 ${entry.importance || 1}/5`;
+    meta.textContent = `${sharedLifeDate(entry.occurredAt)} · ${TIMELINE_TYPE_LABELS[entry.type] || entry.type}`;
     content.append(title, summary, meta);
     const actions = document.createElement('div');
     actions.className = 'hub-item__actions';
@@ -122,7 +114,7 @@ function renderLifeHubCollections() {
     const notes = document.createElement('p');
     notes.textContent = person.notes || (person.manual ? '手动确认的人物关系' : '来自对话中的明确关系');
     const meta = document.createElement('small');
-    meta.textContent = `${person.manual ? '手动确认' : `可信度 ${Math.round((person.confidence || 0) * 100)}%`} · 最近提及 ${sharedLifeDate(person.lastSeenAt)}`;
+    meta.textContent = `${person.manual ? '手动确认' : '聊起过的人'} · 最近提及 ${sharedLifeDate(person.lastSeenAt)}`;
     content.append(title, notes, meta);
     const actions = document.createElement('div');
     actions.className = 'hub-item__actions';
@@ -234,7 +226,7 @@ function renderContinuityCollections() {
   projectsEmpty.classList.toggle('memory-empty--hidden', projects.length > 0);
   habitsEmpty.classList.toggle('memory-empty--hidden', habits.length > 0);
   reviewEmpty.classList.toggle('memory-empty--hidden', reviews.length > 0);
-  projectsSummary.textContent = activeCount ? `有 ${activeCount} 个计划正在进行。` : '暂时没有进行中的计划。';
+  projectsSummary.textContent = activeCount ? `有 ${activeCount} 个计划正在进行。` : '有没有想和麻衣一起做的事？';
   habitsSummary.textContent = `追踪 ${habits.filter(item => item.active).length} 个习惯，今天还剩 ${continuityState.summary?.dueHabits || 0} 项。`;
   reviewSummary.textContent = reviews.length
     ? `有 ${reviews.length} 条记忆需要你确认。`
@@ -252,15 +244,13 @@ function renderContinuityCollections() {
     const outcome = document.createElement('p');
     outcome.textContent = project.outcome;
     const meta = document.createElement('small');
-    meta.textContent = `${PROJECT_STATUS_LABELS[project.status] || project.status} · 优先级 ${project.priority}/5 · 进度 ${project.progress || 0}%${project.targetAt ? ` · 目标 ${sharedLifeDate(project.targetAt)}` : ''}`;
-    const progress = document.createElement('div');
-    progress.className = 'continuity-progress';
-    const progressBar = document.createElement('i');
-    progressBar.style.width = `${Math.max(0, Math.min(100, Number(project.progress) || 0))}%`;
-    progress.appendChild(progressBar);
+    const done = project.steps?.filter(step => step.status === 'done') || [];
+    meta.textContent = [project.status === 'active' ? '' : PROJECT_STATUS_LABELS[project.status],
+      project.targetAt && sharedLifeDate(project.targetAt), done.length && '已完成 · ' + done.map(step => step.title).join('、')
+    ].filter(Boolean).join(' · ');
     content.append(title);
     if (project.outcome) content.append(outcome);
-    content.append(meta, progress);
+    if (meta.textContent) content.append(meta);
     if (project.steps?.length) {
       const nextStep = project.status === 'active' && project.steps.find(step => step.status !== 'done');
       const steps = document.createElement('details');
@@ -307,9 +297,9 @@ function renderContinuityCollections() {
     if (project.source?.messageId || project.source?.evidence) {
       actions.append(miniAction('查看原话', '回到计划来源消息', () => locateOriginalSource(project.source)));
     }
-    actions.append(miniAction('添加步骤', '为计划添加一个可执行步骤', async () => {
+    actions.append(miniAction('记下下一件事', '记下接下来想做的事', async () => {
       const values = await openInputDialog({
-        title: '添加步骤',
+        title: '记下下一件事',
         description: project.title,
         submitLabel: '添加',
         fields: [{ name: 'title', label: '下一步要做什么', maxLength: 120 }]
@@ -494,7 +484,7 @@ async function runContinuitySearch() {
       const snippet = document.createElement('p');
       snippet.textContent = result.snippet || '无补充内容';
       const meta = document.createElement('small');
-      meta.textContent = `${result.updatedAt ? sharedLifeDate(result.updatedAt) : '时间未知'} · 匹配度 ${Math.round(result.score || 0)}`;
+      meta.textContent = `${result.updatedAt ? sharedLifeDate(result.updatedAt) : '时间未知'}`;
       content.append(title, snippet, meta);
       const actions = document.createElement('div');
       actions.className = 'hub-item__actions';
@@ -537,7 +527,7 @@ async function addManualProject() {
       title,
       outcome: projectOutcomeInput.value.trim(),
       targetAt: projectTargetInput.value ? new Date(projectTargetInput.value).toISOString() : '',
-      priority: Number(projectPrioritySelect.value),
+      priority: 3,
       status: 'active'
     });
     projectTitleInput.value = '';
@@ -646,9 +636,9 @@ function renderSharedLife() {
 }
 
 const sharedGroups = {
-  plans: { title: '共同计划', art: 'campus', tabs: ['projects', 'habits'] },
-  memories: { title: '我们的回忆', art: 'ginkgo', tabs: ['timeline', 'search', 'people', 'episodes', 'topics'] },
-  management: { title: '记忆管理', art: 'station', tabs: ['review', 'digests', 'maintenance'] }
+  plans: { title: '想一起做的事', art: 'campus', tabs: ['projects', 'habits'] },
+  memories: { title: '我们的回忆', art: 'ginkgo', tabs: ['timeline', 'search', 'people', 'episodes', 'topics', 'digests'] },
+  management: { title: '记忆管理', art: 'station', tabs: ['review', 'maintenance'] }
 };
 const sharedEditors = { projects: '新建计划', habits: '添加习惯', people: '添加人物' };
 const sharedPrimary = document.getElementById('shared-primary');
@@ -706,6 +696,7 @@ function selectSharedLifeTab(section = 'projects') {
   const group = sharedGroups[page];
   sharedSection = section;
   sharedLifeOverlay.dataset.page = page;
+  sharedLifeOverlay.querySelector('.recall-links').hidden = page !== 'memories';
   document.getElementById('shared-life-title').textContent = group.title;
   sharedLifeOverlay.querySelector('.folio-art').dataset.art = group.art;
   for (const button of sharedLifeOverlay.querySelectorAll('[role="tab"]')) {
@@ -818,7 +809,7 @@ function renderAlbum() {
     const summary = document.createElement('p');
     summary.textContent = episode.summary;
     const meta = document.createElement('small');
-    meta.textContent = `${sharedLifeDate(episode.sourceCreatedAt || episode.createdAt)} · ${EPISODE_CATEGORY_LABELS[episode.category] || '共同回忆'} · 重要度 ${episode.importance || 1}/5`;
+    meta.textContent = `${sharedLifeDate(episode.sourceCreatedAt || episode.createdAt)} · ${EPISODE_CATEGORY_LABELS[episode.category] || '共同回忆'}`;
     content.append(title, summary, meta);
     const evidence = quoteOf(episode);
     if (evidence) {

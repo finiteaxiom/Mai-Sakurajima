@@ -5,6 +5,7 @@
   const latest = document.getElementById('scroll-latest');
   let following = true;
   let batch = false;
+  let measuredHeight = messages.clientHeight;
   const nearBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
   function scrollLatest(force = false) {
     if (batch) return;
@@ -12,9 +13,17 @@
     if (force) following = true;
     latest.hidden = nearBottom();
   }
-  messages.addEventListener('scroll', () => { following = nearBottom(); latest.hidden = following; }, { passive: true });
+  messages.addEventListener('scroll', () => {
+    // 缩小窗口也会派发 scroll。在原本跟随末尾时，先等布局稳定再判断。
+    if (following && messages.clientHeight !== measuredHeight) return;
+    following = nearBottom();
+    latest.hidden = following;
+  }, { passive: true });
   latest.addEventListener('click', () => scrollLatest(true));
-  const resize = new ResizeObserver(() => scrollLatest());
+  const resize = new ResizeObserver(() => {
+    measuredHeight = messages.clientHeight;
+    scrollLatest();
+  });
   resize.observe(messages);
   const content = new MutationObserver(() => scrollLatest());
   content.observe(messages, { childList: true, subtree: true, characterData: true });
@@ -71,8 +80,7 @@
   for (const { element } of pairs) layers.observe(element, { attributes: true, attributeFilter: ['class', 'hidden', 'aria-hidden'] });
   function onKey(event) {
     if (document.querySelector('dialog:modal')) return;
-    // The existing context-menu handler owns its Escape semantics above a drawer.
-    if (!document.getElementById('conversation-context-menu').classList.contains('conversation-context-menu--hidden')) return;
+    if (document.querySelector(':popover-open')) return;
     const top = stack.at(-1);
     if (!top) return;
     if (event.key === 'Escape' && top.element.querySelector('select:open')) {

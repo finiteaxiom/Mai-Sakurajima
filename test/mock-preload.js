@@ -1,4 +1,4 @@
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 const now = new Date().toISOString();
 const momentsState = {
@@ -206,6 +206,10 @@ contextBridge.exposeInMainWorld('maiPet', {
     avatarSelections: { ...mockConfig.avatarSelections, [target]: '' }
   }),
   getChatState: async () => ({ activeSessionId: 'preview', sessions: [], messages: [] }),
+  ...(process.argv.includes('--mai-timeline-fixture') ? {
+    getChatTimeline: input => ipcRenderer.invoke('fixture:timeline', input),
+    deleteChatMessages: selection => ipcRenderer.invoke('fixture:delete-messages', selection)
+  } : {}),
   newChatSession: async () => ({ activeSessionId: 'preview-new', sessions: [], messages: [] }),
   getMemories: async () => memories,
   correctMemory: async () => memories,

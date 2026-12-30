@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="chat/shared-pages.css">
     <link rel="stylesheet" href="chat/scene-tools.css">
     <link rel="stylesheet" href="chat/companion-ui.css">
+    <link rel="stylesheet" href="chat/letters.css">
   </head>
   <body class="ui-chat">
     <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true"></div>
@@ -40,9 +41,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
         </button>
         <h2 class="session-heading" id="page-heading" hidden></h2>
-        <h2 id="active-session-title" class="session-heading">新对话</h2>
+        <h2 id="active-session-title" class="session-heading">樱岛麻衣</h2>
         <div class="workspace-topbar__actions">
-          <button id="session-more" class="workspace-chrome-button" type="button" aria-label="会话选项" title="会话选项" aria-expanded="false" aria-controls="session-options">
+          <button id="session-more" class="workspace-chrome-button" type="button" aria-label="聊天选项" title="聊天选项" aria-expanded="false" aria-controls="session-options">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg>
           </button>
           <button id="view-picker" type="button" class="workspace-chrome-button" popovertarget="view-options">视图 ▾</button>
@@ -52,24 +53,19 @@
           <button id="low-power" type="button" aria-pressed="false">本次降低动效</button>
           </div>
           <div id="session-options" class="comfort-menu" popover>
-            <button type="button" id="current-pin" hidden>置顶对话</button>
-            <button type="button" id="current-rename" hidden>重命名</button>
+            <button type="button" id="history-button">查找聊天记录</button>
+            <button type="button" id="saved-letters">我的收藏</button>
             <button type="button" id="show-info">陪伴信息</button>
             <button type="button" id="temporary-open">临时聊聊</button>
             <button type="button" id="toggle-quiet">安静到明早 8 点</button>
             <button type="button" id="mark-place">下次从这里读</button>
             <button type="button" id="jump-place">回到书签</button>
             <button type="button" id="unmark-place">移除书签</button>
-            <button type="button" id="current-delete" hidden>删除对话</button>
           </div>
-          <button id="room-open" class="workspace-chrome-button" type="button" title="陪我一会儿" aria-label="陪我一会儿">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 1 1 16 0v9zM2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="10" r="1.4"/></svg>
-            <span>陪我一会儿</span>
-          </button>
           <button id="companion-inspector-toggle" class="workspace-chrome-button companion-inspector-toggle" type="button" aria-label="打开陪伴信息面板" title="陪伴信息" aria-controls="companion-context" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M9 4v16M13 9h3M13 13h3"></path></svg>
           </button>
-          <button id="workspace-search-button" class="workspace-chrome-button" type="button" aria-label="搜索历史对话" title="搜索与历史">
+          <button id="workspace-search-button" class="workspace-chrome-button" type="button" aria-label="查找聊天记录" title="查找聊天记录">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"></circle><path d="m16 16 4.1 4.1"></path></svg>
           </button>
         </div>
@@ -80,40 +76,19 @@
         <div class="sidebar-identity mode-feature mode-feature--chat">
           <button id="mai-avatar-button" class="portrait-wrap avatar-trigger" type="button" aria-label="更换麻衣头像" title="更换麻衣头像" aria-haspopup="dialog"><img id="portrait" src="../../assets/mai-profile.png" alt=""></button>
           <div class="identity">
-            <h1>Mai Sakurajima</h1>
+            <h1 id="mood-label">安静陪伴</h1>
             <p hidden><span id="connection-dot" class="connection-dot"></span><span id="connection-label">正在检查连接…</span></p>
-            <p id="mood-label" class="mood-label">安静陪伴</p>
+            <p id="side-day" class="mood-label"></p>
           </div>
         </div>
-<nav class="header-actions mode-feature mode-feature--chat" aria-label="主要功能"><button aria-label="清空当前上下文并开始新对话" class="icon-button nav-item nav-item--primary" data-label="新对话" id="new-chat-button" title="清空上下文 / 新对话" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v8a3.5 3.5 0 0 1-3.5 3.5H8L4 21v-4.4A3.5 3.5 0 0 1 2.5 14V7A2.5 2.5 0 0 1 5 4.5Z"></path><path d="M12 8v7M8.5 11.5h7"></path></svg>
-</button><details class="sidebar-group"><summary title="一起生活" aria-label="一起生活"><span class="sidebar-group-label">一起生活</span><span class="sidebar-group-compact" aria-hidden="true">生活</span></summary><div><button aria-label="生活陪伴" class="icon-button nav-item" data-label="生活陪伴" id="assistant-button" title="每日简报、专注与生活陪伴" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="m14.8 8.2-1.7 4.9-4.9 1.7 1.7-4.9 4.9-1.7Z"></path></svg>
-</button><button aria-label="日程与待办" class="icon-button nav-item" data-label="日程与待办" id="life-button" title="日程、待办与关系面板" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><rect height="15" rx="3" width="17" x="3.5" y="5.5"></rect><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h3M8 17h7"></path></svg>
-</button><section aria-labelledby="projects-heading" class="sidebar-section mode-feature mode-feature--chat">
-<div class="sidebar-section__heading"><button id="plans-button" type="button"><span id="projects-heading">共同计划</span></button><button aria-label="新建共同计划" id="shared-life-button" title="新建共同计划" type="button">＋</button></div>
-<div class="sidebar-collection" id="companion-plan-list"></div>
-<p class="sidebar-empty" id="companion-plan-empty">还没有共同计划</p>
-</section></div></details><details class="sidebar-group"><summary title="记忆与资料" aria-label="记忆与资料"><span class="sidebar-group-label">记忆与资料</span><span class="sidebar-group-compact" aria-hidden="true">资料</span></summary><div><button aria-label="长期记忆" class="icon-button nav-item" data-label="长期记忆" id="memory-button" title="长期记忆" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"></ellipse><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"></path><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"></path></svg>
-</button><button aria-label="个人资料库" class="icon-button nav-item" data-label="个人资料库" id="knowledge-button" title="个人资料库" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 4.5h5.2c1.5 0 2.8 1.2 2.8 2.8v12.2c0-1.5-1.2-2.8-2.8-2.8H4V4.5Z"></path><path d="M20 4.5h-5.2c-1.5 0-2.8 1.2-2.8 2.8v12.2c0-1.5 1.2-2.8 2.8-2.8H20V4.5Z"></path></svg>
-</button>
-<button class="icon-button nav-item" data-label="我们的回忆" aria-label="我们的回忆" id="memories-button" title="时间线、人物、相册和未完话题" type="button">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2"/></svg>
-</button>
-<button class="icon-button nav-item" data-label="记忆管理" aria-label="记忆管理" id="management-button" title="核验、整理与数据维护" type="button">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM2 3h20v4H2zM9 13l2 2 4-4"/></svg>
-</button>
-</div></details><button aria-label="私人朋友圈" class="icon-button nav-item" data-label="私人朋友圈" id="moments-button" title="麻衣的私人朋友圈" type="button">
-<svg aria-hidden="true" viewbox="0 0 24 24"><rect height="16" rx="4" width="17" x="3.5" y="4"></rect><circle cx="9" cy="9" r="1.5"></circle><path d="m5.5 17 4.3-4 2.8 2.5 2.3-2.1 3.6 3.6"></path></svg>
-</button></nav>
-        <section class="sidebar-section sidebar-section--recent mode-feature mode-feature--chat" aria-labelledby="recent-heading">
-          <div class="sidebar-section__heading"><span id="recent-heading">最近</span><button id="history-button" type="button" aria-label="查看全部历史对话" title="全部历史">•••</button></div>
-          <div id="recent-list" class="sidebar-collection"></div>
-          <p id="recent-empty" class="sidebar-empty">还没有历史对话</p>
-        </section>
+        <nav class="header-actions mode-feature mode-feature--chat" aria-label="主要功能">
+          <button id="chat-home" type="button" class="icon-button nav-item" data-label="聊天" title="聊天" aria-label="聊天" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 10 10 0 0 1-4-.8L3 21l1.4-4.5A8.5 8.5 0 0 1 3 11.5C3 .5 21 .5 21 11.5ZM8 11.5h.2m3.8 0h.2m3.8 0h.2"/></svg></button>
+          <button id="room-open" type="button" class="icon-button nav-item" data-label="陪我一会儿" title="陪我一会儿" aria-label="陪我一会儿" ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11a8 8 0 1 1 16 0v9M2 20h20M4 14h16M12 3v17"/><circle cx="16" cy="9" r="1.5"/></svg></button>
+          <button id="assistant-button" type="button" class="icon-button nav-item" data-label="一起生活" title="一起生活" aria-label="一起生活" ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8m-16-1v10h14V10M10 20v-6h4v6"/></svg></button>
+          <button id="memories-button" type="button" class="icon-button nav-item" data-label="我们的回忆" title="我们的回忆" aria-label="我们的回忆" ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zm0 14a2 2 0 0 1 2-2h13M10 4v7l2.5-2 2.5 2V4"/></svg></button>
+          <button id="moments-button" type="button" class="icon-button nav-item" data-label="麻衣的日常" title="麻衣的日常" aria-label="麻衣的日常" ><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 4-4 3 3 4-5 6 6"/></svg></button>
+        </nav>
+        <button type="button" id="life-button" class="next-date" hidden><span></span><strong></strong></button>
         </div>
         <div class="sidebar-tools mode-feature mode-feature--chat">
 
@@ -166,6 +141,7 @@
           <article class="message message--assistant"><div class="bubble">我在。今天发生了什么，想先从哪件事说起？</div></article>
         </section>
         <div id="notice" class="notice notice--hidden" role="status"></div>
+        <div id="quoting" hidden><span></span><button type="button" aria-label="取消引用">×</button></div>
         <div id="chat-attachment" class="chat-attachment mode-feature mode-feature--chat" aria-live="polite"></div>
         <form id="composer" class="composer">
           <button type="button" id="place-chip" hidden></button>
@@ -179,7 +155,7 @@
         <button id="close-companion-inspector" class="icon-button inspector-close" type="button" aria-label="关闭陪伴信息">×</button>
         <section class="companion-presence-card">
           <img src="../../assets/mai-profile.png" alt="樱岛麻衣">
-          <div><strong>樱岛麻衣</strong><p><span class="presence-dot"></span>一直在这里陪着你</p></div>
+          <div><strong>樱岛麻衣</strong><p><span class="presence-dot"></span><span id="now-label">安静陪伴</span></p></div>
         </section>
         <section class="context-section">
           <div class="context-section__heading"><span>今天</span><button id="context-open-schedule" type="button">日程</button></div>
@@ -187,24 +163,11 @@
           <p id="context-today-empty" class="context-empty">今天没有尚未完成的事项。</p>
         </section>
         <section class="context-section">
-          <div class="context-section__heading"><span>共同计划</span><button id="context-open-plans" type="button">查看全部</button></div>
+          <div class="context-section__heading"><span>想一起做的事</span><button id="context-open-plans" type="button">查看全部</button></div>
           <div id="context-plan-list" class="context-list"></div>
           <p id="context-plan-empty" class="context-empty">把想长期坚持的事告诉麻衣，她会陪你记住。</p>
         </section>
-        <section class="context-section">
-          <div class="context-section__heading"><span>此刻</span></div>
-          <div class="context-stats">
-            <article><strong id="context-message-count">0</strong><span>本轮消息</span></article>
-            <article><strong id="context-memory-count">0</strong><span>长期记忆</span></article>
-            <article><strong id="context-plan-count">0</strong><span>共同计划</span></article>
-          </div>
-        </section>
-        <section class="context-section context-section--capabilities">
-          <span>陪伴能力</span>
-          <div id="context-capability-grid" class="capability-grid"><span>长期记忆</span><span>现实时间</span><span>主动关心</span></div>
-        </section>
-        <button id="open-companion-center-button" class="companion-center-button" type="button">打开生活陪伴 <span>↗</span></button>
-        <div class="conversation-heading__meta"><span id="conversation-model-badge">本地 · Qwen3.5-4B</span><span id="conversation-memory-badge">记忆已开启</span></div>
+        <button id="open-companion-center-button" class="companion-center-button" type="button">一起生活 <span>↗</span></button>
       </aside>
       <div id="companion-inspector-scrim" class="history-scrim companion-inspector-scrim history-scrim--hidden" aria-hidden="true"></div>
     <div id="moments-overlay" class="overlay folio-host overlay--hidden">
@@ -213,7 +176,7 @@
         <header class="folio-hero">
           <div class="folio-art" data-art="coast" aria-hidden="true"></div>
           <div class="folio-intro">
-            <h1 id="moments-title" tabindex="-1">私人朋友圈</h1>
+            <h1 id="moments-title" tabindex="-1">麻衣的日常</h1>
             <p>只有你和麻衣能看到，动态留在这台电脑上。</p>
             <div class="folio-actions">
               <button id="generate-moment" class="folio-primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/></svg>让麻衣发一条</button>
@@ -236,36 +199,44 @@
     <dialog id="companion-page" aria-label="陪伴页面">
       <button type="button" class="button" id="back-from-page">← 返回</button>
     </dialog>
-    <aside id="history-sidebar" class="history-sidebar history-sidebar--closed" aria-label="历史对话">
+    <aside id="history-sidebar" class="history-sidebar history-sidebar--closed" aria-label="查找聊天记录">
       <div class="history-sidebar__header">
-        <div>
-          <h2 id="history-title">历史对话</h2>
-          <p id="history-description">普通对话保存在本机，临时聊天不留记录</p>
-        </div>
+        <h2 id="history-title">聊过的话</h2>
         <button id="close-history" class="icon-button icon-button--small" type="button" aria-label="关闭">×</button>
       </div>
-      <button id="sidebar-new-chat" class="history-new-button" type="button">＋ 开始新对话</button>
+      <form id="letter-search" role="search">
+        <input id="letter-keyword" type="search" maxlength="256" placeholder="记得哪句话？" aria-label="搜索聊天内容">
+        <button type="submit">查找</button>
+        <div class="letter-filters">
+          <button type="button" id="only-favorites" aria-pressed="false">收藏</button>
+          <button type="button" id="pick-dates" aria-expanded="false" aria-controls="letter-dates">按日期</button>
+          <button type="reset">重置</button>
+        </div>
+        <div id="letter-dates" hidden>
+          <label>从<input id="letter-start" type="date"></label>
+          <label>到<input id="letter-end" type="date"></label>
+        </div>
+      </form>
+      <p id="history-empty" role="status" hidden></p>
       <div id="history-list" class="history-list"></div>
-      <div id="history-empty" class="history-empty">还没有历史对话。</div>
-      <div class="history-sidebar__footer">
-        <button id="clear-history" class="button button--danger" type="button">清空全部聊天历史</button>
-      </div>
+      <details class="history-sidebar__footer">
+        <summary>管理聊天记录</summary>
+        <p>只删除聊天记录，长期记忆和已有备份会保留。</p>
+        <button type="button" id="delete-dates">删除所选日期内的记录</button>
+        <button type="button" id="clear-history">清空全部聊天记录</button>
+      </details>
     </aside>
-
-    <div id="conversation-context-menu" class="conversation-context-menu conversation-context-menu--hidden" role="menu" aria-label="对话操作">
-      <button id="session-pin" type="button" role="menuitem">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M9 3l-1 8-3 3v1h14v-1l-3-3-1-8M12 15v6"></path></svg>
-        <span id="session-pin-label">置顶对话</span>
-      </button>
-      <button id="conversation-context-rename" type="button" role="menuitem">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.7 4.2L7.5 19 18.7 7.8a2.1 2.1 0 0 0 0-3L17.2 3.3a2.1 2.1 0 0 0-3 0L4 13.5V16Z"></path><path d="m13 4.5 6.5 6.5"></path></svg>
-        <span>重命名</span>
-      </button>
-      <div class="conversation-context-menu__separator" role="separator"></div>
-      <button id="conversation-context-delete" class="conversation-context-menu__danger" type="button" role="menuitem">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"></path></svg>
-        <span id="conversation-context-delete-label">删除对话</span>
-      </button>
+    <div id="letter-menu" popover aria-label="消息操作">
+      <div class="reactions" role="group" aria-label="表情回应">
+        <button type="button" data-reaction="❤️" aria-label="喜欢">❤️</button>
+        <button type="button" data-reaction="🥰" aria-label="开心">🥰</button>
+        <button type="button" data-reaction="😂" aria-label="好笑">😂</button>
+        <button type="button" data-reaction="🫂" aria-label="抱抱">🫂</button>
+      </div>
+      <button id="letter-reply" type="button">引用回复</button>
+      <button id="letter-star" type="button">收藏</button>
+      <button id="letter-copy" type="button">复制文字</button>
+      <button id="letter-delete" type="button">删除这条消息</button>
     </div>
 
     <dialog id="settings-wardrobe" aria-label="桌宠与衣橱">
@@ -519,7 +490,7 @@
     <label class="toggle-row">
      <span>
       <strong>
-       私人朋友圈自动更新
+       麻衣的日常自动更新
       </strong>
       <small>
        每天约 1–2 条，由这台电脑生成，保存在本机。
@@ -620,15 +591,14 @@
      <input checked="" id="memory-enabled" type="checkbox"/>
     </label>
     <div class="settings-links">
-     <button class="button button--secondary" data-settings-link="memory-button" type="button">
-      管理长期记忆
-     </button>
-     <button class="button button--secondary" data-settings-link="management-button" type="button">
-      备份、恢复与生活记录
-     </button>
+     <button id="memory-button" class="button button--secondary" type="button">麻衣记得的事</button>
+     <button id="management-button" class="button button--secondary" type="button">记忆管理</button>
+     <button id="knowledge-button" class="button button--secondary" type="button">个人资料库</button>
+     <button class="button button--secondary" data-settings-link="management-button" type="button">备份与恢复</button>
     </div>
     <fieldset class="daily-preferences" id="tracking-prefs" disabled>
      <legend>应用感知</legend>
+     <button id="usage-button" type="button" class="button button--secondary">查看应用使用记录</button>
      <label class="toggle-row">
       <span><strong>记录前台应用时长</strong><small>仅在本机记录应用进程名和使用时长，不读取窗口标题、键盘输入和屏幕内容。</small></span>
       <input type="checkbox" id="activity-enabled">
@@ -764,7 +734,7 @@
         <header class="folio-hero">
           <div class="folio-art" data-art="campus" aria-hidden="true"></div>
           <div class="folio-intro">
-            <h1 id="shared-life-title" tabindex="-1">共同计划</h1>
+            <h1 id="shared-life-title" tabindex="-1">想一起做的事</h1>
             <p id="shared-life-summary"><span id="projects-summary"></span><span id="habits-summary" hidden></span><span id="review-summary" hidden></span><span id="shared-tab-summary" hidden></span></p>
             <button id="shared-primary" class="folio-primary" type="button" aria-controls="projects-editor" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
@@ -777,6 +747,10 @@
           </div>
         </header>
         <div class="folio-content">
+          <nav class="recall-links" aria-label="回看" hidden>
+            <button type="button" id="memory-letters">收藏的消息</button>
+            <button type="button" data-mail-open>未来信箱</button>
+          </nav>
           <div class="folio-filters" role="tablist" aria-labelledby="shared-life-title">
             <button id="projects-tab" type="button" role="tab">计划</button>
             <button id="habits-tab" type="button" role="tab">习惯</button>
@@ -786,7 +760,7 @@
             <button id="episodes-tab" type="button" role="tab">回忆相册</button>
             <button id="topics-tab" type="button" role="tab">未完话题</button>
             <button id="review-tab" type="button" role="tab">记忆核验</button>
-            <button id="digests-tab" type="button" role="tab">整理</button>
+            <button id="digests-tab" type="button" role="tab">日记与周记</button>
             <button id="maintenance-tab" type="button" role="tab">数据维护</button>
           </div>
 
@@ -795,13 +769,6 @@
               <label>计划名称<input id="project-title" type="text" minlength="2" maxlength="120" placeholder="一起做点什么？" required></label>
               <label>目标（可选）<input id="project-outcome" type="text" maxlength="300" placeholder="想达到的结果"></label>
               <label>目标时间（可选）<input id="project-target" type="datetime-local"></label>
-              <label>优先级<select id="project-priority">
-                <option value="3">普通</option>
-                <option value="4">重要</option>
-                <option value="5">非常重要</option>
-                <option value="2">较低</option>
-                <option value="1">最低</option>
-              </select></label>
               <div class="folio-actions">
                 <button type="button" class="folio-link" data-close-editor>取消</button>
                 <button id="add-project" class="folio-primary" type="button">保存计划</button>
@@ -946,25 +913,9 @@
             <section class="mind-panel">
               <div class="mind-panel__headline">
                 <div>
-                  <small>关系阶段</small>
-                  <strong id="relationship-stage">熟悉</strong>
+                  <strong id="life-now">麻衣此刻</strong>
                 </div>
                 <span id="mind-mood" class="mind-mood">平静</span>
-              </div>
-              <div class="mind-meter">
-                <span>亲密度</span>
-                <div><i id="intimacy-bar"></i></div>
-                <b id="intimacy-value">0</b>
-              </div>
-              <div class="mind-meter">
-                <span>信任度</span>
-                <div><i id="trust-bar"></i></div>
-                <b id="trust-value">0</b>
-              </div>
-              <div class="mind-meter">
-                <span>精力</span>
-                <div><i id="energy-bar"></i></div>
-                <b id="energy-value">0</b>
               </div>
               <p id="active-topic" class="mind-note">当前没有持续关注的话题。</p>
               <p id="pending-question" class="mind-note">没有等待回答的问题。</p>
@@ -1013,10 +964,10 @@
           <div class="folio-actions week-bar">
             <h2 id="agenda-label"></h2>
             <button type="button" id="agenda-all" class="folio-link">全部日程</button>
-            <button type="button" id="agenda-info" class="folio-link" aria-controls="agenda-details" aria-expanded="false">关系与天气</button>
+            <button type="button" id="agenda-info" class="folio-link" aria-controls="agenda-details" aria-expanded="false">近况与天气</button>
           </div>
           <div id="life-list" class="life-list"></div>
-          <div id="life-empty" class="memory-empty">还没有生活事项。可以手动添加，也可以在聊天中告诉麻衣带具体时间的计划。<button id="empty-life-add" class="button button--secondary empty-action" type="button">添加第一件事项</button></div>
+          <div id="life-empty" class="memory-empty">还没有生活事项。可以手动添加，也可以在聊天中让麻衣到点提醒你。<button id="empty-life-add" class="button button--secondary empty-action" type="button">添加第一件事项</button></div>
         </div>
       </section>
     </div>
@@ -1186,7 +1137,7 @@
     </dialog>
     <script src="chat/image-region.js"></script>
     <script src="chat/attachment-controller.js"></script>
-    <script src="chat/conversation-menu.js"></script>
+    <script src="chat/letters.js"></script>
     <script src="chat/moments.js"></script>
     <script src="daily-agenda.js"></script>
     <script src="chat/life-panel.js"></script>

@@ -51,7 +51,8 @@ async function restoreFullBackup() {
     memoryDiagnostics = result.diagnostics || memoryDiagnostics;
     lifeHubState = result.hub || lifeHubState;
     continuityState = result.continuity || continuityState;
-    applyChatState(await api.getChatState());
+    window.maiLetters.clearQuote();
+    applyChatState(await readChatState());
     [sharedLifeState, lifeState, momentsState] = await Promise.all([
       api.getSharedLife(), api.getLifeState(), api.getMomentsState()
     ]);

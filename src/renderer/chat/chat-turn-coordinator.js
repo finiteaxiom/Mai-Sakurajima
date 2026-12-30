@@ -4,6 +4,8 @@
 // 这里管理的是界面状态；模型请求的取消与会话落盘由 Main 负责。
 
 const TURN_HANDLE = Symbol('chat-turn-handle');
+const COLLECT_DELAY = 1400;
+const COLLECT_LIMIT = 5000;
 
 function createChatTurnCoordinator(options = {}) {
   const api = options.api || {};
@@ -23,6 +25,7 @@ function createChatTurnCoordinator(options = {}) {
       viewGeneration,
       turnSequence,
       busy: Boolean(activeTurn || cancelOperation),
+      collecting: Boolean(activeTurn?.collecting),
       cancellationPending: Boolean(cancelOperation),
       disposed
     };
@@ -56,11 +59,16 @@ function createChatTurnCoordinator(options = {}) {
   }
 
   // 清理由停止、重载或迟到回调触发；每轮只移除自己创建的临时界面元素一次。
-  function cleanupTurn(turn) {
+  function cleanupTurn(turn, restore = false) {
     if (!turn || turn.cleaned) return false;
     turn.cleaned = true;
+    if (turn.collecting) {
+      clearTimeout(turn.timer);
+      turn.release?.(false);
+    }
     removePending(turn);
     turn.removeOptimistic?.();
+    if (restore && !disposed) turn.restoreDraft?.();
     return true;
   }
 
@@ -126,10 +134,12 @@ function createChatTurnCoordinator(options = {}) {
     }
     if (staleTurn) {
       activeTurn = null;
-      cleanupTurn(staleTurn);
-      try {
-        Promise.resolve(api.cancelChatRequest?.(staleTurn.sessionId)).catch(() => {});
-      } catch { /* Main also cancels on its own session-switch path. */ }
+      cleanupTurn(staleTurn, staleTurn.collecting);
+      if (!staleTurn.collecting) {
+        try {
+          Promise.resolve(api.cancelChatRequest?.(staleTurn.sessionId)).catch(() => {});
+        } catch { /* Main also cancels on its own session-switch path. */ }
+      }
     }
 
     sessionId = nextSessionId;
@@ -141,6 +151,16 @@ function createChatTurnCoordinator(options = {}) {
 
   function applyChatState(state, projectState = options.onApplyChatState) {
     return applyChatStateInternal(state, projectState);
+  }
+
+  // Main 已提交的新段沿用当前视图、草稿和回复节点。过期通知不能切回旧段。
+  function followSession(previous, next, turn = null) {
+    if (disposed || cancelOperation || !previous || previous !== sessionId || !next || previous === next) return false;
+    if (activeTurn && activeTurn !== turn && !activeTurn.collecting) return false;
+    sessionId = String(next);
+    if (activeTurn) activeTurn.sessionId = sessionId;
+    publishState();
+    return true;
   }
 
   // 侧栏刷新只更新会话元数据；若视图或轮次已变化，丢弃该异步快照。
@@ -169,6 +189,10 @@ function createChatTurnCoordinator(options = {}) {
       requestId: String(input.requestId || ''),
       removeOptimistic: input.removeOptimistic,
       removePending: input.removePending,
+      restoreDraft: input.restoreDraft,
+      collecting: typeof input.append === 'function',
+      append: input.append,
+      deadline: Date.now() + COLLECT_LIMIT,
       pendingRemoved: false,
       cleaned: false
     };
@@ -177,13 +201,32 @@ function createChatTurnCoordinator(options = {}) {
 
     const handle = {
       token: turn.token,
-      sessionId: turn.sessionId,
+      get sessionId() { return turn.sessionId; },
       requestId: turn.requestId,
       isCurrent: () => isTurnCurrent(turn),
       removePending: () => removePending(turn)
     };
     Object.defineProperty(handle, TURN_HANDLE, { value: turn });
     return Object.freeze(handle);
+  }
+
+  // 等待期间还没有 Main 请求。只延长同一轮的计时器，避免快速连续提交饿死发送。
+  function scheduleSend(turn) {
+    clearTimeout(turn.timer);
+    turn.timer = setTimeout(() => {
+      if (!isTurnCurrent(turn)) return;
+      turn.collecting = false;
+      publishState();
+      turn.release(true);
+    }, Math.min(COLLECT_DELAY, Math.max(0, turn.deadline - Date.now())));
+  }
+
+  function appendToTurn(content) {
+    const turn = activeTurn;
+    if (!turn?.collecting || !turn.release || !isTurnCurrent(turn) || !turn.append(content)) return false;
+    scheduleSend(turn);
+    publishState();
+    return true;
   }
 
   async function awaitCancelDecision(turn, result, error) {
@@ -216,9 +259,16 @@ function createChatTurnCoordinator(options = {}) {
       return null;
     }
     try {
+      if (turn.collecting) {
+        const ready = await new Promise(resolve => {
+          turn.release = resolve;
+          scheduleSend(turn);
+        });
+        if (!ready || !isTurnCurrent(turn)) return null;
+      }
       const result = await handlers.send(handle);
       if (result?.cancelled === true) {
-        if (!disposed) cleanupTurn(turn);
+        if (!disposed) cleanupTurn(turn, true);
         return null;
       }
 
@@ -230,6 +280,7 @@ function createChatTurnCoordinator(options = {}) {
         return result;
       }
 
+      if (result?.previousSessionId) followSession(result.previousSessionId, result.sessionId, turn);
       if (typeof handlers.onReply === 'function') await handlers.onReply(result, handle);
       removePending(turn);
       return result;
@@ -237,7 +288,7 @@ function createChatTurnCoordinator(options = {}) {
       const cancelOutcome = await awaitCancelDecision(turn, undefined, error);
       if (cancelOutcome && cancelOutcome.kind !== 'resume') return null;
       if (disposed) return null;
-      cleanupTurn(turn);
+      cleanupTurn(turn, true);
       if (isTurnCurrent(turn) && typeof handlers.onError === 'function') handlers.onError(error, handle);
       return null;
     } finally {
@@ -245,10 +296,15 @@ function createChatTurnCoordinator(options = {}) {
     }
   }
 
-  async function cancelCurrentTurn(options = {}) {
+  async function cancelCurrentTurn({ onError } = {}) {
     if (disposed || !activeTurn || cancelOperation) return { cancelled: false };
     const turn = activeTurn;
     activeTurn = null;
+    if (turn.collecting) {
+      cleanupTurn(turn, true);
+      publishState();
+      return { cancelled: true, beforeSend: true };
+    }
     const operation = {
       turn,
       sessionId: turn.sessionId,
@@ -266,12 +322,12 @@ function createChatTurnCoordinator(options = {}) {
     try {
       result = await api.cancelChatRequest(operation.sessionId);
     } catch (error) {
-      return restoreTurnAfterCancelError(operation, error, options.onError);
+      return restoreTurnAfterCancelError(operation, error, onError);
     }
     if (!cancellationBelongsToCurrentSession(operation)) return abandonCancellation(operation);
 
     if (result?.cancelled === true) {
-      cleanupTurn(turn);
+      cleanupTurn(turn, true);
       cancelOperation = null;
       settleCancellation(operation, { kind: 'cancelled' });
       publishState();
@@ -281,10 +337,9 @@ function createChatTurnCoordinator(options = {}) {
     // Main 没有确认取消时，原请求可能已提交，重新读取 Main 的聊天记录来确定界面内容。
     let state;
     try {
-      if (typeof api.getChatState !== 'function') throw new TypeError('Chat state refresh is unavailable.');
-      state = await api.getChatState();
+      state = options.readChatState ? await options.readChatState() : await api.getChatState();
     } catch (error) {
-      return restoreTurnAfterCancelError(operation, error, options.onError);
+      return restoreTurnAfterCancelError(operation, error, onError);
     }
     if (!cancellationBelongsToCurrentSession(operation)) return abandonCancellation(operation);
 
@@ -327,6 +382,7 @@ function createChatTurnCoordinator(options = {}) {
     }
     disposers.clear();
     for (const turn of turns) {
+      if (turn.collecting) continue;
       try { Promise.resolve(api.cancelChatRequest?.(turn.sessionId)).catch(() => {}); }
       catch { /* Main also cancels requests when the Chat window closes. */ }
     }
@@ -335,10 +391,12 @@ function createChatTurnCoordinator(options = {}) {
 
   return {
     addDisposer,
+    appendToTurn,
     applyChatState,
     beginTurn,
     cancelCurrentTurn,
     dispose,
+    followSession,
     getState,
     applySessionMetadata,
     isViewCurrent,

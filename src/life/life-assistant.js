@@ -1,4 +1,5 @@
 // 生活助手状态规则：承诺、专注、简报、应用使用统计和提醒台账。Main 负责调度、保存及广播。
+const { personalPlanForDay } = require('./world-engine');
 const ASSISTANT_STATE_VERSION = 1;
 const MAX_FOCUS_SESSIONS = 1500;
 const MAX_USAGE_DAYS = 180;
@@ -152,6 +153,8 @@ function normalizeMaiPlan(value = {}) {
 // 承诺与生活事项关联，更新时从当前事项同步，而不是让两份状态各自演进。
 function syncPromises(promises, lifeItems) {
   const next = (Array.isArray(promises) ? promises : []).map(normalizePromise).filter((item) => item.title);
+  // 读取计划或写入跟进次数时没有传入事项清单，不能把它当作用户清空了清单。
+  if (!Array.isArray(lifeItems)) return next.slice(0, MAX_PROMISES);
   const bySource = new Map(next.filter((item) => item.sourceItemId).map((item) => [item.sourceItemId, item]));
   for (const item of Array.isArray(lifeItems) ? lifeItems : []) {
     if (!item?.title || (!item.promise && item.source !== 'conversation')) continue;
@@ -396,11 +399,9 @@ function ensureMaiPlan(value, mind = {}, world = {}, now = Date.now()) {
   const date = localDateKey(now);
   let plan = state.maiPlans.find((item) => item.date === date);
   if (!plan) {
-    const choices = ['晚上读完手边那一章书', '收工后散步二十分钟', '整理下一周的剧本和行程', '回家好好做一顿晚饭', '留一点时间看一部想看的电影'];
-    const seed = Number(date.replaceAll('-', '')) || 0;
     plan = normalizeMaiPlan({
       date,
-      personalPlan: choices[Math.abs(seed) % choices.length],
+      personalPlan: personalPlanForDay(now),
       mood: mind.mood,
       energy: mind.energy,
       createdAt: new Date(now).toISOString()
@@ -461,12 +462,14 @@ function markAssistantCue(value, cue, now = Date.now()) {
     state.eventLedger.push({ key: cue.key, count: 1, lastAt: now, status: 'delivered' });
   }
   if (cue.promise?.id) {
-    const promise = state.promises.find((item) => item.id === cue.promise.id);
-    if (promise) {
-      promise.followUpCount += 1;
-      promise.lastFollowUpAt = now;
-      promise.updatedAt = new Date(now).toISOString();
+    let promise = state.promises.find((item) => item.id === cue.promise.id);
+    if (!promise) {
+      promise = normalizePromise(cue.promise);
+      state.promises.unshift(promise);
     }
+    promise.followUpCount += 1;
+    promise.lastFollowUpAt = now;
+    promise.updatedAt = new Date(now).toISOString();
   }
   state.eventLedger = state.eventLedger.slice(-2000);
   state.lastUpdatedAt = new Date(now).toISOString();

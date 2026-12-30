@@ -1,5 +1,5 @@
 const { makeLocalId } = require('../persistence/local-id');
-const { recordCompanionMessage, applyMindTurn, recordProactiveGreeting, resetMind, markMindUserReturned, recordRelationshipUserReply } = require('../life/companion-state');
+const { beginRelationshipWaiting, recordCompanionMessage, applyMindTurn, recordProactiveGreeting, resetMind, markMindUserReturned, recordRelationshipUserReply } = require('../life/companion-state');
 const { MAX_CONTACT_COUNT } = require('../settings/chat-settings');
 const { localDateKey } = require('../life/intelligence');
 
@@ -24,6 +24,10 @@ function createCompanionTurn({
       updatedAt: now
     });
     const timestamp = Date.now();
+    const relationship = data.memory.relationship;
+    if (session.id !== sessionId && relationship?.waitingSessionId === sessionId) {
+      beginRelationshipWaiting(data.memory, { ...relationship, waitingSessionId: session.id }, MAX_CONTACT_COUNT);
+    }
     recordCompanionMessage(data.memory, timestamp, MAX_CONTACT_COUNT);
     applyMindTurn(data.memory, {
       reply: {

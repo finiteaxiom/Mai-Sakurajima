@@ -10,6 +10,7 @@ const {
   selectRelevantBehaviorPatterns
 } = require('../life/intelligence');
 const { selectMemoryContext } = require('../memory/memory-engine');
+const { contactExclusion } = require('../memory/visibility');
 const {
   estimateTokenCount,
   selectHistoricalTurns,
@@ -21,9 +22,10 @@ const {
   buildPersonaGuidance,
   buildBehaviorPatternGuidance
 } = require('./persona');
-const { threadContext } = require('../life/season-calendar');
+const { dailyThread, threadContext } = require('../life/season-calendar');
 const { advanceWorldState, worldContext } = require('../life/world-engine');
 const { selectEpisodeContext, selectTopicContext } = require('../life/shared-life');
+const { isDatedTopic, dueTopic, stop } = require('../life/topic-follow-up');
 const { lifeHubContext } = require('../life/life-hub');
 const { continuityContext } = require('../life/continuity-engine');
 
@@ -116,7 +118,8 @@ function createChatPromptContext(options = {}) {
       const user = truncateToTokenBudget(turn.user, 900);
       const assistant = turn.assistant ? truncateToTokenBudget(turn.assistant, 600) : '';
       return [
-        `${index + 1}. [${date || '时间未知'} / ${turn.sessionTitle}] 用户原话：${user}`,
+        // 旧标题可能摘自已停用的首句。召回其他轮次时只标日期。
+        `${index + 1}. [${date || '时间未知'}] 用户原话：${user}`,
         assistant ? `   当时麻衣回复：${assistant}` : ''
       ].filter(Boolean).join('\n');
     });
@@ -151,12 +154,23 @@ function createChatPromptContext(options = {}) {
     };
   }
 
-  function renderTopicThreadsContext(state, messages) {
-    const topics = selectTopicContext(state.topicThreads, { limit: limits.maxTopicContext, messages });
+  function renderTopicThreadsContext(state, messages, text, at, background, settings) {
+    if (stop.test(text)) return '';
+    const returning = !background && settings.deepseek.proactiveGreetingEnabled !== false &&
+      !(settings.deepseek.quietUntil > at || settings.reminder?.endAt > at) &&
+      /^(?:麻衣[，, ]*)?(?:我?回来啦?|我回来了|忙完了|在吗|嗨|你好|晚上好|聊聊)[呀啊啦~！!?？。 ]*$/.test(text);
+    const hidden = returning && contactExclusion(state, at);
+    const eligible = (state.topicThreads || []).filter(topic => {
+      if (!isDatedTopic(topic)) return !background || text.includes(topic.title);
+      return text.includes(topic.title) || (returning && dueTopic(topic, at) && !hidden(topic));
+    });
+    const topics = selectTopicContext(eligible, { limit: limits.maxTopicContext, messages });
     if (!topics.length) return '';
     return [
       '\n以下是仍在延续的未完成话题：',
-      ...topics.map((topic, index) => (
+      ...topics.map((topic, index) => isDatedTopic(topic)
+        ? [topic.summary, dueTopic(topic, at) ? '可以轻轻问一句近况，不预设结果。' : '只回应用户提到的部分，不追问结果。'].join(' ')
+        : (
         `${index + 1}. [${topic.status}] ${topic.title}：${topic.summary}`
         + (topic.pendingQuestion ? `；等待用户回答：“${topic.pendingQuestion}”` : '')
       )),
@@ -174,14 +188,14 @@ function createChatPromptContext(options = {}) {
     };
   }
 
-  function renderMindContext(state) {
+  function renderMindContext(state, includeTopics) {
     const mind = publicMindState(state);
     return [
       '\n以下是麻衣当前持续保存的“内在状态”，它会跨对话延续，但不应生硬地向用户报数：',
       `关系阶段：${mind.relationshipStageLabel}；亲密度：${Math.round(mind.intimacy)}/100；信任度：${Math.round(mind.trust)}/100。`,
       `当前心情：${mind.mood}；精力：${Math.round(mind.energy)}/100。`,
-      mind.activeTopic ? `正在关注的话题：${mind.activeTopic}。` : '',
-      mind.pendingQuestion ? `尚未得到回答的问题：${mind.pendingQuestion}。` : '',
+      includeTopics && mind.activeTopic ? `正在关注的话题：${mind.activeTopic}。` : '',
+      includeTopics && mind.pendingQuestion ? `上一次问过：“${mind.pendingQuestion}”。不要重复询问。` : '',
       '保持情绪、称呼和关系语气的连续性；关系成长应自然渐进，不要突然跨越阶段。'
     ].filter(Boolean).join('\n');
   }
@@ -291,9 +305,12 @@ function createChatPromptContext(options = {}) {
               : pattern.id === 'regular_study' ? '持续投入学习'
                 : '持续保持运动'
       }));
-    const worldStateAt = now();
-    const nextWorldState = advanceWorldState(state.world, worldStateAt);
+    // 分享心事时，不把麻衣的道具、地点或当天安排混到用户经历里。
+    const sharingFeelings = !background && !workspaceContext && !responseInstruction
+      && latestUserText.length <= 120 && /紧张|好累|很累|累死|有点累|难过|委屈|害怕|心慌|心烦|很烦|压力好大|心情不好/.test(latestUserText)
+      && !/[？?]|你|帮我|怎么|建议|提醒|请|能不能|日程|动态|朋友圈|该不该|分析|给我|翻译|写一|复述/.test(latestUserText);
     const worldPromptAt = now();
+    const nextWorldState = advanceWorldState(state.world, worldPromptAt);
     // 较稳定的人格和回复格式放在前缀，便于复用；每轮变化的检索、时间和临时内容接在后面。
     const stableSections = [
       ['core_system', BASE_SYSTEM_PROMPT],
@@ -303,14 +320,17 @@ function createChatPromptContext(options = {}) {
     ];
     const dynamicSections = [
       ['behavior_patterns', buildBehaviorPatternGuidance(behaviorPatterns)],
-      ['world_state', [worldContext(nextWorldState, worldPromptAt),
+      ['world_state', sharingFeelings
+        ? '你们正在用文字聊天。你只知道他写了什么，看不到他此刻的表情、动作或周围环境。用一两句回应他写下的感受，不揣测原因、虚构经历或安排任务。'
+        : [worldContext(nextWorldState, worldPromptAt),
         threadContext(state, worldPromptAt, latestUserText, settings.deepseek.memoryEnabled === true)
       ].filter(Boolean).join('\n')],
       ['external_reality', externalReality],
-      ['mind_state', renderMindContext(state)],
+      ['mind_state', renderMindContext(state, settings.deepseek.memoryEnabled === true && !background)],
       ['memory_context', sharedMemory.text],
       ['episode_context', sharedEpisodes.text],
-      ['topic_threads', renderTopicThreadsContext(state, messages)],
+      ['topic_threads', settings.deepseek.memoryEnabled === true
+        ? renderTopicThreadsContext(state, messages, latestUserText, worldPromptAt, background, settings) : ''],
       ['continuity_context', continuityContext(state, now(), { messages, excludedTexts: structuredEvidence })],
       ['life_hub_context', lifeHubContext(state, { messages, excludedTexts: structuredEvidence })],
       ['historical_conversation', renderHistoricalConversationContext(state, messages, sessionId, structuredEvidence)],
@@ -354,7 +374,7 @@ function createChatPromptContext(options = {}) {
         `mind.mood 只能是：${Array.from(MIND_MOODS).join(', ')}。`,
         'mind 用于延续内在状态：energyDelta 范围 -5 到 5，intimacyDelta 与 trustDelta 范围 -1 到 1。普通聊天默认两个关系增量都为 0；只有明确、长期且有意义的信任或边界事件才允许给出很小的变化，绝不能因为聊天次数、时间或暧昧措辞推进关系。没有明确情绪触发时延续已有 mood，不要为了展示系统而频繁换心情。',
         'topic 应是本轮值得继续关注的短主题；如果回复里提出了具体问题，把完整问句写入 pendingQuestion，否则返回空字符串。',
-        'commitments 只提取用户明确承诺或安排、且能确定日期时间的待办、约定或纪念日，最多 4 条；dueAt 必须是带时区的 ISO 时间；evidence 必须逐字摘自本轮最新用户原话。',
+        '日常分享、紧张或期待的近况只需接话，不做成待办、项目或提醒，不承诺定时通知。commitments 只提取用户明确要求提醒或明确承诺且能确定日期时间的事项，最多 4 条；dueAt 必须是带时区的 ISO 时间；evidence 必须逐字摘自本轮最新用户原话。',
         'kind 只能是 todo、appointment、anniversary；recurring 只能是 none、daily、weekly、monthly 或 yearly。没有明确时间的普通愿望不要放入 commitments。',
         '不要记录密码、API Key、验证码、身份证、支付信息、私钥、临时情绪或一次性任务；没有值得记忆的信息时返回空数组。',
         '即使没有任何值得写入的记忆或状态更新，也必须输出一个合法 JSON 对象：reply 写给用户的正常回复，所有不适用的候选集合返回空数组，mind 可返回空对象；绝对不要输出空白内容。'
@@ -362,6 +382,17 @@ function createChatPromptContext(options = {}) {
     }
 
     // 短小的本轮提示放在输出格式之后，避免被较长的结构化示例淹没。
+    if (!background && /今晚|晚上/.test(latestUserText) && /你|麻衣/.test(latestUserText)
+        && /安排|打算|计划|做什么|干嘛/.test(latestUserText) && !/帮我|我的|替我|我今晚|我晚上|明天晚上/.test(latestUserText)) {
+      const day = dailyThread(new Date(worldPromptAt), settings.deepseek.memoryEnabled ? state.assistant?.maiPlans : []);
+      const plan = day.personalPlan.replace('手边那一章书', day.detail + '的第' + day.chapter + '章');
+      const clock = new Date(worldPromptAt).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit', hour12:false });
+      dynamicSections.push(['daily_life_answer',
+        '本轮问到麻衣今晚的安排。现在已是' + clock + '，此刻地点是' + day.location + '，你' + day.label +
+        '。前文是较早的聊天，不沿用之前的地点或动作。直接回答今晚的安排：' + plan + '。' +
+        (/动态|朋友圈/.test(latestUserText) ? '按动态标注的发表时间回答。' : '') +
+        '若还有第二个问题，另起一段回答。']);
+    }
     if (responseInstruction) dynamicSections.push(['response_instruction', responseInstruction]);
     const sections = [...stableSections, ...dynamicSections]
       .filter(([, text]) => Boolean(text))

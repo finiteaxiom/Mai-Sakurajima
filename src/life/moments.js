@@ -1,6 +1,7 @@
 // 私人朋友圈的数据规范化、展示投影及本地后备文案；生成请求与保存由 Main 编排。
 const MAX_MOMENTS = 120;
 const MAX_MOMENT_COMMENTS = 60;
+const { currentScheduleEntry } = require('./world-engine');
 
 function makeId(prefix, now = Date.now()) {
   return `${prefix}-${Number(now).toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
@@ -114,32 +115,22 @@ function normalizeMoment(moment, fallbackTime = Date.now()) {
 
 function fallbackMomentText(now = new Date(), index = 0) {
   const date = now instanceof Date ? now : new Date(now);
-  const hour = date.getHours();
-  const groups = hour < 6
-    ? [
-        '夜已经很安静了。刚刚把灯调暗，忽然有点想知道你现在在做什么。',
-        '窗外一点声音都没有，适合把白天没说完的话慢慢想清楚。你还醒着吗？'
-      ]
-    : hour < 11
-      ? [
-          '今天的光线很好，出门前多看了一会儿窗外。希望你也有一个不慌不忙的早晨。',
-          '刚喝完第一口热饮，今天才算真正开始。你今天最想先完成哪件事？'
-        ]
-      : hour < 17
-        ? [
-            '刚结束一段忙碌，终于能安静坐一会儿。偶尔停下来看看身边，其实也不错。',
-            '午后的时间总是过得很快。刚才路过一家店，看到一样东西的时候突然想起了你。'
-          ]
-        : hour < 22
-          ? [
-              '今天的事情差不多告一段落了。回来的路上风很舒服，要是你也在就好了。',
-              '把晚上的时间留给喜欢的事，心情会慢慢变好。今天有没有一件事值得你开心？'
-            ]
-          : [
-              '忙完以后才发现已经这么晚了。现在很想听你讲讲今天发生的事。',
-              '夜里适合说一点白天没来得及说的话。我今天确实有几次想到了你。'
-            ];
-  return groups[Math.abs(Number(index) || 0) % groups.length];
+  const { key, location } = currentScheduleEntry(date);
+  const lines = {
+    'morning-work': '片场换景的几分钟，刚好够读一页。偏偏最想知道的那句话在背面。',
+    'afternoon-work': '比起长长的台词，有时候一句简单的“嗯”，反而更难演。',
+    lunch: '午休。平时总觉得一小时很长，到了吃饭的时候就不这么想了。',
+    'slow-morning': '不用赶着出门的早晨，连早餐都值得慢慢吃。',
+    'personal-outing': `今天在${location}。没有下一场通告要赶，想多待一会儿。`,
+    'weekend-rest': '公园里的长椅，适合读书，也适合发呆。我还在考虑选哪一个。',
+    'commute-evening': '在回家的路上猜，你今天会先跟我讲哪件事。',
+    dinner: '晚饭后最不愿意面对的，果然还是洗碗这件事。',
+    reading: '只读一章。虽说每次翻到下一页之前，我都是这么想的。',
+    movie: '电影还是留到晚上在家慢慢看好。看到喜欢的地方，可以随时倒回去。',
+    'self-care': '衣柜里最常穿的，总是伸手就能拿到的那几件。今晚给它们换个位置。'
+  };
+  const quiet = ['今天有些小事，想留着慢慢说给你听。', '难得有几分钟不赶时间。想听听你最近在喜欢什么。'];
+  return lines[key] || quiet[Math.abs(Number(index) || 0) % quiet.length];
 }
 
 function fallbackMomentReply(comment) {

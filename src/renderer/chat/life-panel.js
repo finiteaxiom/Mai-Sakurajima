@@ -2,12 +2,6 @@ function waitFor(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-function setMindMeter(bar, valueElement, value) {
-  const normalized = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
-  bar.style.width = `${normalized}%`;
-  valueElement.textContent = String(normalized);
-}
-
 function lifeDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -124,17 +118,10 @@ const agendaView = (() => {
 
 function renderLifeState(changedId) {
   const mind = lifeState.mind || {};
-  relationshipStage.textContent = mind.relationshipStageLabel || '熟悉';
   mindMood.textContent = MIND_MOOD_LABELS[mind.mood] || '平静';
-  setMindMeter(intimacyBar, intimacyValue, mind.intimacy);
-  setMindMeter(trustBar, trustValue, mind.trust);
-  setMindMeter(energyBar, energyValue, mind.energy);
-  activeTopic.textContent = mind.activeTopic
-    ? `正在关注：${mind.activeTopic}`
-    : '当前没有持续关注的话题。';
-  pendingQuestion.textContent = mind.pendingQuestion
-    ? `等待回答：${mind.pendingQuestion}`
-    : '没有等待回答的问题。';
+  activeTopic.textContent = mind.activeTopic ? '最近聊到的事 · ' + mind.activeTopic : '今天想聊点什么？';
+  pendingQuestion.textContent = mind.pendingQuestion || '';
+  pendingQuestion.hidden = !mind.pendingQuestion;
 
   const weather = lifeState.weather;
   if (weather) {

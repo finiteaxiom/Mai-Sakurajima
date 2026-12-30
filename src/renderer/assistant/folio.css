@@ -172,3 +172,7 @@
 }
 
 .ui-assistant .focus-controls :is(input,select,button.folio-primary) { height:calc(44px * var(--mai-ui-scale)); }
+
+.day-reports { margin-block:24px; border-top:1px solid var(--mai-border); }
+.day-reports summary { cursor:pointer; padding-block:16px; color:var(--mai-text-secondary); }
+.day-reports[open] > .day-links { margin:0 0 18px; }

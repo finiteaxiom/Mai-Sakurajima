@@ -9,10 +9,8 @@ const settingsButton = document.getElementById('settings-button');
 const memoryButton = document.getElementById('memory-button');
 const assistantButton = document.getElementById('assistant-button');
 const lifeButton = document.getElementById('life-button');
-const sharedLifeButton = document.getElementById('shared-life-button');
 const momentsButton = document.getElementById('moments-button');
 const historyButton = document.getElementById('history-button');
-const newChatButton = document.getElementById('new-chat-button');
 const knowledgeButton = document.getElementById('knowledge-button');
 const workspaceSidebarToggle = document.getElementById('workspace-sidebar-toggle');
 const workspaceSearchButton = document.getElementById('workspace-search-button');
@@ -37,19 +35,9 @@ const chooseCustomAvatarButton = document.getElementById('choose-custom-avatar')
 const clearCustomAvatarButton = document.getElementById('clear-custom-avatar');
 const closeAvatarPickerButton = document.getElementById('close-avatar-picker');
 const activeSessionTitle = document.getElementById('active-session-title');
-const conversationModelBadge = document.getElementById('conversation-model-badge');
-const conversationMemoryBadge = document.getElementById('conversation-memory-badge');
 const attachmentChip = document.getElementById('chat-attachment');
 const attachFileButton = document.getElementById('attach-file');
 const companionContext = document.getElementById('companion-context');
-const companionPlanList = document.getElementById('companion-plan-list');
-const companionPlanEmpty = document.getElementById('companion-plan-empty');
-const recentList = document.getElementById('recent-list');
-const recentEmpty = document.getElementById('recent-empty');
-const contextMessageCount = document.getElementById('context-message-count');
-const contextMemoryCount = document.getElementById('context-memory-count');
-const contextPlanCount = document.getElementById('context-plan-count');
-const contextCapabilityGrid = document.getElementById('context-capability-grid');
 const contextPlanList = document.getElementById('context-plan-list');
 const contextPlanEmpty = document.getElementById('context-plan-empty');
 const contextTodayList = document.getElementById('context-today-list');
@@ -60,12 +48,9 @@ const openCompanionCenterButton = document.getElementById('open-companion-center
 const historySidebar = document.getElementById('history-sidebar');
 const historyScrim = document.getElementById('history-scrim');
 const closeHistoryButton = document.getElementById('close-history');
-const sidebarNewChatButton = document.getElementById('sidebar-new-chat');
 const clearHistoryButton = document.getElementById('clear-history');
 const historyList = document.getElementById('history-list');
 const historyEmpty = document.getElementById('history-empty');
-const historyTitle = document.getElementById('history-title');
-const historyDescription = document.getElementById('history-description');
 const settingsOverlay = document.getElementById('settings-overlay');
 const memoryOverlay = document.getElementById('memory-overlay');
 const lifeOverlay = document.getElementById('life-overlay');
@@ -145,7 +130,6 @@ const continuitySearchEmpty = document.getElementById('continuity-search-empty')
 const projectTitleInput = document.getElementById('project-title');
 const projectOutcomeInput = document.getElementById('project-outcome');
 const projectTargetInput = document.getElementById('project-target');
-const projectPrioritySelect = document.getElementById('project-priority');
 const addProjectButton = document.getElementById('add-project');
 const projectsSummary = document.getElementById('projects-summary');
 const projectsList = document.getElementById('projects-list');
@@ -186,14 +170,7 @@ const repairDatabaseButton = document.getElementById('repair-database');
 const connectionDot = document.getElementById('connection-dot');
 const connectionLabel = document.getElementById('connection-label');
 const moodLabel = document.getElementById('mood-label');
-const relationshipStage = document.getElementById('relationship-stage');
 const mindMood = document.getElementById('mind-mood');
-const intimacyBar = document.getElementById('intimacy-bar');
-const trustBar = document.getElementById('trust-bar');
-const energyBar = document.getElementById('energy-bar');
-const intimacyValue = document.getElementById('intimacy-value');
-const trustValue = document.getElementById('trust-value');
-const energyValue = document.getElementById('energy-value');
 const activeTopic = document.getElementById('active-topic');
 const pendingQuestion = document.getElementById('pending-question');
 const weatherSummary = document.getElementById('weather-summary');
@@ -222,10 +199,6 @@ const inputDialogError = document.getElementById('input-dialog-error');
 const inputDialogClose = document.getElementById('input-dialog-close');
 const inputDialogCancel = document.getElementById('input-dialog-cancel');
 const inputDialogSubmit = document.getElementById('input-dialog-submit');
-const conversationContextMenu = document.getElementById('conversation-context-menu');
-const conversationContextRename = document.getElementById('conversation-context-rename');
-const conversationContextDelete = document.getElementById('conversation-context-delete');
-const conversationContextDeleteLabel = document.getElementById('conversation-context-delete-label');
 
 const MOOD_LABELS = {
   neutral: '安静陪伴',
@@ -281,14 +254,12 @@ let momentsState = {
   automaticEnabled: true
 };
 const momentRepliesInFlight = new Set();
-let runtimeSessions = [];
 let pendingAttachment = null;
 let attachmentSelection = 0;
 let choosingAttachment = false;
 let activeAvatarTarget = null;
 let portraitReactionTimer = null;
 let inputDialogState = null;
-let conversationContextSessionId = '';
 
 function activeChatSessionId() {
   return chatTurnCoordinator.getState().sessionId;
@@ -296,34 +267,22 @@ function activeChatSessionId() {
 
 function updateChatTurnControls(state) {
   if (!state || state.disposed) return;
-  attachFileButton.disabled = state.busy || choosingAttachment;
-  sendButton.disabled = state.cancellationPending;
-  sendButton.textContent = state.cancellationPending ? '取消中…' : state.activeTurnToken ? '停止' : '发送';
+  attachFileButton.disabled = state.busy || choosingAttachment || editingRecords;
+  const stop = state.activeTurnToken && !(state.collecting && messageInput.value.trim());
+  sendButton.disabled = state.cancellationPending || editingRecords;
+  sendButton.textContent = state.cancellationPending ? '取消中…' : stop ? '停止' : '发送';
   sendButton.setAttribute('aria-label', state.cancellationPending
     ? '正在取消当前回复'
-    : state.activeTurnToken ? '停止当前回复' : '发送');
+    : stop ? '停止当前回复' : '发送');
 }
 
 // 当前聊天轮次的投影：DOM 回调在这里注入，协调器可以独立验证迟到请求和清理。
 const chatTurnCoordinator = window.MaiChatTurnCoordinator.createChatTurnCoordinator({
   api,
+  readChatState,
   onStateChange: updateChatTurnControls,
-  onApplyChatState: projectChatState,
-  onApplySessionMetadata: (state) => {
-    runtimeSessions = Array.isArray(state?.sessions) ? state.sessions : runtimeSessions;
-    renderHistory();
-    renderCompanionWorkspace();
-  }
+  onApplyChatState: projectChatState
 });
-
-function setCapabilityChips(labels) {
-  contextCapabilityGrid.replaceChildren();
-  for (const label of labels) {
-    const chip = document.createElement('span');
-    chip.textContent = label;
-    contextCapabilityGrid.appendChild(chip);
-  }
-}
 
 function errorText(error) {
   return (error?.message || String(error) || '发生了未知错误。')
@@ -622,7 +581,7 @@ async function clearCustomAvatar() {
 
 function setMood(payload = {}) {
   const emotion = MOOD_LABELS[payload.emotion] ? payload.emotion : 'neutral';
-  moodLabel.textContent = MOOD_LABELS[emotion];
+  moodLabel.textContent = sharedLifeState?.world?.currentLabel || MOOD_LABELS[emotion];
   setPortraitAction(payload.action);
 }
 
@@ -758,7 +717,7 @@ async function openMemory() {
 
 function closeMemory() {
   memoryOverlay.classList.add('overlay--hidden');
-  window.maiPages.restoreFocus(memoryButton);
+  window.maiPages.restoreFocus(settingsButton);
 }
 
 let sharedLifeOpener;
@@ -772,7 +731,7 @@ async function openSharedLife(section = 'projects', create = false) {
   momentsOverlay.classList.add('overlay--hidden');
   closeHistory();
   selectSharedLifeTab(section);
-  sharedLifeOpener = create ? sharedLifeButton : document.getElementById(sharedLifeOverlay.dataset.page + '-button');
+  sharedLifeOpener = sharedLifeOverlay.dataset.page === 'plans' ? assistantButton : document.getElementById(sharedLifeOverlay.dataset.page + '-button');
   sharedLifeOverlay.classList.remove('overlay--hidden');
   if (create) requestAnimationFrame(() => {
     if (!sharedLifeOverlay.classList.contains('overlay--hidden') && !projectsTab.hidden) showSharedEditor('projects');
@@ -782,7 +741,7 @@ async function openSharedLife(section = 'projects', create = false) {
 
 function closeSharedLife() {
   sharedLifeOverlay.classList.add('overlay--hidden');
-  window.maiPages.restoreFocus(sharedLifeOpener);
+  window.maiPages.restoreFocus(sharedLifeOpener?.id === 'management-button' ? settingsButton : sharedLifeOpener);
 }
 
 function localDateTimeInputValue(date) {
@@ -817,7 +776,7 @@ async function openLife() {
 
 function closeLife() {
   lifeOverlay.classList.add('overlay--hidden');
-  window.maiPages.restoreFocus(lifeButton);
+  window.maiPages.restoreFocus(lifeButton.hidden ? assistantButton : lifeButton);
 }
 
 function renderOperationResultCards(results) {
@@ -994,7 +953,8 @@ async function previewGirlfriendMessage() {
 
 composer.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (chatTurnCoordinator.getState().activeTurnToken) cancelChatUiTurn();
+  const state = chatTurnCoordinator.getState();
+  if (state.activeTurnToken && !(state.collecting && messageInput.value.trim())) cancelChatUiTurn();
   else sendMessage();
 });
 attachFileButton.addEventListener('click', () => selectChatAttachment());
@@ -1011,11 +971,12 @@ dropZone.addEventListener('dragover', event => {
   if (event.dataTransfer.types.includes('Files')) event.preventDefault();
 });
 dropZone.addEventListener('drop', event => offerImage(event, event.dataTransfer));
-messageInput.addEventListener('input', resizeInput);
+messageInput.addEventListener('input', () => { resizeInput(); updateChatTurnControls(chatTurnCoordinator.getState()); });
 messageInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
-  if (!chatTurnCoordinator.getState().busy) sendMessage();
+  const state = chatTurnCoordinator.getState();
+  if (!state.busy || state.collecting) sendMessage();
 });
 document.getElementById('close-companion-inspector').addEventListener('click', () => setCompanionInspectorOpen(false));
 companionInspectorToggle.addEventListener('click', () => setCompanionInspectorOpen(!companionInspectorOpen));
@@ -1027,10 +988,12 @@ maiAvatarButton.addEventListener('click', () => openAvatarPicker('mai'));
 userAvatarButton.addEventListener('click', () => openAvatarPicker('user'));
 memoryButton.addEventListener('click', openMemory);
 assistantButton.addEventListener('click', () => window.maiPages.open('today'));
-knowledgeButton.addEventListener('click', () => window.maiPages.open('knowledge'));
-lifeButton.addEventListener('click', openLife);
-sharedLifeButton.addEventListener('click', () => openSharedLife('projects', true));
-document.getElementById('plans-button').onclick = () => openSharedLife();
+knowledgeButton.addEventListener('click', () => { closeSettings(); window.maiPages.open('knowledge'); });
+document.getElementById('usage-button').onclick = () => { closeSettings(); window.maiPages.open('usage'); };
+lifeButton.addEventListener('click', async () => { await openLife(); agendaView.showItem(lifeButton.dataset.item); });
+document.getElementById('chat-home').onclick = () => messageInput.focus();
+document.getElementById('saved-letters').onclick = () => openHistory(true);
+document.getElementById('memory-letters').onclick = () => openHistory(true);
 document.getElementById('memories-button').onclick = () => openSharedLife('timeline');
 document.getElementById('management-button').onclick = () => openSharedLife('review');
 momentsButton.addEventListener('click', openMoments);
@@ -1061,10 +1024,10 @@ document.addEventListener('keydown', (event) => {
 contextOpenPlans.addEventListener('click', () => openSharedLife());
 contextOpenSchedule.addEventListener('click', openLife);
 openCompanionCenterButton.addEventListener('click', () => window.maiPages.open('today'));
-newChatButton.addEventListener('click', beginNewChat);
+
 closeHistoryButton.addEventListener('click', closeHistory);
 historyScrim.addEventListener('click', closeHistory);
-sidebarNewChatButton.addEventListener('click', beginNewChat);
+
 clearHistoryButton.addEventListener('click', clearAllHistory);
 closeSettingsButton.addEventListener('click', closeSettings);
 closeAvatarPickerButton.addEventListener('click', closeAvatarPicker);
@@ -1082,29 +1045,14 @@ inputDialogForm.addEventListener('submit', (event) => { event.preventDefault(); 
 inputDialogClose.addEventListener('click', () => closeInputDialog(null));
 inputDialogCancel.addEventListener('click', () => closeInputDialog(null));
 inputDialogOverlay.addEventListener('pointerdown', (event) => { if (event.target === inputDialogOverlay) closeInputDialog(null); });
-conversationContextRename.addEventListener('click', async () => {
-  const session = conversationContextSession();
-  closeConversationContextMenu();
-  await renameConversationSession(session);
-});
-conversationContextDelete.addEventListener('click', async () => {
-  const session = conversationContextSession();
-  closeConversationContextMenu();
-  await deleteConversationSession(session);
-});
-document.addEventListener('pointerdown', (event) => {
-  if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden') && !conversationContextMenu.contains(event.target)) closeConversationContextMenu();
-});
-window.addEventListener('blur', closeConversationContextMenu);
-window.addEventListener('resize', () => { closeConversationContextMenu(); syncCompanionInspectorDrawer(); });
+window.addEventListener('resize', syncCompanionInspectorDrawer);
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal, :popover-open, select:open')) return;
   if (!inputDialogOverlay.classList.contains('input-dialog-overlay--hidden')) closeInputDialog(null);
-  else if (!conversationContextMenu.classList.contains('conversation-context-menu--hidden')) closeConversationContextMenu();
   else if (!avatarPickerOverlay.classList.contains('overlay--hidden')) closeAvatarPicker();
   else if (!settingsOverlay.classList.contains('overlay--hidden')) closeSettings();
   else if (!memoryOverlay.classList.contains('overlay--hidden')) closeMemory();
-  else if (!sharedLifeOverlay.classList.contains('overlay--hidden')) closeSharedLife();
+  else if (!sharedLifeOverlay.classList.contains('overlay--hidden')) window.maiPages.goBack();
   else if (!lifeOverlay.classList.contains('overlay--hidden')) window.maiPages.goBack();
   else if (!momentsOverlay.classList.contains('overlay--hidden')) closeMoments();
   else if (companionInspectorOpen) setCompanionInspectorOpen(false);
@@ -1174,7 +1122,7 @@ window.addEventListener('beforeunload', () => {
 });
 
 Promise.all([
-  api.getChatConfig(), api.getChatState(), api.getMemories(), api.getMemoryDiagnostics(),
+  api.getChatConfig(), readChatState(), api.getMemories(), api.getMemoryDiagnostics(),
   api.getSharedLife(), api.getLifeHub(), api.getContinuity(), api.getLifeState(), api.getMomentsState(),
 ]).then(([config, chatState, storedMemories, storedMemoryDiagnostics, storedSharedLife, storedLifeHub, storedContinuity, storedLifeState, storedMomentsState]) => {
   if (chatTurnCoordinator.getState().disposed) return;
@@ -1195,6 +1143,8 @@ Promise.all([
 
 api.onAssistantStateUpdated?.(syncAgenda);
 dailyAgenda.watchDay(previous => {
+  window.maiLetters.refreshDates();
+  refreshPresence();
   agendaView.rollover(previous);
   refreshLifeState();
   window.maiPages.refreshAssistant();
@@ -1202,23 +1152,23 @@ dailyAgenda.watchDay(previous => {
 api.onShowChatSettings(openSettings);
 api.onShowLifePanel(openLife);
 api.onMomentsUpdated((state) => { momentsState = state; renderMoments(); });
-api.onSharedLifeUpdated((state) => { sharedLifeState = state; renderSharedLife(); });
+api.onSharedLifeUpdated((state) => { sharedLifeState = state; renderSharedLife(); renderPresence(); });
+window.addEventListener('focus', refreshPresence);
 api.onLifeHubUpdated((state) => { lifeHubState = state; renderSharedLife(); });
 api.onContinuityUpdated((state) => { continuityState = state; renderSharedLife(); renderCompanionWorkspace(); });
 api.onChatProactiveGreeting(async (payload) => {
   if (chatTurnCoordinator.getState().disposed) return;
   const eventView = chatTurnCoordinator.getState();
-  if (!payload?.sessionId || payload.sessionId === eventView.sessionId) {
+  const continued = chatTurnCoordinator.followSession(payload?.previousSessionId, payload?.sessionId);
+  if (continued) displayedSession = payload.sessionId;
+  if (continued || !payload?.sessionId || payload.sessionId === eventView.sessionId) {
     addMessage('assistant', payload.content, { proactive: true, createdAt: payload.createdAt, messageId: payload.id });
     conversation.push({ role: 'assistant', content: payload.content });
     conversation = conversation.slice(-MAX_RENDER_CONTEXT_MESSAGES);
-      setMood(payload);
-  }
-  try {
-    const refreshed = await chatTurnCoordinator.refreshSessionMetadata(() => api.getChatState());
-    if (refreshed) await refreshLifeState(() => chatTurnCoordinator.isViewCurrent(eventView));
-  } catch {
-    // The delivered message is still visible even if refreshing the sidebar fails.
+    setMood(payload);
+    messageInput.placeholder = '';
+    const view = chatTurnCoordinator.getState();
+    await refreshLifeState(() => chatTurnCoordinator.isViewCurrent(view));
   }
 });
 
@@ -1241,14 +1191,3 @@ window.addEventListener('pagehide', () => settingsVisibilityObserver.disconnect(
 
 document.getElementById('empty-life-add').addEventListener('click', () => agendaView.add());
 document.getElementById('empty-memory-add').addEventListener('click', () => memoryView.add());
-
-// A compact group opens the full navigation before exposing its child entries.
-document.querySelectorAll('.sidebar-group').forEach(group => {
-  group.querySelector('summary').addEventListener('click', event => {
-    if (innerWidth <= 780 || !chatApp.classList.contains('sidebar-collapsed')) return;
-    event.preventDefault();
-    workspaceSidebarToggle.click();
-    group.open = true;
-    group.querySelector('summary').focus();
-  });
-});

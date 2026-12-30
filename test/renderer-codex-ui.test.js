@@ -94,8 +94,12 @@ test('Chat has one companion view and exposes historical Work only under setting
   assert.doesNotMatch(html, /runtime-switcher-button|data-runtime-mode="agent"|new-work-project-button|action-workspace-tree/);
   assert.doesNotMatch(script, /executeAction|workRendererBindings|renderActionWorkspace/);
   assert.match(script, /api\.getWorkArchive\(session\.id\)/);
-  assert.match(script, /renameConversationSession\(session\)/);
-  assert.match(script, /deleteConversationSession\(session\)/);
+  const history = fs.readFileSync(path.join(renderer, 'chat/conversation-history.js'), 'utf8');
+  assert.doesNotMatch(html, /id="(?:new-chat-button|sidebar-new-chat|recent-list|conversation-menu)"/);
+  assert.match(html, /id="active-session-title"[^>]*>樱岛麻衣</);
+  assert.match(history, /api\.getChatTimeline\(/);
+  assert.match(history, /api\.deleteChatMessages\(selection\)/);
+  assert.doesNotMatch(history + script, /api\.(?:switchChatSession|renameChatSession|deleteChatSession)\(/);
 });
 
 test('Work project and settings controls keep their intended high-contrast states', () => {

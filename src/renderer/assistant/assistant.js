@@ -111,6 +111,7 @@ function card(title, body, meta = '') {
 }
 
 const hostPages = window.parent.maiPages;
+if (!hostPages) q('[data-section="plans"]').hidden = true;
 const openSection = section => {
   if (hostPages && section === 'settings') hostPages.openSettings('companion','morning-enabled');
   else if (hostPages) hostPages.openSection(section);
@@ -266,7 +267,7 @@ function renderFocus() {
   updateClock();
   const today = assistant.today?.focus || { minutes: 0, studyMinutes: 0, sessions: [] };
   q('#focus-summary').textContent = `今天完成 ${today.sessions.length} 次专注，共 ${today.minutes} 分钟；学习与阅读 ${today.studyMinutes} 分钟。`;
-  q('#today-focus').textContent = `专注 ${today.minutes} 分钟`;
+  q('#today-focus').textContent = today.minutes ? `今天一起专注了 ${today.minutes} 分钟` : '今天还有时间，慢慢来。';
   const list = q('#focus-list'); list.innerHTML = '';
   const sessions = assistant.focusSessions || [];
   if (!sessions.length) return list.appendChild(empty('还没有完成的专注记录。'));
@@ -439,9 +440,9 @@ function renderAll() {
   const today = new Date();
   q('#today-date').textContent = today.toLocaleDateString('zh-CN', {month:'long',day:'numeric'}) + '，' + today.toLocaleDateString('zh-CN',{weekday:'long'});
   q('#mai-activity').textContent = assistant.mai?.currentActivity || '安排自己的生活';
-  q('#mai-detail').textContent = `${assistant.mai?.location || '家里'} · 下一项：${assistant.mai?.nextActivity || '留一点自由时间'}`;
+  q('#mai-detail').textContent = `${assistant.mai?.location || '家里'} · 接下来，${assistant.mai?.nextActivity || '留一点自由时间'}`;
   q('#mai-mood').textContent = MIND_MOOD_LABELS[assistant.mai?.mood] || '平静';
-  q('#mai-plan').textContent = `个人计划：${assistant.mai?.personalPlan || '好好生活'}`;
+  q('#mai-plan').textContent = assistant.mai?.personalPlan || '';
   renderBriefs(); renderCalendar(); renderFocus(); renderPromises(); renderUsage();
   if (!hostPages && !settingsEdited) renderSettings();
 }

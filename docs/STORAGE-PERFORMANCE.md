@@ -8,7 +8,9 @@ Electron Main smoke 使用实际 `src/app/main.js` 的 Memory load/normalization
 
 基准中同步调用的 wall time 表示 Electron Main 同步处理期间的阻塞时间，不代表 GUI 绘制或输入延迟。heap 数值是采样块前后的 `heapUsed`，未强制 GC，包含进程基线和 GC 噪声。同步投影/Prompt 操作先预热一次，再收集 5 个样本；Memory 和 Work load 各收集 3 个样本；Chat/Work 轮次各收集 5 个样本；每个 Action 批次收集 3 个独立样本，列表与状态各采样 5 次。基准报告保留精确样本、median 和 p95，不设置单次性能门槛。
 
-合成输入在所有 cap 之内，且没有将多个维度同时推到最大值：Memory 有 55 段会话、12,958 条消息，其中一段有 1,998 条，留出一轮两条消息的空间；Work 有 20 个项目、800 段 WorkSession、40,000 条消息（每项目 40 段、每记录 50 条）。序列化后的输入 JSON 分别为 3,394,165 bytes 和 6,946,969 bytes。Chat 另验证了 1,998 条消息时一轮可以提交至 2,000 条，满额后返回 `CHAT_HISTORY_LIMIT_REACHED` 且文件字节不变。
+合成输入包含 55 段聊天、12,958 条消息，其中一段有 1,998 条。Work 有 20 个项目、800 段 WorkSession、40,000 条消息（每项目 40 段、每记录 50 条）。序列化后的输入 JSON 分别为 3,394,165 bytes 和 6,946,969 bytes。
+
+容量基准使用旧版按会话发送的接口，验证一轮可以从 1,998 条写到 2,000 条，满额后返回 `CHAT_HISTORY_LIMIT_REACHED` 且文件字节不变。连续聊天使用 `timeline: true`，满段后自动接续，相关的保存、回滚和恢复测试见 `test/chat-timeline.test.js`。
 
 ## ActionSession 终态缓存
 

@@ -87,6 +87,7 @@ function createChatTurnStateWriter(options = {}) {
     });
     state.episodes = merged.episodes;
     const topicResult = updateTopicThreads(state.topicThreads, {
+      memoryEnabled: options.getSettings?.().deepseek?.memoryEnabled !== false,
       userText: source,
       reply,
       candidates: Array.isArray(reply?.topics) ? reply.topics : [],
@@ -177,7 +178,7 @@ function createChatTurnStateWriter(options = {}) {
           mind: {
             ...(reply?.mind || {}),
             topic: reply?.mind?.topic || state.mind.activeTopic,
-            pendingQuestion: reply?.mind?.pendingQuestion || state.mind.pendingQuestion
+            pendingQuestion: state.mind.pendingQuestion
           }
         },
         session.id,

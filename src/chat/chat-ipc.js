@@ -1,4 +1,5 @@
 const { AttachmentError } = require('./attachments/workspace-capability-gateway');
+const { timelineContext } = require('./chat-timeline');
 
 // 允许携带产品内的地点名，拒绝自由文本进入系统指令。
 const places = new Set(['樱花车站','春日校园','夏日海风','夏日祭典','银杏小径','黄昏图书馆','窗外初雪','圣诞灯街',
@@ -8,8 +9,13 @@ function registerChatIpc({
   assertProductDataWritable, data, sanitizeMessages, conversationState, chatRequestLifecycle,
   isChatAttachmentSender, chatAttachmentGateway, getChatService, createLlmDiagnostic,
   publicSessions, ipcMain, publicSessionMessages, publicChatState, createNewChatSession,
-  selectChatSession, renameChatSession, deleteChatSession, clearChatHistory
+  selectChatSession, renameChatSession, deleteChatSession, clearChatHistory,
+  getChatTimeline, deleteChatMessages
 }) {
+  function requireChatWindow(event) {
+    if (!isChatAttachmentSender(event)) throw new Error('请在聊天窗口操作。');
+  }
+
   // Renderer 通过 preload 进入普通 Chat。先检查数据可写和会话容量，再为本轮创建 Main 请求。
   const chatSendHandler = async (event, input) => {
     const temporary = input?.temporary === true;
@@ -20,10 +26,18 @@ function registerChatIpc({
       (Array.isArray(input) ? data.memory.activeSessionId : input?.sessionId)
       || data.memory.activeSessionId
     );
-    const cleanMessages = sanitizeMessages(messages);
+    let context = messages;
+    if (!temporary && input?.timeline === true) {
+      requireChatWindow(event);
+      if (sessionId !== data.memory.activeSessionId) throw new Error('聊天记录已更新，请重试。');
+      context = timelineContext(data.memory, Array.isArray(messages) && messages.at(-1), input.quote);
+    }
+    const cleanMessages = sanitizeMessages(context);
     const latestUserText = [...cleanMessages].reverse().find((message) => message.role === 'user')?.content || '';
     if (!temporary) conversationState.assertCanAppendTurn(data.memory, {
       sessionId,
+      // 旧调用方按指定会话写入，无法跟随自动续段，仍在请求前执行原容量检查。
+      allowContinuation: input?.timeline === true,
       userMessage: latestUserText ? { content: latestUserText } : null
     });
     const request = chatRequestLifecycle.begin({
@@ -56,7 +70,7 @@ function registerChatIpc({
       });
       if (temporary) return result.cancelled ? { cancelled: true } : { content: result.content };
       if (renew && !result.cancelled && !request.controller.signal.aborted) {
-        const nextImageId = renew();
+        const nextImageId = renew(result.previousSessionId === sessionId ? result.sessionId : sessionId);
         if (nextImageId) return { ...result, nextImageId };
       }
       return result;
@@ -86,6 +100,17 @@ function registerChatIpc({
   ipcMain.handle('chat:get-history', () => publicSessionMessages());
 
   ipcMain.handle('chat:get-state', () => publicChatState());
+
+  ipcMain.handle('chat:get-timeline', (event, input) => {
+    requireChatWindow(event);
+    return getChatTimeline(input);
+  });
+
+  ipcMain.handle('chat:delete-messages', (event, input) => {
+    requireChatWindow(event);
+    assertProductDataWritable();
+    return deleteChatMessages(input);
+  });
 
   ipcMain.handle('chat:new-session', () => createNewChatSession());
 

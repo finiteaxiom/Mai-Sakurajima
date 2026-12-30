@@ -30,32 +30,48 @@ function daySchedule(now = new Date()) {
   const weekday = date.getDay();
   const weekend = weekday === 0 || weekday === 6;
   const eveningActivity = stableVariant(date, [
-    { key: 'reading', label: '在家看书和剧本', detail: '手边放着一杯温热的饮料，偶尔会看手机。' },
+    { key: 'reading', label: '在家看书', detail: '手边放着一杯温热的饮料，偶尔会看手机。' },
     { key: 'movie', label: '在家看电影', detail: '看到有意思的地方，可能会想起你。' },
     { key: 'self-care', label: '在家整理衣物和护肤', detail: '正在处理自己的生活琐事，不算忙。' }
   ]);
   const daytime = weekend
     ? [
         { start: 540, end: 660, key: 'slow-morning', label: '悠闲地吃早餐', location: '家里', busy: 0.15, detail: '今天没有赶通告，节奏比平时慢一点。' },
-        { start: 660, end: 900, key: 'personal-outing', label: stableVariant(date, ['外出买东西', '去书店逛逛', '在咖啡店看剧本']), location: '外面', busy: 0.45, detail: '在过自己的周末，也会留意手机消息。' },
-        { start: 900, end: 1080, key: 'weekend-rest', label: '处理自己的事情', location: '家里', busy: 0.3, detail: '可能在读书、整理房间，或者只是发一会儿呆。' }
+        { start: 660, end: 900, key: 'personal-outing', ...stableVariant(date, [
+          { label: '在商场买东西', location: '商场' },
+          { label: '逛书店', location: '书店' },
+          { label: '在咖啡店看剧本', location: '咖啡店' }
+        ]), busy: 0.45, detail: '今天出门没赶时间，想多逛一会儿。' },
+        { start: 900, end: 1080, key: 'weekend-rest', label: '在公园散步', location: '公园', busy: 0.3, detail: '想找张长椅坐坐，读几页随身带的书。' }
       ]
     : [
-        { start: 540, end: 720, key: 'morning-work', label: '上午拍摄或上课', location: '片场', busy: 0.82, detail: '工作间隙会看消息，但不一定立刻长聊。' },
+        { start: 540, end: 720, key: 'morning-work', label: '在片场拍摄', location: '片场', busy: 0.82, detail: '换场的空当可以看一眼手机。' },
         { start: 720, end: 780, key: 'lunch', label: '午间吃饭休息', location: '片场附近', busy: 0.35, detail: '终于有一小段能放松看手机的时间。' },
-        { start: 780, end: 1080, key: 'afternoon-work', label: '下午拍摄或工作', location: '片场', busy: 0.86, detail: '正在认真处理工作，空下来会接着之前的话题。' }
+        { start: 780, end: 1080, key: 'afternoon-work', label: stableVariant(date, ['和对手演员对戏', '在片场补拍', '在片场排练']), location: '片场', busy: 0.86, detail: '趁休息的空当聊几句。' }
       ];
   return [
     { start: 0, end: 90, key: 'late-night', label: '睡前放松', location: '家里', busy: 0.12, detail: '还没睡，语气会比白天更放松。' },
     { start: 90, end: 450, key: 'sleeping', label: '正在睡觉', location: '家里', busy: 1, detail: '这是正常睡眠时间，不会主动催促回复。' },
     { start: 450, end: 510, key: 'waking', label: '刚起床洗漱', location: '家里', busy: 0.5, detail: '正在慢慢清醒，准备开始今天。' },
-    { start: 510, end: 540, key: 'commute-morning', label: weekend ? '准备出门' : '去片场的路上', location: weekend ? '家里' : '路上', busy: 0.55, detail: '行程正在开始，会抽空看手机。' },
+    { start: 510, end: 540, key: 'commute-morning', label: weekend ? '准备早餐' : '去片场的路上', location: weekend ? '家里' : '路上', busy: 0.55, detail: weekend ? '今天可以慢一点。' : '行程正在开始，会抽空看手机。' },
     ...daytime,
     { start: 1080, end: 1140, key: 'commute-evening', label: weekend ? '在回家的路上' : '收工回家', location: '路上', busy: 0.58, detail: '一天的安排快结束了，心情逐渐放松。' },
     { start: 1140, end: 1260, key: 'dinner', label: '吃晚饭和收拾', location: '家里', busy: 0.3, detail: '在处理晚饭，也愿意聊聊彼此今天发生的事。' },
     { start: 1260, end: 1380, ...eveningActivity, location: '家里', busy: 0.2 },
     { start: 1380, end: 1440, key: 'wind-down', label: '准备休息', location: '家里', busy: 0.15, detail: '在做睡前的事，但不会突然结束正在进行的认真对话。' }
   ];
+}
+
+// 日程、生活助手和动态沿用同一个晚间安排。已保存的当天计划仍以原记录为准。
+function personalPlanForDay(now, plans = []) {
+  const stored = plans.find(plan => plan.date === localDateKey(now))?.personalPlan;
+  if (stored) return stored;
+  const evening = daySchedule(now).find(entry => entry.start === 1260);
+  return {
+    reading: '晚上读完手边那一章书',
+    movie: '晚上看一部一直想看的电影',
+    'self-care': '晚上整理衣柜，挑好明天要穿的衣服'
+  }[evening.key];
 }
 
 function currentScheduleEntry(now = new Date()) {
@@ -71,9 +87,7 @@ function currentScheduleEntry(now = new Date()) {
     endsAt: dateAtMinute(date, current.end).toISOString(),
     nextKey: next.key,
     nextLabel: next.label,
-    nextAt: (index === schedule.length - 1
-      ? dateAtMinute(new Date(date.getTime() + 86400000), next.start)
-      : dateAtMinute(date, next.start)).toISOString(),
+    nextAt: dateAtMinute(date, current.end).toISOString(),
     dayPlan: schedule.map((entry) => ({
       key: entry.key,
       label: entry.label,
@@ -172,5 +186,6 @@ module.exports = {
   defaultWorldState,
   localDateKey,
   normalizeWorldState,
+  personalPlanForDay,
   worldContext
 };

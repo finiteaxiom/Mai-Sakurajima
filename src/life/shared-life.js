@@ -1,6 +1,7 @@
 // 共同生活的事件、待续话题与记忆修正规则；提供候选提取、合并以及相关片段选择。
 const { estimateTokenCount } = require('../memory/context-engine');
-const { evidenceAppearsInSource } = require('../memory/memory-extractor');
+const { evidenceAppearsInSource, hasStatementEvidence, memoryLooksSensitive } = require('../memory/memory-extractor');
+const { datedTopic, isDatedTopic, dueTopic, stop, finished } = require('./topic-follow-up');
 const { canonicalizeMemoryKey } = require('../memory/memory-engine');
 
 const EPISODE_CATEGORIES = new Set([
@@ -227,56 +228,80 @@ function updateTopicThreads(existing, input = {}) {
   const userText = cleanText(input.userText, 12000);
   const result = (Array.isArray(existing) ? existing : []).map((item) => normalizeTopic(item));
   const stats = { added: 0, updated: 0, resolved: 0, skipped: 0 };
+  // 主动消息没有用户原话，不能靠自己的问句反复创建话题。
+  if (!userText || input.memoryEnabled === false || memoryLooksSensitive(userText)) {
+    return { topics: result, stats };
+  }
+  const event = datedTopic(userText, nowMs);
   const open = result.filter((item) => ['active', 'waiting'].includes(item.status));
-  if (userText && /(?:这件事|这个话题)?(?:已经)?(?:解决|完成|结束)了|不用再问|别再提|先不聊这个/.test(userText)) {
-    const target = open
-      .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))
-      .find((item) => overlap(userText, `${item.title} ${item.summary}`) > 0 || open.length === 1);
+  const named = open.find(item => item.title && userText.includes(item.title));
+  const declined = stop.test(userText);
+  const outcome = finished.test(userText) || /解决了/.test(userText);
+  if (declined || outcome || (event && /改到|改成/.test(userText))) {
+    const target = named || open.find(item => item.title === '考试' && /考完|考过/.test(userText)) ||
+      (declined || /^(?:这件事|这个话题|已经)?(?:解决|完成|结束|取消)了/.test(userText) ? open[0] : null);
     if (target) {
-      target.status = /先不聊/.test(userText) ? 'paused' : 'resolved';
+      target.status = declined ? 'paused' : 'resolved';
       target.pendingQuestion = '';
       target.nextFollowUpAt = 0;
-      target.resolvedAt = now;
+      target.resolvedAt = declined ? '' : now;
       target.updatedAt = now;
       stats.resolved += 1;
     }
   }
-  if (userText) {
+  if (!declined) {
     const responding = open
-      .filter((item) => item.pendingQuestion)
+      .filter((item) => item.pendingQuestion && ['active', 'waiting'].includes(item.status))
       .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))[0];
     if (responding) {
       responding.lastUserResponseAt = nowMs;
       responding.status = 'active';
       responding.pendingQuestion = '';
-      responding.nextFollowUpAt = 0;
+      if (!isDatedTopic(responding)) responding.nextFollowUpAt = 0;
       responding.updatedAt = now;
     }
   }
-  const candidates = Array.isArray(input.candidates) ? input.candidates.slice(0, 6) : [];
-  if (input.reply?.mind?.pendingQuestion) {
-    candidates.unshift({
-      title: input.reply.mind.topic || episodeTitle(userText) || '刚才的话题',
-      summary: userText ? `围绕用户刚才说的“${cleanText(userText, 180)}”继续关心。` : '等待用户回答麻衣刚才提出的问题。',
-      status: input.reply.mind.pendingQuestion ? 'waiting' : 'active',
-      pendingQuestion: input.reply.mind.pendingQuestion || '',
-      evidence: userText
-    });
+  if (event) {
+    const previous = result.find(item => item.key === event.key);
+    if (!previous || (['active', 'waiting'].includes(previous.status) && !previous.followUpCount)) {
+      const pendingQuestion = input.reply?.mind?.pendingQuestion;
+      const item = normalizeTopic({
+        ...previous, ...event, pendingQuestion, status: pendingQuestion ? 'waiting' : 'active',
+        sourceSessionId: input.sourceSessionId, createdAt: previous?.createdAt || now, updatedAt: now
+      });
+      if (previous) { Object.assign(previous, item); stats.updated += 1; }
+      else { result.push(item); stats.added += 1; }
+    }
   }
+  // 用户先回来聊天，麻衣在自然对话里已问过，当天不再额外推送。
+  const answer = String(input.reply?.content || '');
+  for (const topic of open) {
+    if (isDatedTopic(topic) && dueTopic(topic, nowMs) && answer.includes(topic.title) && /[？?]/.test(answer)) {
+      topic.nextFollowUpAt = 0;
+      topic.followUpCount += 1;
+      topic.updatedAt = now;
+    }
+  }
+  const candidates = declined || !Array.isArray(input.candidates) ? [] : input.candidates.slice(0, 6);
   for (const raw of candidates) {
-    const candidate = normalizeTopic(raw, {
-      sourceSessionId: input.sourceSessionId,
-      nextFollowUpAt: raw?.pendingQuestion ? nowMs + 6 * 60 * 60 * 1000 : 0
+    // 不接受模型指定的标识、联系时刻或次数。
+    const pendingQuestion = raw?.pendingQuestion && answer.includes(raw.pendingQuestion) ? raw.pendingQuestion : '';
+    const candidate = normalizeTopic({
+      title: raw?.title, summary: raw?.summary, pendingQuestion,
+      status: raw?.status, evidence: raw?.evidence, sourceSessionId: input.sourceSessionId,
+      nextFollowUpAt: pendingQuestion ? nowMs + 6 * 60 * 60 * 1000 : 0
     });
     if (!candidate.title || (!candidate.summary && !candidate.pendingQuestion)) {
       stats.skipped += 1;
       continue;
     }
-    if (userText && candidate.evidence && !evidenceAppearsInSource(candidate.evidence, userText)) {
+    if (!hasStatementEvidence(candidate.evidence, userText) || isDatedTopic(candidate) ||
+        result.some(t => isDatedTopic(t) && (candidate.evidence.includes(t.title) || candidate.title.includes(t.title)))) {
       stats.skipped += 1;
       continue;
     }
-    const match = topicMatch(result.filter((item) => item.status !== 'resolved'), candidate);
+    const match = topicMatch(result.filter(item => !isDatedTopic(item)), candidate);
+    if (match?.status === 'paused' || match?.status === 'resolved') continue;
     if (match) {
       match.title = candidate.title || match.title;
       match.summary = candidate.summary || match.summary;

@@ -553,7 +553,7 @@ function registerIpc() {
     isChatAttachmentSender, chatAttachmentGateway, getChatService: () => chatService,
     createLlmDiagnostic, publicSessions, ipcMain, publicSessionMessages, publicChatState,
     createNewChatSession, selectChatSession, renameChatSession, deleteChatSession,
-    clearChatHistory
+    clearChatHistory, getChatTimeline, deleteChatMessages
   });
 
   registerMemoryIpc({
@@ -591,7 +591,10 @@ function registerIpc() {
     broadcastKnowledgeState, deleteKnowledgeDocument, refreshKnowledgeIndex
   });
 
-  ipcMain.handle('chat:locate-source', (_event, input) => locateConversationSource(input));
+  ipcMain.handle('chat:locate-source', (event, input) => {
+    if (input?.readOnly === true && !isChatAttachmentSender(event)) throw new Error('请在聊天窗口操作。');
+    return locateConversationSource(input);
+  });
 
   ipcMain.handle('chat:check-database', () => {
     const health = inspectDatabase(data.memory);
@@ -659,6 +662,8 @@ const chatRequestLifecycle = createChatRequestLifecycle({ createId: () => makeLo
 
 const conversationState = createConversationState({
   createSession: () => normalizeSession({ id: makeLocalId('chat'), title: '新对话' }),
+  autoContinue: true,
+  canContinueProactively: () => !chatAttachmentGateway.hasSelection(),
   sessionTitleFromMessages,
   maxSessions: MAX_CHAT_SESSIONS,
   maxMessages: MAX_MESSAGES_PER_SESSION,
@@ -794,6 +799,8 @@ const {
   publicSessionMessages,
   publicSessions,
   publicChatState,
+  getChatTimeline,
+  deleteChatMessages,
   resetRelationshipWaiting,
   createNewChatSession,
   selectChatSession,
@@ -870,6 +877,7 @@ const {
 
 const chatTurnStateWriter = createChatTurnStateWriter({
   getMemoryState: () => data.memory,
+  getSettings: () => data.settings,
   setMemoryState: (state) => { data.memory = state; },
   conversationState,
   createId: makeLocalId,

@@ -9,8 +9,6 @@ function messageTimestamp(value = Date.now()) {
   }
   return {
     label: date.toLocaleString('zh-CN', {
-      month: 'numeric',
-      day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23'
@@ -41,11 +39,38 @@ function groupTimestamp(row, time, previous) {
   row.title = time.textContent;
 }
 
+function confirmChatMessage(article, role, content, options = {}) {
+  const timestamp = messageTimestamp(options.createdAt);
+  const time = article.querySelector('time.message-time') || document.createElement('time');
+  time.className = 'message-time';
+  time.textContent = timestamp.label;
+  if (timestamp.iso) time.dateTime = timestamp.iso;
+  if (!time.parentNode) article.append(time);
+  article.dataset.role = role;
+  article.dataset.createdAt = timestamp.iso;
+  article.dataset.sessionId = options.sessionId || activeChatSessionId();
+  if (options.messageId) article.dataset.messageId = String(options.messageId);
+  const previousAt = options.history ? options.previousAt : article.previousElementSibling?.dataset.createdAt;
+  if (options.optimistic) return;
+  groupTimestamp(article, time, previousAt);
+  window.maiLetters?.decorate(article, previousAt, content);
+}
+
+function appendBubble(article, content) {
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = content;
+  article.insertBefore(bubble, article.querySelector('time.message-time'));
+}
+
 function addMessage(role, content, options = {}) {
   if (role === 'assistant' && window.MaiStructuredReply) {
     content = window.MaiStructuredReply.visibleHistoryText(content);
   }
-  if (!options.history) messagesElement.querySelector('.runtime-welcome')?.remove();
+  if (!options.history) {
+    window.MaiChatBubbles.finishReply(messagesElement.lastElementChild);
+    messagesElement.querySelector('.runtime-welcome')?.remove();
+  }
   const article = document.createElement('article');
   article.className = `message message--${role}${options.history ? "" : " message--new"}`;
   if (role === 'assistant') {
@@ -55,27 +80,15 @@ function addMessage(role, content, options = {}) {
     avatar.src = avatarPath('mai');
     article.appendChild(avatar);
   }
-  if (options.messageId) {
-    article.dataset.messageId = String(options.messageId);
-  }
   if (options.proactive) {
     article.classList.add('message--proactive');
   }
-  const bubble = document.createElement('div');
-  bubble.className = 'bubble';
-  bubble.textContent = content;
-  const timestamp = messageTimestamp(options.createdAt);
-  const time = document.createElement('time');
-  time.className = 'message-time';
-  time.textContent = timestamp.label;
-  if (timestamp.iso) {
-    time.dateTime = timestamp.iso;
-  }
-  article.append(bubble);
-  article.append(time);
+  const parts = role === 'user' ? window.MaiChatBubbles.userParts(content)
+    : window.MaiChatBubbles.replyParts(content, options.prompt);
+  for (const part of parts) appendBubble(article, part);
   if (options.history) article.dataset.historyIndex = String(options.index);
-  groupTimestamp(article, time, options.history ? options.previousAt : messagesElement.lastElementChild?.querySelector('time')?.dateTime);
   (options.parent || messagesElement).appendChild(article);
+  confirmChatMessage(article, role, content, options);
   if (!options.history) scrollToLatest();
   return article;
 }
@@ -89,34 +102,23 @@ function showWelcomeMessage() {
   mark.className = 'companion-scene scene-tea';
   mark.setAttribute('aria-hidden', 'true');
   const title = document.createElement('h2');
-  title.textContent = chatConfig.configured ? '今天，想聊些什么？' : '让我们的第一段对话开始';
+  title.textContent = chatConfig.configured ? '你来啦。' : '让我们的第一段对话开始';
   const description = document.createElement('p');
   description.textContent = chatConfig.configured
-    ? '不必想好开场白，从此刻的心情开始就好。'
+    ? '今天过得怎么样？'
     : '找不到内置模型。请重新安装完整版 Mai，再回来继续聊天。';
-  const suggestions = document.createElement('div');
-  suggestions.className = 'runtime-welcome__suggestions';
+  welcome.append(mark, title, description);
   if (!chatConfig.configured) {
+    const suggestions = document.createElement('div');
+    suggestions.className = 'runtime-welcome__suggestions';
     const connect = document.createElement('button');
     connect.type = 'button';
     connect.id = 'welcome-diagnostics';
     connect.textContent = '查看诊断';
     connect.addEventListener('click', () => openSettings('diagnostics'));
     suggestions.appendChild(connect);
+    welcome.append(suggestions);
   }
-  const prompts = ['今天发生了一件事，想先告诉你', '陪我安静地聊一会儿', '帮我记住一个重要的约定'];
-  for (const prompt of chatConfig.configured ? prompts : []) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = prompt;
-    button.addEventListener('click', () => {
-      messageInput.value = prompt;
-      resizeInput();
-      messageInput.focus();
-    });
-    suggestions.appendChild(button);
-  }
-  welcome.append(mark, title, description, suggestions);
   messagesElement.appendChild(welcome);
 }
 
@@ -124,20 +126,11 @@ function addPendingMessage(readingImage = false) {
   const article = document.createElement('article');
   article.className = 'message message--assistant message--pending';
   article.setAttribute('role', 'status');
-  article.setAttribute('aria-label', readingImage ? '麻衣正在看图，可点击停止' : '正在等待回复，可点击停止');
+  article.setAttribute('aria-label', readingImage ? '麻衣正在看图，可点击停止' : '麻衣正在输入，可点击停止');
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  if (readingImage) {
-    article.classList.add('reading-photo');
-    const label = document.createElement('span');
-    label.textContent = '麻衣正在看图';
-    bubble.appendChild(label);
-  }
-  for (let index = 0; index < 3; index += 1) {
-    const dot = document.createElement('span');
-    dot.className = 'typing-dot';
-    bubble.appendChild(dot);
-  }
+  if (readingImage) article.classList.add('reading-photo');
+  bubble.textContent = readingImage ? '麻衣正在看图…' : '正在输入…';
   const avatar = document.createElement('img');
   avatar.className = 'message-avatar';
   avatar.alt = '';
@@ -164,6 +157,8 @@ function mountHistoryWindow(rows, draw, position) {
   measureOffsets();
   const top = document.createElement('div');
   const bottom = document.createElement('div');
+  // 最后一条历史记录和实时气泡之间隔着虚拟列表的占位节点。
+  bottom.dataset.createdAt = rows.at(-1).createdAt || '';
   for (const spacer of [top, bottom]) {
     spacer.setAttribute('aria-hidden', 'true');
     spacer.style.flex = 'none';
@@ -195,7 +190,7 @@ function mountHistoryWindow(rows, draw, position) {
     bottom.hidden = last === rows.length;
     for (const [index, node] of mounted) {
       const rect = node.getBoundingClientRect();
-      if (rect.height) heights[index] = rect.height + gap;
+      if (rect.height) heights[index] = rect.height + gap + parseFloat(getComputedStyle(node).marginTop);
     }
     measureOffsets();
     top.style.height = Math.max(0, offsets[first] - gap) + 'px';
@@ -215,7 +210,7 @@ function mountHistoryWindow(rows, draw, position) {
   } else window.maiPresentation.endHistory(position);
 
   function updateWindow() {
-    if (!list.clientHeight) return;
+    if (!list.clientHeight || list.closest('.visiting-mai')) return;
     const selection = getSelection();
     const selecting = selection && !selection.isCollapsed && list.contains(selection.anchorNode);
     // 优先保留当前可见消息。拖动滚动条跨过整个窗口时，按累计高度查找落点。
@@ -248,22 +243,22 @@ function mountHistoryWindow(rows, draw, position) {
 function loadHistory(history, position) {
   releaseHistoryWindow?.();
   releaseHistoryWindow = null;
-  if (!Array.isArray(history) || history.length === 0) {
-    showWelcomeMessage();
-    return;
-  }
+  const valid = message => ['user', 'assistant'].includes(message.role) && message.content;
+  const rows = Array.isArray(history) ? history.filter(valid) : [];
+  if (!rows.length) showWelcomeMessage();
+  const context = Array.isArray(position?.context) ? position.context.filter(valid) : rows;
+  conversation = context
+    .slice(-MAX_RENDER_CONTEXT_MESSAGES)
+    .map((message) => ({ role: message.role, content: message.content }));
+  if (!rows.length) return;
   globalThis.window?.maiPresentation?.beginHistory();
   messagesElement.innerHTML = '';
-  conversation = history
-    .filter((message) => ['user', 'assistant'].includes(message.role) && message.content)
-    .map((message) => ({ role: message.role, content: message.content }))
-    .slice(-MAX_RENDER_CONTEXT_MESSAGES);
-  const rows = history.filter(message => ['user', 'assistant'].includes(message.role) && message.content);
   function draw(index, parent) {
     const message = rows[index];
     return addMessage(message.role, message.content, {
       history: true, proactive: message.proactive === true, createdAt: message.createdAt,
-      messageId: message.id, index, parent, previousAt: rows[index - 1]?.createdAt
+      messageId: message.id, sessionId: message.sessionId, index, parent, previousAt: rows[index - 1]?.createdAt,
+      prompt: rows[index - 1]?.role === 'user' ? rows[index - 1].content : ''
     });
   }
   if (rows.length <= 96) {
@@ -276,7 +271,7 @@ function loadHistory(history, position) {
   } else {
     releaseHistoryWindow = mountHistoryWindow(rows, draw, position);
   }
-  const latestAssistant = history.slice().reverse().find((message) => message.role === 'assistant');
+  const latestAssistant = context.findLast((message) => message.role === 'assistant');
   if (latestAssistant) {
     setMood(latestAssistant);
   }

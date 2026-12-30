@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createChatPromptContext } = require('../src/chat/chat-prompt-context');
+const { normalizeSession } = require('../src/chat/session-record');
 const { defaultMindState } = require('../src/life/intelligence');
 const { defaultWorldState } = require('../src/life/world-engine');
 
@@ -137,6 +138,28 @@ test('Prompt rendering is read-only and its final render plan commits retrieval 
   assert.equal(harness.getState().episodes[0].lastRecalledAt, new Date(INSTANT).toISOString());
   assert.deepEqual(harness.getState().world, discarded.contextMutation.worldState);
   assert.equal(harness.context.commitRenderedContext(final.contextMutation), false, 'a plan cannot be committed twice');
+});
+
+test('recalling another turn in an old chat never exposes a hidden first message via its auto-title', () => {
+  const { context, getState } = createContextHarness();
+  const state = getState();
+  const content = '我给小提琴取名叫青杏';
+  state.facts = [{ ...state.facts[0], text: content, evidence: content, sourceMessageId: 'hidden', excludeReply: true }];
+  state.sessions = [normalizeSession({ id: 'old', messages: [
+    { id: 'hidden', role: 'user', content },
+    { id: 'answer', role: 'assistant', content: '青杏，很好听。' },
+    { id: 'other', role: 'user', content: '海边的风筝是蓝色的' }
+  ] })];
+  assert.equal(state.sessions[0].title, content);
+  const before = structuredClone(state);
+  const messages = [{ role: 'user', content: '还记得海边的风筝吗？' }];
+  for (const background of [false, true]) {
+    const prompt = context.renderSystemPrompt(true, messages, '', '', 'active', '', 12000, background);
+    const history = prompt.sections.find(section => section.name === 'historical_conversation');
+    assert.match(history.text, /海边的风筝是蓝色的/);
+    assert.doesNotMatch(prompt.text, /青杏/);
+  }
+  assert.deepEqual(state, before);
 });
 
 test('a stale Prompt render cannot commit after the persisted product state is replaced', () => {

@@ -1,4 +1,5 @@
 const { normalizeStoredMessage } = require('./session-record');
+const { readTimeline, deletionPredicate } = require('./chat-timeline');
 const { clearRelationshipWaiting } = require('../life/companion-state');
 const { MAX_CONTACT_COUNT } = require('../settings/chat-settings');
 
@@ -55,6 +56,32 @@ function createSessionService({
       messages: publicSessionMessages(session.id),
       lastRun: null
     };
+  }
+
+  function getChatTimeline(input) {
+    return readTimeline(getMemoryState(), input);
+  }
+
+  function deleteChatMessages(input) {
+    const state = getMemoryState();
+    const matches = deletionPredicate(state, input);
+    if (chatRequestLifecycle.activeCount()) throw new Error('请等这轮回复结束后再删除聊天记录。');
+    const { sessions, relationship, activeSessionId } = state;
+    const waiting = relationship?.waitingSessionId && getSession(relationship.waitingSessionId);
+    const resetWaiting = waiting?.messages?.length && matches(waiting.messages.at(-1));
+    const deleted = conversationState.deleteMessages(state, matches);
+    if (deleted) {
+      try {
+        if (resetWaiting) clearRelationshipWaiting(state, MAX_CONTACT_COUNT);
+        saveMemory();
+      } catch (error) {
+        state.sessions = sessions;
+        if (resetWaiting) state.relationship = relationship;
+        throw error;
+      }
+      if (resetWaiting) cancelFollowUp();
+    }
+    return { deleted, activeSessionId };
   }
 
   function resetRelationshipWaiting() {
@@ -139,6 +166,8 @@ function createSessionService({
     publicSessionMessages,
     publicSessions,
     publicChatState,
+    getChatTimeline,
+    deleteChatMessages,
     resetRelationshipWaiting,
     createNewChatSession,
     selectChatSession,

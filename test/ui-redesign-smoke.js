@@ -26,10 +26,17 @@ if (!process.versions.electron) {
     process.stdout.write(result.stdout || '');
     if (result.status !== 0) throw result.error || new Error(result.stderr || `Smoke exit ${result.status}`);
     assert.deepEqual(hashes(), before, 'Formal product data must remain byte-identical');
-    console.log('Protected production data: unchanged (7 known persistence/resource paths).');
+    console.log('Protected APPDATA files unchanged (7 known persistence/resource paths).');
   } finally { fs.rmSync(userData, { recursive: true, force: true }); }
 } else {
-  const { app, BrowserWindow } = require('electron');
+  const { app, BrowserWindow, ipcMain } = require('electron');
+  const { readTimeline, deletionPredicate } = require('../src/chat/chat-timeline');
+  const timeline = { activeSessionId: 'preview', sessions: [] };
+  ipcMain.handle('fixture:timeline', (_, input) => readTimeline(timeline, input));
+  ipcMain.handle('fixture:delete-messages', (_, selection) => {
+    const remove = deletionPredicate(timeline, selection);
+    for (const session of timeline.sessions) session.messages = session.messages.filter(message => !remove(message));
+  });
   const { initializeStorage } = require('../src/persistence/storage');
   assert.ok(process.env.MAI_UI_TEST_ROOT);
   assert.equal(path.resolve(app.getPath('userData')), path.resolve(process.env.MAI_UI_TEST_ROOT));
@@ -39,7 +46,8 @@ if (!process.versions.electron) {
   app.whenReady().then(async () => {
     fs.mkdirSync(output, { recursive: true });
     const window = new BrowserWindow({ width: 1180, height: 820, useContentSize: true, show: false,
-      webPreferences: { preload: path.join(__dirname, 'mock-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false }
+      webPreferences: { preload: path.join(__dirname, 'mock-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false,
+        additionalArguments: ['--mai-timeline-fixture'] }
     });
     const errors = [];
     window.webContents.on('console-message', (_e, level, message) => { if (level >= 3) { errors.push(message); console.error(message); } });
@@ -48,7 +56,7 @@ if (!process.versions.electron) {
     await window.loadFile(path.join(__dirname, '../src/renderer/chat.html'));
     await delay(600);
     const labelPoint = await run(`(() => {
-      const rect=document.querySelector('.sidebar-group-label').getBoundingClientRect();
+      const rect=document.querySelector('#chat-home').getBoundingClientRect();
       return {x:Math.round(rect.left+rect.width/2),y:Math.round(rect.top+rect.height/2)};
     })()`);
     for (const clickCount of [1,2]) {
@@ -59,6 +67,10 @@ if (!process.versions.electron) {
     await delay(80);
     assert.equal(await run('getSelection().toString()'), '');
     await run(`showWelcomeMessage()`);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.header-actions .nav-item'),item=>item.id)`),
+      ['chat-home','room-open','assistant-button','memories-button','moments-button']);
+    assert.ok(await run(`activeSessionTitle.textContent==='樱岛麻衣' && moodLabel.textContent===sharedLifeState.world.currentLabel &&
+      !document.querySelector('.runtime-welcome__suggestions,#new-chat,#recent-list,.sidebar-group')`));
     await delay();
     async function checkRail() {
       assert.ok(await run(`(() => {
@@ -78,13 +90,14 @@ if (!process.versions.electron) {
     fs.writeFileSync(path.join(output,'rail-compact.png'), (await window.webContents.capturePage()).toPNG());
     await run("document.getElementById('session-more').click()");
     assert.ok(await run(`document.getElementById('session-options').matches(':popover-open') &&
-      ['current-pin','current-rename','current-delete'].every(id => document.getElementById(id).hidden) &&
+      !document.querySelector('#current-pin,#current-rename,#current-delete') &&
+      document.getElementById('history-button').checkVisibility() && document.getElementById('saved-letters').checkVisibility() &&
       document.getElementById('temporary-open').checkVisibility()`));
     await run("workspaceSidebarToggle.click()");
     await delay();
     assert.ok(await run("!document.getElementById('session-options').matches(':popover-open')"));
     fs.writeFileSync(path.join(output,'companion-welcome.png'), (await window.webContents.capturePage()).toPNG());
-    await run(`messageInput.value='这句话还没写完'; knowledgeButton.click()`);
+    await run(`messageInput.value='这句话还没写完';openSettings('data');knowledgeButton.click()`);
     await delay(500);
     fs.writeFileSync(path.join(output,'companion-library.png'), (await window.webContents.capturePage()).toPNG());
     assert.equal(BrowserWindow.getAllWindows().length, 1);
@@ -102,10 +115,10 @@ if (!process.versions.electron) {
     await delay();
     const cards = await run(`(() => {
       const doc = document.querySelector('#companion-page iframe').contentDocument;
-      const tabs = [...doc.querySelectorAll('.day-links button')];
+      const tabs = [...doc.querySelectorAll('nav.day-links button')];
       if (doc.querySelector('.tabs').getClientRects().length || tabs.some(t => t.getBoundingClientRect().bottom > doc.defaultView.innerHeight)) throw Error('Today shortcuts should be on the first screen');
       return { count: tabs.length, columns: new Set(tabs.map(tab => tab.offsetLeft)).size,
-        selectable: getComputedStyle(document.querySelector('summary')).userSelect,
+        selectable: doc.defaultView.getComputedStyle(doc.querySelector('.day-reports summary')).userSelect,
         cardSelect: doc.defaultView.getComputedStyle(tabs[0]).userSelect };
     })()`);
     assert.equal(cards.count, 4); assert.ok(cards.columns >= 2);
@@ -128,6 +141,7 @@ if (!process.versions.electron) {
     await delay();
     assert.deepEqual(await run("Array.from(dayDoc.querySelectorAll('[data-agenda-id]'), el=>el.textContent)"), ['早读','散步']);
     assert.deepEqual(await run("Array.from(contextTodayList.querySelectorAll('strong'), el=>el.textContent)"), ['早读','散步']);
+    assert.ok(await run(`!lifeButton.hidden && ['早读','散步'].includes(lifeButton.querySelector('strong').textContent)`));
     await run(`dayDoc.querySelector('[data-agenda-id=walk]').click()`); await delay();
     assert.equal(await run("lifeList.querySelector('.agenda-selected')?.textContent.includes('每周')"),true);
     assert.deepEqual(await run("Array.from(lifeRecurringSelect.options, el=>el.value)"),['none','daily','weekly','monthly','yearly']);
@@ -136,8 +150,8 @@ if (!process.versions.electron) {
     await run("dayDoc.getElementById('all-schedule').click()"); await delay();
     assert.equal(await run("lifeList.textContent.includes('明日图书馆')"),true);
     await run("document.getElementById('folio-back').click();maiUiTest.schedule([])"); await delay();
-    assert.equal(await run("!contextTodayList.children.length && !dayDoc.querySelector('[data-agenda-id]')"),true);
-    await run("dayDoc.querySelector('[data-section=usage]').click();dayDoc.getElementById('usage-settings').click()"); await delay();
+    assert.equal(await run("lifeButton.hidden && !contextTodayList.children.length && !dayDoc.querySelector('[data-agenda-id]')"),true);
+    await run("dayDoc.querySelector('.day-reports summary').click();dayDoc.querySelector('[data-section=usage]').click();dayDoc.getElementById('usage-settings').click()"); await delay();
     assert.equal(await run("document.activeElement.id"),'activity-enabled');
     await run("document.getElementById('close-settings').click()"); await delay();
     assert.equal(await run("dayDoc.activeElement.id"),'usage-settings');
@@ -147,29 +161,32 @@ if (!process.versions.electron) {
     await delay();
     assert.equal(await run(`(() => {
       const frame=document.querySelector('#companion-page iframe'), doc=frame.contentDocument;
-      return doc.documentElement.scrollWidth <= frame.clientWidth+1 && [...doc.querySelectorAll('.day-links button')].every(button=>button.offsetHeight>=44);
+      return doc.documentElement.scrollWidth <= frame.clientWidth+1 && [...doc.querySelectorAll('nav.day-links button')].every(button=>button.offsetHeight>=44);
     })()`), true);
     fs.writeFileSync(path.join(output,'companion-life-cards-dark.png'), (await window.webContents.capturePage()).toPNG());
     window.setContentSize(1180,820);
     await run(`document.getElementById('back-from-page').click();maiAppearance.apply({theme:'light'})`);
     // Switch between the embedded assistant and the three native Chat pages.
     // Each page must keep the sidebar usable and leave drafts intact.
-    await run(`messageInput.value='聊天草稿';window.maiAppearance.apply({theme:'light',motion:'off',uiScale:120});`);
+    await run(`messageInput.value='聊天草稿';window.originalAppearance=chatConfig.appearance;
+      chatConfig.appearance=window.maiAppearance.apply({theme:'light',motion:'off',uiScale:120});`);
     window.setContentSize(900,640);
-    for (const id of ['assistant','life','memory','knowledge','moments']) {
-      await run(`document.getElementById('${id}-button').click()`);
+    for (const [id, owner] of [['assistant','assistant'],['life','assistant'],['memory','memories'],['knowledge','settings'],['moments','moments']]) {
+      if (id === 'life') await run("dayDoc.querySelector('[data-section=calendar]').click()");
+      else if (id === 'knowledge' || id === 'memory') await run(`openSettings('data');document.getElementById('${id}-button').click()`);
+      else await run(`document.getElementById('${id}-button').click()`);
       await delay();
-      assert.equal(await run(`(() => {
-        const nav=document.getElementById('${id}-button');
+      const layout = await run(`(() => {
+        const nav=document.getElementById('${owner}-button');
         const frame=document.querySelector('#companion-page[open] iframe:not([hidden])');
         const host=frame?.contentDocument.documentElement || document.querySelector('.folio-host:not(.overlay--hidden)');
         const page=host.querySelector('.folio-page:not(.is-hidden)');
-        return nav.getAttribute('aria-current')==='page' && !nav.closest('[inert]') &&
-          document.querySelectorAll('.chat-header [aria-current="page"]').length===1 &&
-          !activeSessionTitle.getClientRects().length && page.querySelector('.folio-primary').offsetWidth>40 &&
-          page.querySelector('.folio-art') && !page.querySelector('video') &&
-          host.scrollWidth <= host.clientWidth+1;
-      })()`),true, id+' navigation, static poster and narrow layout');
+        return { selected:nav.getAttribute('aria-current')==='page' && !nav.closest('[inert]'),
+          current:[...document.querySelectorAll('.chat-header [aria-current="page"]')].map(node=>node.id),
+          heading:!activeSessionTitle.getClientRects().length, action:page.querySelector('.folio-primary').offsetWidth>40,
+          poster:!!page.querySelector('.folio-art') && !page.querySelector('video'), noOverflow:host.scrollWidth <= host.clientWidth+1 };
+      })()`);
+      assert.deepEqual(layout, { selected:true,current:[owner+'-button'],heading:true,action:true,poster:true,noOverflow:true },id+' navigation, static poster and narrow layout');
       if (id === 'life') {
         assert.equal(await run(`(() => {
           const week=document.getElementById('agenda-week');
@@ -219,10 +236,10 @@ if (!process.versions.electron) {
     await run(`document.querySelector('.moment-comment-toggle').click();
       var replyDraft=document.querySelector('.moment-reply-form textarea');
       replyDraft.value='评论草稿';replyDraft.dispatchEvent(new Event('input'));
-      lifeButton.click();`);
+      assistantButton.click();dayDoc.querySelector('[data-section=calendar]').click();`);
     await delay();
     assert.equal(await run("lifeTitleInput.value"),'稍后填写');
-    await run("lifeTitleInput.value='';document.getElementById('agenda-new').click();knowledgeButton.click()");
+    await run("lifeTitleInput.value='';document.getElementById('agenda-new').click();openSettings('data');knowledgeButton.click()");
     await delay();
     assert.equal(await run("document.querySelector('#companion-page iframe').contentDocument.getElementById('note-content').value"),'笔记草稿');
     await run("momentsButton.click()");
@@ -230,7 +247,7 @@ if (!process.versions.electron) {
     assert.equal(await run("document.querySelector('.moment-reply-form:not([hidden]) textarea').value"),'评论草稿');
     await run("document.getElementById('folio-back').click()");
     assert.equal(await run('messageInput.value'),'聊天草稿');
-    await run("messageInput.value='';maiAppearance.apply({theme:'light'})");
+    await run("messageInput.value='';chatConfig.appearance=window.originalAppearance;maiAppearance.apply({theme:'light'})");
     window.setContentSize(1180,820);
     const brokenReply = '{"reply":"我在。","memories":["private-metadata"],"mind":';
     await run(`loadHistory([{role:'assistant',content:${JSON.stringify(brokenReply)}},{role:'user',content:${JSON.stringify(brokenReply)}}]);`);
@@ -331,12 +348,12 @@ if (!process.versions.electron) {
     await run(`document.getElementById('scroll-latest').click()`); await delay();
     assert.equal(await run(`document.getElementById('scroll-latest').hidden`),true);
     await checkWindow(404, 499);
-    await run(`window.testScrollState = {activeSessionId:activeChatSessionId(), sessions:runtimeSessions, messages:conversation.slice()};
+    await run(`window.testScrollState = {activeSessionId:activeChatSessionId(), sessions:[], messages:conversation.slice()};
       window.testHistory = Array.from({length:160},(_,i)=>({role:'user',content:'会话位置 '+i}));
       projectChatState({...testScrollState,messages:testHistory});`);
     await delay(100);
     await run(`messagesElement.scrollTop=320;messagesElement.dispatchEvent(new Event('scroll'));
-      projectChatState({...testScrollState,activeSessionId:'scroll-other',messages:[]});
+      openHistory();closeHistory();
       projectChatState({...testScrollState,messages:testHistory});`); await delay();
     await delay(100);
     assert.equal(await run('messagesElement.scrollTop'),320);
@@ -412,14 +429,14 @@ if (!process.versions.electron) {
     }
     await run(`closeSettings()`); window.setContentSize(760,680); await delay();
     assert.equal(await run(`document.querySelector('.chat-header').getClientRects().length`),0);
-    await run(`workspaceSidebarToggle.click();document.querySelectorAll('.sidebar-group')[1].open=true`); await delay();
-    assert.equal(await run(`memoryButton.getBoundingClientRect().width>0 && !memoryButton.closest('[inert]')`),true);
-    assert.equal(await run(`getComputedStyle(memoryButton,'::after').display!=='none' && settingsButton.getBoundingClientRect().bottom<=innerHeight`),true);
+    await run(`workspaceSidebarToggle.click()`); await delay();
+    assert.equal(await run(`document.getElementById('memories-button').getBoundingClientRect().width>0 && !document.getElementById('memories-button').closest('[inert]')`),true);
+    assert.equal(await run(`getComputedStyle(document.getElementById('memories-button'),'::after').display!=='none' && settingsButton.getBoundingClientRect().bottom<=innerHeight`),true);
     await capture('chat-narrow-navigation');
-    await run(`memoryButton.click()`); await delay();
+    await run(`document.getElementById('memories-button').click()`); await delay();
     assert.equal(await run(`chatApp.classList.contains('small-sidebar-open')`),false);
-    assert.equal(await run(`memoryOverlay.contains(document.activeElement)`),true);
-    await run(`document.getElementById('close-memory').click()`); window.setContentSize(1180,820); await delay();
+    assert.equal(await run(`sharedLifeOverlay.contains(document.activeElement) && !document.getElementById('memory-letters').closest('[hidden]')`),true);
+    await run(`document.getElementById('close-shared-life').click()`); window.setContentSize(1180,820); await delay();
     await run(`closeSettings();chatConfig.configured=false;showWelcomeMessage();document.getElementById('welcome-diagnostics').click()`); await delay();
     assert.equal(await run(`document.getElementById('settings-panel-diagnostics').hidden`),false);
     await capture('missing-model-diagnostics');
@@ -439,76 +456,130 @@ if (!process.versions.electron) {
     await capture('avatar-picker');
     await run(`document.getElementById('close-avatar-picker').click()`); await delay();
     await run("chatConfig.appearance=maiAppearance.apply({theme:'dark'});");
-    async function checkConversationMenu(trigger, screenshot) {
-      const openMenu = () => run(`document.querySelector('${trigger}').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
-      for (const label of ['置顶对话', '取消置顶']) {
-        await openMenu();
-        await delay();
-        assert.equal(await run(`document.querySelector('#session-pin-label').textContent`), label);
-        assert.equal(await run(`(() => {
-          const pin = document.querySelector('#session-pin-label');
-          const rename = document.querySelector('#conversation-context-rename span');
-          return pin.offsetLeft === rename.offsetLeft && pin.offsetHeight === rename.offsetHeight &&
-            pin.scrollWidth <= pin.clientWidth && !!document.querySelector('#session-pin svg');
-        })()`), true, label);
-        await run("document.getElementById('session-pin').click()");
-      }
-      await openMenu();
-      await delay();
-      await run("document.activeElement.blur()");
-      const items = ['#session-pin','#conversation-context-rename','#conversation-context-delete'];
-      assert.equal(await run("conversationContextMenu.offsetWidth > 0"),true);
-      window.webContents.sendInputEvent({type:'mouseMove',x:1000,y:50});
-      await delay();
-      await checkContrast(items);
-      if (screenshot) await capture(screenshot);
-      for (const selector of items) {
-        const point = await run(`(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
-        window.webContents.sendInputEvent({type:'mouseMove',...point});
-        await delay();
-        assert.equal(await run(`document.querySelector('${selector}').matches(':hover')`),true);
-        await checkContrast([selector]);
-      }
-      await run("conversationContextRename.click()");
-      await delay();
-      assert.equal(await run("document.getElementById('input-dialog-title').offsetWidth > 0"),true);
-      await checkContrast(['#input-dialog-title','#input-dialog-description','.input-dialog-field','#input-dialog-cancel','#input-dialog-submit']);
-      await run("document.getElementById('input-dialog-cancel').click()");
-    }
+    // Exercise production filtering and cursor lookup against two synthetic segments only.
+    timeline.sessions = [
+      { id: 'older', messages: [
+        { id: 'older-question', role: 'user', content: '周末去海边吗？', createdAt: '2026-10-20T09:15:00' },
+        { id: 'older-reply', role: 'assistant', content: '好啊，那天我带相机。', createdAt: '2026-10-20T09:15:01' }
+      ] },
+      { id: 'preview', messages: [
+        // Legacy imports can reuse a message ID in another segment.
+        { id: 'older-question', role: 'user', content: '海边的风好大。', createdAt: '2026-10-21T12:14:00' },
+        { id: 'newest', role: 'assistant', content: '外套带了吗？小心着凉。', createdAt: '2026-10-21T12:15:00' }
+      ] }
+    ];
+    await run("window.byId=id=>document.getElementById(id);readChatState().then(applyChatState)");
+    assert.equal(await run("messagesElement.querySelectorAll('.letter-day').length"),2);
+    assert.equal(await run("messagesElement.querySelectorAll('.letter-actions').length"),4);
     await capture('chat-dark');
-    await run(`runtimeSessions=[{id:activeChatSessionId(),title:'深色主题测试对话',messageCount:2,updatedAt:new Date().toISOString()}];renderRecentConversations()`);
-    await checkContrast(['.sidebar-collection-item__meta']);
-    await checkConversationMenu('.sidebar-collection-item[data-chat-session-id]', 'conversation-menu-dark');
-    await run("workspaceSidebarToggle.click()");
-    await delay();
-    for (const label of ['置顶对话','取消置顶']) {
-      await run("document.getElementById('session-more').click()");
-      await delay();
-      assert.equal(await run("document.activeElement.id"), 'current-pin');
-      assert.equal(await run("document.activeElement.textContent"), label);
-      assert.ok(await run(`(() => {
-        const menu = document.getElementById('session-options').getBoundingClientRect();
-        const trigger = document.getElementById('session-more').getBoundingClientRect();
-        return menu.top >= trigger.bottom && menu.right <= innerWidth && menu.left < trigger.right && menu.right >= trigger.left;
-      })()`));
-      if (label === '置顶对话') await capture('session-more-dark');
-      await run("document.getElementById('current-pin').click()");
+    const openMenu = () => run(`messagesElement.querySelector('[data-message-id="older-question"]').dispatchEvent(
+      new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:700,clientY:250}))`);
+    for (const label of ['收藏','取消收藏','收藏']) {
+      await openMenu();
+      assert.equal(await run("document.activeElement.id"),'letter-star');
+      assert.equal(await run("byId('letter-star').textContent"),label);
+      await run("byId('letter-star').click()");
     }
-    await run("document.getElementById('session-more').click();document.getElementById('current-rename').click()");
+    await openMenu();
+    await run("document.querySelector('#letter-menu [data-reaction]').click()");
+    assert.equal(await run("messagesElement.querySelector('.letter-actions').textContent"),'★ ❤️');
+    assert.equal(await run(`messagesElement.querySelector('[data-session-id="preview"][data-message-id="older-question"] .letter-actions').textContent`),'···');
+    assert.equal(await run("localStorage.getItem('mai.letters.v1').includes('周末去海边吗')"),false);
+    await openMenu();
+    const items = ['#letter-reply','#letter-star','#letter-copy','#letter-delete'];
+    assert.ok(await run(`Array.from(document.querySelectorAll('#letter-menu > button')).every(node=>
+      node.offsetHeight>=32 && node.scrollWidth<=node.clientWidth && node.offsetWidth===byId('letter-star').offsetWidth)`));
+    window.webContents.sendInputEvent({type:'mouseMove',x:1000,y:50});
     await delay();
-    assert.equal(await run("document.getElementById('input-dialog-title').textContent"), '重命名对话');
-    await run("document.getElementById('input-dialog-cancel').click();workspaceSidebarToggle.click()");
+    await checkContrast(items);
+    assert.ok(contrast.slice(-items.length).every(item => !item.skipped));
+    await capture('message-menu-dark');
+    for (const selector of items) {
+      const point = await run(`(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+      window.webContents.sendInputEvent({type:'mouseMove',...point});
+      await delay();
+      assert.equal(await run(`document.querySelector('${selector}').matches(':hover')`),true);
+      await checkContrast([selector]);
+    }
+    await run("messageInput.value='草稿';byId('letter-reply').click()");
     await delay();
-    assert.ok(await run("activeSessionTitle.checkVisibility() && !document.getElementById('session-more').getClientRects().length"));
+    assert.ok(await run("byId('quoting').textContent.includes('周末去海边吗') && document.activeElement===messageInput && messageInput.value==='草稿'"));
+    await run("byId('quoting').querySelector('button').click();workspaceSidebarToggle.click()");
+    await delay();
+    await run("byId('session-more').click()");
+    await delay();
+    assert.equal(await run("document.activeElement.id"),'history-button');
+    assert.ok(await run(`(() => {
+      const menu=byId('session-options').getBoundingClientRect();
+      const trigger=byId('session-more').getBoundingClientRect();
+      return menu.top>=trigger.bottom && menu.right<=innerWidth && menu.left<trigger.right && menu.right>=trigger.left;
+    })()`));
+    await capture('session-more-dark');
+    await run("byId('saved-letters').click()");
+    await delay();
+    assert.ok(await run(`historyList.querySelectorAll('.letter-result').length===1 && historyList.textContent.includes('周末去海边吗') &&
+      document.activeElement===keywordInput && favoritesFilter.getAttribute('aria-pressed')==='true'`));
+    await run("favoritesFilter.click();keywordInput.value='海边';letterSearch.requestSubmit()");
+    await delay();
+    assert.equal(await run("historyList.querySelectorAll('.letter-result').length"),2);
+    await run("filterDates.click();startInput.value=endInput.value='2026-10-20';letterSearch.requestSubmit()");
+    await delay();
+    assert.equal(await run("historyList.querySelectorAll('.letter-result').length"),1);
+    await checkContrast(['#letter-keyword','#letter-search [type=submit]','.letter-result small','.letter-result span','#only-favorites']);
+    await capture('history-search-dark');
+    await run("historyList.querySelector('.letter-result button').click()");
+    await delay();
+    assert.ok(await run(`historyList.querySelectorAll('.letter-result').length===4 && !!document.activeElement.closest('.located') &&
+      activeChatSessionId()==='preview' && messageInput.value==='草稿'`));
+    await run("closeHistoryButton.click();workspaceSidebarToggle.click()");
+    await delay();
+    assert.ok(await run("activeSessionTitle.checkVisibility() && !byId('session-more').getClientRects().length"));
+    // A reply may complete behind search. The search text, keyboard focus and unsent draft survive.
+    await run("messageInput.value='好啊';window.sending=sendMessage();messageInput.value='下一句';workspaceSearchButton.click()");
+    await delay(80);
+    await run("keywordInput.value='海边';letterSearch.requestSubmit();window.sending");
+    await delay();
+    assert.ok(await run(`document.activeElement===keywordInput && keywordInput.value==='海边' && messageInput.value==='下一句' &&
+      historyList.querySelectorAll('.letter-result').length===2 && !chatTurnCoordinator.getState().busy`));
+    await run("closeHistoryButton.click();messageInput.value=''");
+    // Exercise confirmation only on the in-memory fixture and restore the native dialog immediately.
+    await run(`(async()=>{
+      const original=window.confirm;
+      try {
+        window.confirm=()=>false;
+        await removeRecords({sessionId:'older',messageId:'older-reply'},'删除这条消息');
+      } finally { window.confirm=original; }
+    })()`);
+    assert.equal(timeline.sessions[0].messages.length,2);
+    await run(`(async()=>{
+      const original=window.confirm;
+      try {
+        window.confirm=()=>true;
+        await removeRecords({sessionId:'older',messageId:'older-reply'},'删除这条消息');
+      } finally { window.confirm=original; }
+    })()`);
+    assert.deepEqual(timeline.sessions[0].messages.map(message=>message.id),['older-question']);
+    assert.equal(await run("messagesElement.querySelectorAll('.letter-actions').length"),3);
+    await run("void openInputDialog({title:'修正记忆',description:'修改这条记录的内容。',fields:[{name:'text',label:'内容',value:'喜欢看电影'}]})");
+    await delay();
+    assert.equal(await run("byId('input-dialog-title').offsetWidth > 0"),true);
+    await checkContrast(['#input-dialog-title','#input-dialog-description','.input-dialog-field','#input-dialog-cancel','#input-dialog-submit']);
+    await run("byId('input-dialog-cancel').click()");
+    await delay();
     await checkContrast(['.message--user .bubble','.message--assistant .bubble','.message-time','#send-button']);
-    for (const [button,overlay,close] of [['settings-button','settings-overlay','close-settings'],['memory-button','memory-overlay','close-memory'],['shared-life-button','shared-life-overlay','close-shared-life'],['life-button','life-overlay','close-life'],['moments-button','moments-overlay','close-moments'],['history-button','history-sidebar','close-history']]) {
-      await run(`document.getElementById('${button}').click()`); await delay();
+    for (const [button,overlay,close] of [['settings-button','settings-overlay','close-settings'],['memory-button','memory-overlay','close-memory'],['plans','shared-life-overlay','close-shared-life'],['calendar','life-overlay','close-life'],['moments-button','moments-overlay','close-moments'],['workspace-search-button','history-sidebar','close-history']]) {
+      if (button==='memory-button') await run("openSettings('data');memoryButton.click()");
+      else if (button==='plans' || button==='calendar') {
+        await run(`assistantButton.click();dayDoc.querySelector('[data-section=${button}]').click()`);
+      } else await run(`document.getElementById('${button}').click()`);
+      await delay();
       assert.equal(await run(`document.getElementById('${overlay}').contains(document.activeElement)`),true,overlay);
       assert.equal(await run(`document.documentElement.dataset.maiTheme`),'dark');
       if (overlay === 'life-overlay') {
         await run("document.getElementById('agenda-info').click()");
         await delay(250);
-        await checkContrast(['#mind-mood','.mind-meter span','#intimacy-value']);
+        await checkContrast(['#mind-mood','#life-now','#weather-summary']);
+        assert.ok(await run("!document.querySelector('#intimacy-value,.mind-meter') && byId('life-now').textContent===sharedLifeState.world.currentLabel"));
         assert.equal(await run(`(() => {
           const el=document.getElementById('refresh-weather'), range=document.createRange();
           range.selectNodeContents(el);
@@ -524,11 +595,12 @@ if (!process.versions.electron) {
         assert.equal(await run(`document.getElementById('moments-list').textContent.includes('"action"')`),false);
       }
       if (overlay === 'shared-life-overlay') {
+        await run("sharedPrimary.click()");
         assert.equal(await run("document.activeElement.closest('#projects-editor') !== null && !chatApp.inert"),true,'+ starts editing inline');
         await run("projectsTab.focus();projectsTab.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
         assert.equal(await run("document.activeElement.id"),'habits-tab');
         assert.equal(await run("habitsTab.getAttribute('aria-selected')"),'true');
-        await run("document.getElementById('management-button').click()");
+        await run("openSettings('data');document.getElementById('management-button').click()");
         await delay();
         await run("reviewTab.focus();reviewTab.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}))");
         assert.equal(await run("document.activeElement.id"),'maintenance-tab');
@@ -588,12 +660,12 @@ if (!process.versions.electron) {
     assert.equal(await run("byId('mai-room').hidden && messageInput.value"),'浮光草稿');
     assert.equal(await run("byId('plain-chat').getAttribute('aria-pressed') === 'true'"),true);
     await run("byId('plain-chat').click()");
-    await run("beginNewChat()");
+    await run("byId('active-session-title').click();byId('mark-place').click()");
     await delay(1000);
-    assert.ok(await run("!notice.classList.contains('notice--hidden') && notice.textContent.includes('已开始一段新的对话')"));
+    assert.ok(await run("!notice.classList.contains('notice--hidden') && notice.textContent.includes('已标记当前可见的第一条消息')"));
     await delay(1150);
     assert.ok(await run("notice.classList.contains('notice--hidden')"));
-    await run("beginNewChat()");
+    await run("byId('active-session-title').click();byId('unmark-place').click()");
     await run("showNotice('请检查连接',true)");
     await delay(2150);
     assert.ok(await run("!notice.classList.contains('notice--hidden') && notice.textContent === '请检查连接'"));

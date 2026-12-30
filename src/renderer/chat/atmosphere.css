@@ -17,8 +17,6 @@
 [data-caption] .ui-chat .overlay:not(#settings-overlay,.folio-host) {padding-top:max(52px, 4vh)}
 [data-caption] .ui-chat dialog:not(#quiet-room,#companion-page) {max-height:calc(100dvh - 104px)}
 .ui-chat #active-session-title {font-weight:500; font-size:calc(14px * var(--mai-ui-scale))}
-.ui-chat .header-actions #new-chat-button {border:0;box-shadow:none;background:var(--mai-surface-active);margin-bottom:4px}
-.ui-chat .header-actions #new-chat-button:hover {background:color-mix(in srgb,var(--mai-accent) 18%,var(--mai-surface))}
 .ui-chat .sidebar-group summary {list-style:none;display:flex;align-items:center;gap:12px}
 .ui-chat .sidebar-group summary::before {
   content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;

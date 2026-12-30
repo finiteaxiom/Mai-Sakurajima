@@ -1,14 +1,6 @@
 /* 陪伴空间沿用主窗口字体；仅在观景时让画面占满窗口。 */
-.ui-chat #room-open {
-  position: relative;
-  width: auto;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-}
-#room-open[data-waiting]::after {
+.ui-chat #room-open { position:relative; }
+#room-open[data-waiting]::before {
   content: '';
   position: absolute;
   right: 3px;
@@ -17,11 +9,6 @@
   height: 7px;
   background: #d17189;
   border-radius: 50%;
-}
-@media (max-width: 980px) {
-  #room-open span {
-    display: none;
-  }
 }
 #quiet-room {
   width: 100vw;

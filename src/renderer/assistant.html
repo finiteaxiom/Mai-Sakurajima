@@ -54,9 +54,9 @@
           <nav class="day-links" aria-label="生活工具">
             <button type="button" data-section="focus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 8 3-3"/></svg>学习专注</button>
             <button type="button" data-section="promises"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 2-1h8q2 0 2 1v17l-6-4-6 4Z"/></svg>承诺</button>
-            <button type="button" data-section="usage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M9 21h6m-3-3v3m-6-10h3l2-3 3 6 2-3h2"/></svg>应用感知</button>
-            <button type="button" data-section="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>简报设置</button>
-          </nav>
+            <button type="button" data-section="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>日程与待办</button>
+            <button type="button" data-section="plans"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9m-9 6h6m4-1 2 2 5-6"/></svg>想一起做的事</button>
+            </nav>
           <div class="folio-actions">
             <h2>今天的安排</h2>
             <button class="folio-link" type="button" id="all-schedule">全部日程 →</button>
@@ -73,19 +73,24 @@
             <article class="feature-card">
               <span class="card-label">今天的手记</span>
               <p id="today-journal" hidden></p>
-              <h2 id="today-focus">专注 0 分钟</h2>
-              <p id="today-usage">应用感知尚未开启</p>
+              <h2 id="today-focus">今天还有时间，慢慢来。</h2>
+              <p id="today-usage" hidden>应用感知尚未开启</p>
               <div class="folio-actions">
-                <button id="create-review" class="folio-link" type="button">晚间复盘 →</button>
+
                 <button id="open-timer" class="folio-link" type="button">打开计时器 →</button>
               </div>
             </article>
           </div>
-          <div class="section-heading"><div><h2>简报与复盘</h2></div></div>
+          <details class="day-reports"><summary>晨报与晚间复盘</summary>
+            <div class="day-links">
+            <button type="button" data-section="usage"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M9 21h6m-3-3v3m-6-10h3l2-3 3 6 2-3h2"/></svg>应用感知</button>
+            <button type="button" data-section="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>简报设置</button>
+          </div>
           <div class="action-row">
+            <button id="create-review" class="folio-link" type="button">晚间复盘 →</button>
             <button id="create-morning" class="button button--secondary" type="button">生成今日晨报</button>
           </div>
-          <div id="brief-list" class="card-list"></div>
+          <div id="brief-list" class="card-list"></div></details>
         </div>
       </section>
 
@@ -122,7 +127,7 @@
         <div class="folio-actions" id="focus-active" hidden>
           <button class="folio-primary" id="focus-window" type="button">打开计时器</button>
         </div>
-        <div class="reading-heading"><h2>专注记录</h2><span id="focus-summary"></span></div>
+        <div class="reading-heading"><h2>一起度过的时间</h2><span id="focus-summary"></span></div>
         <div id="focus-review" hidden>
           <label for="focus-note"></label>
           <textarea id="focus-note" rows="3" maxlength="500" placeholder="这一段，最值得记下来的是……"></textarea>

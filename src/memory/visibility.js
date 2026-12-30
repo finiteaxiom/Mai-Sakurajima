@@ -34,7 +34,7 @@ function forReel(memory) {
   const skip = exclusion(memory.facts, f => f.excludeReel);
   return { ...memory, episodes: (memory.episodes || []).filter(x => !skip(x)), projects: (memory.projects || []).filter(x => !skip(x)) };
 }
-function contactExclusion(state) {
-  return exclusion(state.facts, f => f.excludeReply || f.quietUntil > Date.now());
+function contactExclusion(state, now = Date.now()) {
+  return exclusion(state.facts, f => f.excludeReply || f.quietUntil > now);
 }
 module.exports = { exclusion, forPrompt, forReel, contactExclusion };

@@ -16,6 +16,7 @@ const {
   MAX_MEMORY_CANDIDATES_PER_REPLY
 } = require('../chat/reply');
 const {
+  memoryLooksSensitive,
   shouldStoreAsLongTermFact,
   hasStatementEvidence,
   extractExplicitMemoryCandidates
@@ -37,10 +38,6 @@ function createMemoryService({
 }) {
   function memoryKey(value) {
     return memoryTextKey(normalizeMemoryText(value));
-  }
-
-  function memoryLooksSensitive(value) {
-    return /\bsk-[a-z0-9_-]+|api\s*key|密码|口令|验证码|身份证|银行卡|信用卡|私钥|助记词/i.test(value);
   }
 
   // Main 的长期事实写入边界：检查敏感性、用户修正与原话证据，再匹配已有事实。
